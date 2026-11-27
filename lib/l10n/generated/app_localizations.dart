@@ -4464,7 +4464,7 @@ abstract class AppLocalizations {
   /// No description provided for @groupMembersCount.
   ///
   /// In vi, this message translates to:
-  /// **'{count, plural, other{{count} thành viên}}'**
+  /// **'{count} thành viên'**
   String groupMembersCount(int count);
 
   /// No description provided for @everyoneActive.
@@ -5810,6 +5810,648 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Không thể cắt ảnh. Vui lòng thử lại!'**
   String get cropFailed;
+
+  /// No description provided for @activeGroupsCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} nhóm hoạt động'**
+  String activeGroupsCount(int count);
+
+  /// No description provided for @groupFundBalance.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số dư quỹ'**
+  String get groupFundBalance;
+
+  /// No description provided for @groupFundSpent.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã chi tiêu'**
+  String get groupFundSpent;
+
+  /// No description provided for @groupGoalWithAmount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mục tiêu: {amount}'**
+  String groupGoalWithAmount(String amount);
+
+  /// No description provided for @groupFundGoalWithAmount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mục tiêu quỹ: {amount}'**
+  String groupFundGoalWithAmount(String amount);
+
+  /// No description provided for @newGroupDefaultName.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên nhóm mới'**
+  String get newGroupDefaultName;
+
+  /// No description provided for @noGoalSetYet.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa đặt mục tiêu'**
+  String get noGoalSetYet;
+
+  /// No description provided for @groupInfoTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông tin nhóm'**
+  String get groupInfoTitle;
+
+  /// No description provided for @groupOwnerYou.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn (Trưởng nhóm)'**
+  String get groupOwnerYou;
+
+  /// No description provided for @groupYouAndFriends.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn + {count} bạn bè'**
+  String groupYouAndFriends(int count);
+
+  /// No description provided for @unsavedChangesLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa lưu'**
+  String get unsavedChangesLabel;
+
+  /// No description provided for @cropAvatarTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cắt ảnh đại diện'**
+  String get cropAvatarTitle;
+
+  /// No description provided for @tapToChangePhoto.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chạm để đổi ảnh đại diện'**
+  String get tapToChangePhoto;
+
+  /// No description provided for @changePhoto.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi ảnh'**
+  String get changePhoto;
+
+  /// No description provided for @personalInfo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông tin cá nhân'**
+  String get personalInfo;
+
+  /// No description provided for @displayNameLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên hiển thị'**
+  String get displayNameLabel;
+
+  /// No description provided for @displayNameHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập tên hiển thị của bạn'**
+  String get displayNameHint;
+
+  /// No description provided for @displayNameHelper.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên này sẽ hiển thị với bạn bè và trong các nhóm chi tiêu.'**
+  String get displayNameHelper;
+
+  /// No description provided for @usernameLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên người dùng'**
+  String get usernameLabel;
+
+  /// No description provided for @usernameReadOnlyHelper.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên người dùng định danh tài khoản của bạn.'**
+  String get usernameReadOnlyHelper;
+
+  /// No description provided for @emailLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Email đăng nhập'**
+  String get emailLabel;
+
+  /// No description provided for @changeEmailAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi email'**
+  String get changeEmailAction;
+
+  /// No description provided for @categoryPreviewTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem trước danh mục'**
+  String get categoryPreviewTitle;
+
+  /// No description provided for @categoryPreviewSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giao diện hiển thị thực tế trên ứng dụng'**
+  String get categoryPreviewSubtitle;
+
+  /// No description provided for @totalCategoriesCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} danh mục'**
+  String totalCategoriesCount(int count);
+
+  /// No description provided for @customCategoriesCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} tuỳ chỉnh'**
+  String customCategoriesCount(int count);
+
+  /// No description provided for @builtinCategoriesCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} mặc định'**
+  String builtinCategoriesCount(int count);
+
+  /// No description provided for @createCategoryAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo danh mục'**
+  String get createCategoryAction;
+
+  /// No description provided for @searchCategoriesHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm kiếm danh mục...'**
+  String get searchCategoriesHint;
+
+  /// No description provided for @noMatchingCategories.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tìm thấy danh mục phù hợp'**
+  String get noMatchingCategories;
+
+  /// No description provided for @allCategoriesCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} tổng cộng'**
+  String allCategoriesCount(int count);
+
+  /// No description provided for @streakFlameActiveToday.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã thắp lửa hôm nay 🔥'**
+  String get streakFlameActiveToday;
+
+  /// No description provided for @streakFlamePendingToday.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thắp lửa hôm nay'**
+  String get streakFlamePendingToday;
+
+  /// No description provided for @streakFlameKeepHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghi 1 giao dịch hoặc ảnh trước 23:59 để giữ lửa!'**
+  String get streakFlameKeepHint;
+
+  /// No description provided for @streakWeeklyTracker.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch chuỗi tuần này'**
+  String get streakWeeklyTracker;
+
+  /// No description provided for @streakLevelTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cấp độ lửa'**
+  String get streakLevelTitle;
+
+  /// No description provided for @streakHowItWorksTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bí kíp giữ chuỗi'**
+  String get streakHowItWorksTitle;
+
+  /// No description provided for @streakRule1.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghi nhận ít nhất 1 giao dịch hoặc khoảnh khắc ảnh mỗi ngày.'**
+  String get streakRule1;
+
+  /// No description provided for @streakRule2.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chuỗi tự động tăng lên sau mỗi ngày liên tiếp.'**
+  String get streakRule2;
+
+  /// No description provided for @streakRule3.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở khoá hàng loạt khung Avatar huyền thoại và chủ đề máy ảnh độc quyền!'**
+  String get streakRule3;
+
+  /// No description provided for @equipFrameAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sử dụng khung này'**
+  String get equipFrameAction;
+
+  /// No description provided for @equippedFrameStatus.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang dùng'**
+  String get equippedFrameStatus;
+
+  /// No description provided for @lockedFrameStatus.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở ở chuỗi {days} ngày'**
+  String lockedFrameStatus(int days);
+
+  /// No description provided for @tryOnFrameTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử khung Avatar'**
+  String get tryOnFrameTitle;
+
+  /// No description provided for @streakDaysRemaining.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn {days} ngày nữa để mở khoá'**
+  String streakDaysRemaining(int days);
+
+  /// No description provided for @streakConsecutiveSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Liên tục không ngắt quãng'**
+  String get streakConsecutiveSubtitle;
+
+  /// No description provided for @dailyStreakHeader.
+  ///
+  /// In vi, this message translates to:
+  /// **'CHUỖI NGÀY'**
+  String get dailyStreakHeader;
+
+  /// No description provided for @completedTodayStatus.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hoàn thành hôm nay'**
+  String get completedTodayStatus;
+
+  /// No description provided for @pendingTodayStatus.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa hoàn thành hôm nay'**
+  String get pendingTodayStatus;
+
+  /// No description provided for @streakGoalLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mục tiêu: {days} ngày 🎯'**
+  String streakGoalLabel(int days);
+
+  /// No description provided for @streakUnlockFrameGoal.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở khung: {days} ngày 🎯'**
+  String streakUnlockFrameGoal(int days);
+
+  /// No description provided for @todayDayLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'H.Nay'**
+  String get todayDayLabel;
+
+  /// No description provided for @streakDaysInARow.
+  ///
+  /// In vi, this message translates to:
+  /// **'ngày liên tiếp 🔥'**
+  String get streakDaysInARow;
+
+  /// No description provided for @photobooth.
+  ///
+  /// In vi, this message translates to:
+  /// **'Photobooth'**
+  String get photobooth;
+
+  /// No description provided for @photoboothAll.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tất cả'**
+  String get photoboothAll;
+
+  /// No description provided for @photoboothEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có khung phù hợp.'**
+  String get photoboothEmpty;
+
+  /// No description provided for @photoboothFrameCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} khung'**
+  String photoboothFrameCount(int count);
+
+  /// No description provided for @photoboothThemeFilm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Film & Vintage'**
+  String get photoboothThemeFilm;
+
+  /// No description provided for @photoboothThemeCute.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dễ thương & Pastel'**
+  String get photoboothThemeCute;
+
+  /// No description provided for @photoboothThemeLove.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tình yêu & Bạn bè'**
+  String get photoboothThemeLove;
+
+  /// No description provided for @photoboothThemeCelebration.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lễ hội & Sinh nhật'**
+  String get photoboothThemeCelebration;
+
+  /// No description provided for @photoboothThemePersonality.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cá tính & Meme'**
+  String get photoboothThemePersonality;
+
+  /// No description provided for @photoboothThemeComments.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bình luận nổi bật'**
+  String get photoboothThemeComments;
+
+  /// No description provided for @photoboothSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn khung, chụp từng ô và ghép thành khoảnh khắc của bạn.'**
+  String get photoboothSubtitle;
+
+  /// No description provided for @photoboothOff.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không dùng khung'**
+  String get photoboothOff;
+
+  /// No description provided for @photoboothGroup.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} ảnh'**
+  String photoboothGroup(int count);
+
+  /// No description provided for @photoboothProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'{captured}/{total}'**
+  String photoboothProgress(int captured, int total);
+
+  /// No description provided for @photoboothLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được bộ khung. Chạm để thử lại.'**
+  String get photoboothLoadError;
+
+  /// No description provided for @photoboothCaptureError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa ghép được ảnh. Bạn thử chụp lại ô này nhé.'**
+  String get photoboothCaptureError;
+
+  /// No description provided for @photoboothReset.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chụp lại từ đầu'**
+  String get photoboothReset;
+
+  /// No description provided for @photoboothSlot.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ô ảnh {index}'**
+  String photoboothSlot(int index);
+
+  /// No description provided for @photoboothRetry.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử lại'**
+  String get photoboothRetry;
+
+  /// No description provided for @developmentTeam.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đội ngũ phát triển'**
+  String get developmentTeam;
+
+  /// No description provided for @developmentTeamIntro.
+  ///
+  /// In vi, this message translates to:
+  /// **'Những thành viên cùng nhau xây dựng Meme.'**
+  String get developmentTeamIntro;
+
+  /// No description provided for @developerLeadRole.
+  ///
+  /// In vi, this message translates to:
+  /// **'Người phát triển chính'**
+  String get developerLeadRole;
+
+  /// No description provided for @developerLanguageAiRole.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phát triển app, hỗ trợ đa ngôn ngữ và xây dựng AI'**
+  String get developerLanguageAiRole;
+
+  /// No description provided for @developerDesignAiTestingRole.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thiết kế giao diện, xây dựng AI và kiểm thử'**
+  String get developerDesignAiTestingRole;
+
+  /// No description provided for @developerBillLogicRole.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xây dựng hệ thống tự nhận diện hóa đơn và đóng góp logic cốt lõi của app'**
+  String get developerBillLogicRole;
+
+  /// No description provided for @developerLinkError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không mở được liên kết. Bạn thử lại nhé.'**
+  String get developerLinkError;
+
+  /// No description provided for @receiptPhotoMode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ảnh'**
+  String get receiptPhotoMode;
+
+  /// No description provided for @receiptBillMode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bill'**
+  String get receiptBillMode;
+
+  /// No description provided for @receiptVideoMode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Video'**
+  String get receiptVideoMode;
+
+  /// No description provided for @receiptBillHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt trọn một hóa đơn trong khung rồi chụp nhé.'**
+  String get receiptBillHint;
+
+  /// No description provided for @receiptReading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang quét hóa đơn…'**
+  String get receiptReading;
+
+  /// No description provided for @receiptReadText.
+  ///
+  /// In vi, this message translates to:
+  /// **'Văn bản đã đọc từ hóa đơn'**
+  String get receiptReadText;
+
+  /// No description provided for @receiptRestartRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tính năng quét chưa được nạp. Bạn dừng hẳn rồi chạy lại bản app mới nhé.'**
+  String get receiptRestartRequired;
+
+  /// No description provided for @receiptReviewHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn kiểm tra số tiền và danh mục trước khi đăng nhé.'**
+  String get receiptReviewHint;
+
+  /// No description provided for @receiptFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa đọc được hóa đơn. Bạn có thể nhập thông tin thủ công.'**
+  String get receiptFailed;
+
+  /// No description provided for @receiptNoText.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thấy chữ rõ trên hóa đơn. Bạn thử chụp rõ hơn hoặc nhập thủ công nhé.'**
+  String get receiptNoText;
+
+  /// No description provided for @receiptAmountUnknown.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa xác định rõ tổng tiền. Bạn nhập số tiền cần trả nhé.'**
+  String get receiptAmountUnknown;
+
+  /// No description provided for @receiptCategoryUnknown.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa chắc danh mục. Bạn chọn giúp nhé.'**
+  String get receiptCategoryUnknown;
+
+  /// No description provided for @receiptForeignCurrency.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự điền số tiền hiện hỗ trợ hóa đơn VND.'**
+  String get receiptForeignCurrency;
+
+  /// No description provided for @receiptCurrencyNotice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng trên hóa đơn là VND. Bạn kiểm tra quy đổi trước khi nhập bằng đơn vị khác nhé.'**
+  String get receiptCurrencyNotice;
+
+  /// No description provided for @receiptRetry.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đọc lại'**
+  String get receiptRetry;
+
+  /// No description provided for @receiptRetake.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chụp lại hóa đơn'**
+  String get receiptRetake;
+
+  /// No description provided for @receiptDetectedAmount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng trên hóa đơn: {amount}'**
+  String receiptDetectedAmount(String amount);
+
+  /// No description provided for @receiptDetectedCategory.
+  ///
+  /// In vi, this message translates to:
+  /// **'Danh mục gợi ý: {category}'**
+  String receiptDetectedCategory(String category);
+
+  /// No description provided for @receiptCameraError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa chụp được hóa đơn. Bạn thử lại nhé.'**
+  String get receiptCameraError;
+
+  /// No description provided for @aboutMeme.
+  ///
+  /// In vi, this message translates to:
+  /// **'Về Meme'**
+  String get aboutMeme;
+
+  /// No description provided for @memeThankYouTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cảm ơn bạn đã chọn Meme!'**
+  String get memeThankYouTitle;
+
+  /// No description provided for @memeThankYouMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Những khoảnh khắc, khoản chi và phản hồi của bạn là động lực để tụi mình làm Meme tốt hơn mỗi ngày. Cảm ơn bạn đã là một phần trong hành trình này.'**
+  String get memeThankYouMessage;
+
+  /// No description provided for @memeProject.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dự án Meme'**
+  String get memeProject;
+
+  /// No description provided for @memeReleases.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bản phát hành'**
+  String get memeReleases;
+
+  /// No description provided for @memeReleasesDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khám phá các phiên bản của app và xem có gì mới.'**
+  String get memeReleasesDescription;
+
+  /// No description provided for @memeStarRepo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tặng Meme một ngôi sao'**
+  String get memeStarRepo;
+
+  /// No description provided for @memeStarRepoDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghé repo trên GitHub nhé. Nếu thích Meme, một ngôi sao của bạn sẽ là động lực lớn cho cả nhóm.'**
+  String get memeStarRepoDescription;
+
+  /// No description provided for @aiAnalyzing.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang gợi ý…'**
+  String get aiAnalyzing;
 }
 
 class _AppLocalizationsDelegate

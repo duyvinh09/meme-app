@@ -57,6 +57,7 @@ dependencies:
   package_info_plus: ^10.2.2
   home_widget: ^0.10.0
   google_maps_flutter: ^2.18.1
+  google_mlkit_text_recognition: ^0.15.1
 
 dev_dependencies:
   flutter_test:
@@ -68,10 +69,18 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
+    - assets/models/
     - assets/icons/
+    - assets/icons/stickers/
     - assets/sounds/
     - assets/models/
     - assets/fcm_service_account.json
+    - assets/data/
+    - assets/receipt/
+    - assets/photobooth/catalog.json
+    - assets/photobooth/frames/
+    - assets/photobooth/thumbs/
+    - assets/photobooth/masks/
 
   fonts:
     - family: ProximaSoft

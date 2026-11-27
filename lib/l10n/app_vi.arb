@@ -2033,5 +2033,210 @@
   "cropFlipVertical": "Lật dọc",
   "cropReset": "Đặt lại",
   "cropDone": "Xong",
-  "cropFailed": "Không thể cắt ảnh. Vui lòng thử lại!"
+  "cropFailed": "Không thể cắt ảnh. Vui lòng thử lại!",
+  "activeGroupsCount": "{count} nhóm hoạt động",
+  "@activeGroupsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupFundBalance": "Số dư quỹ",
+  "groupFundSpent": "Đã chi tiêu",
+  "groupGoalWithAmount": "Mục tiêu: {amount}",
+  "@groupGoalWithAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "groupFundGoalWithAmount": "Mục tiêu quỹ: {amount}",
+  "@groupFundGoalWithAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "newGroupDefaultName": "Tên nhóm mới",
+  "noGoalSetYet": "Chưa đặt mục tiêu",
+  "groupInfoTitle": "Thông tin nhóm",
+  "groupOwnerYou": "Bạn (Trưởng nhóm)",
+  "groupYouAndFriends": "Bạn + {count} bạn bè",
+  "@groupYouAndFriends": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupMembersCount": "{count} thành viên",
+  "@groupMembersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unsavedChangesLabel": "Chưa lưu",
+  "cropAvatarTitle": "Cắt ảnh đại diện",
+  "tapToChangePhoto": "Chạm để đổi ảnh đại diện",
+  "changePhoto": "Đổi ảnh",
+  "personalInfo": "Thông tin cá nhân",
+  "displayNameLabel": "Tên hiển thị",
+  "displayNameHint": "Nhập tên hiển thị của bạn",
+  "displayNameHelper": "Tên này sẽ hiển thị với bạn bè và trong các nhóm chi tiêu.",
+  "usernameLabel": "Tên người dùng",
+  "usernameReadOnlyHelper": "Tên người dùng định danh tài khoản của bạn.",
+  "emailLabel": "Email đăng nhập",
+  "changeEmailAction": "Đổi email",
+  "categoryPreviewTitle": "Xem trước danh mục",
+  "categoryPreviewSubtitle": "Giao diện hiển thị thực tế trên ứng dụng",
+  "totalCategoriesCount": "{count} danh mục",
+  "@totalCategoriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customCategoriesCount": "{count} tuỳ chỉnh",
+  "@customCategoriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "builtinCategoriesCount": "{count} mặc định",
+  "@builtinCategoriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "createCategoryAction": "Tạo danh mục",
+  "searchCategoriesHint": "Tìm kiếm danh mục...",
+  "noMatchingCategories": "Không tìm thấy danh mục phù hợp",
+  "allCategoriesCount": "{count} tổng cộng",
+  "@allCategoriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "streakFlameActiveToday": "Đã thắp lửa hôm nay 🔥",
+  "streakFlamePendingToday": "Chưa thắp lửa hôm nay",
+  "streakFlameKeepHint": "Ghi 1 giao dịch hoặc ảnh trước 23:59 để giữ lửa!",
+  "streakWeeklyTracker": "Lịch chuỗi tuần này",
+  "streakLevelTitle": "Cấp độ lửa",
+  "streakHowItWorksTitle": "Bí kíp giữ chuỗi",
+  "streakRule1": "Ghi nhận ít nhất 1 giao dịch hoặc khoảnh khắc ảnh mỗi ngày.",
+  "streakRule2": "Chuỗi tự động tăng lên sau mỗi ngày liên tiếp.",
+  "streakRule3": "Mở khoá hàng loạt khung Avatar huyền thoại và chủ đề máy ảnh độc quyền!",
+  "equipFrameAction": "Sử dụng khung này",
+  "equippedFrameStatus": "Đang dùng",
+  "lockedFrameStatus": "Mở ở chuỗi {days} ngày",
+  "@lockedFrameStatus": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "tryOnFrameTitle": "Thử khung Avatar",
+  "streakDaysRemaining": "Còn {days} ngày nữa để mở khoá",
+  "@streakDaysRemaining": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "streakConsecutiveSubtitle": "Liên tục không ngắt quãng",
+  "dailyStreakHeader": "CHUỖI NGÀY",
+  "completedTodayStatus": "Đã hoàn thành hôm nay",
+  "pendingTodayStatus": "Chưa hoàn thành hôm nay",
+  "streakGoalLabel": "Mục tiêu: {days} ngày 🎯",
+  "@streakGoalLabel": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "streakUnlockFrameGoal": "Mở khung: {days} ngày 🎯",
+  "@streakUnlockFrameGoal": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todayDayLabel": "H.Nay",
+  "streakDaysInARow": "ngày liên tiếp 🔥",
+  "photobooth": "Photobooth",
+  "photoboothAll": "Tất cả",
+  "photoboothEmpty": "Chưa có khung phù hợp.",
+  "photoboothFrameCount": "{count} khung",
+  "@photoboothFrameCount": {"placeholders": {"count": {"type": "int"}}},
+  "photoboothThemeFilm": "Film & Vintage",
+  "photoboothThemeCute": "Dễ thương & Pastel",
+  "photoboothThemeLove": "Tình yêu & Bạn bè",
+  "photoboothThemeCelebration": "Lễ hội & Sinh nhật",
+  "photoboothThemePersonality": "Cá tính & Meme",
+  "photoboothThemeComments": "Bình luận nổi bật",
+  "photoboothSubtitle": "Chọn khung, chụp từng ô và ghép thành khoảnh khắc của bạn.",
+  "photoboothOff": "Không dùng khung",
+  "photoboothGroup": "{count} ảnh",
+  "photoboothProgress": "{captured}/{total}",
+  "photoboothLoadError": "Không tải được bộ khung. Chạm để thử lại.",
+  "photoboothCaptureError": "Chưa ghép được ảnh. Bạn thử chụp lại ô này nhé.",
+  "photoboothReset": "Chụp lại từ đầu",
+  "photoboothSlot": "Ô ảnh {index}",
+  "photoboothRetry": "Thử lại",
+  "@photoboothGroup": {"placeholders": {"count": {"type": "int"}}},
+  "@photoboothProgress": {"placeholders": {"captured": {"type": "int"}, "total": {"type": "int"}}},
+  "@photoboothSlot": {"placeholders": {"index": {"type": "int"}}},
+  "developmentTeam": "Đội ngũ phát triển",
+  "developmentTeamIntro": "Những thành viên cùng nhau xây dựng Meme.",
+  "developerLeadRole": "Người phát triển chính",
+  "developerLanguageAiRole": "Phát triển app, hỗ trợ đa ngôn ngữ và xây dựng AI",
+  "developerDesignAiTestingRole": "Thiết kế giao diện, xây dựng AI và kiểm thử",
+  "developerBillLogicRole": "Xây dựng hệ thống tự nhận diện hóa đơn và đóng góp logic cốt lõi của app",
+  "developerLinkError": "Không mở được liên kết. Bạn thử lại nhé.",
+  "receiptPhotoMode": "Ảnh",
+  "receiptBillMode": "Bill",
+  "receiptVideoMode": "Video",
+  "receiptBillHint": "Đặt trọn một hóa đơn trong khung rồi chụp nhé.",
+  "receiptReading": "Đang quét hóa đơn…",
+  "receiptReadText": "Văn bản đã đọc từ hóa đơn",
+  "receiptRestartRequired": "Tính năng quét chưa được nạp. Bạn dừng hẳn rồi chạy lại bản app mới nhé.",
+  "receiptReviewHint": "Bạn kiểm tra số tiền và danh mục trước khi đăng nhé.",
+  "receiptFailed": "Chưa đọc được hóa đơn. Bạn có thể nhập thông tin thủ công.",
+  "receiptNoText": "Chưa thấy chữ rõ trên hóa đơn. Bạn thử chụp rõ hơn hoặc nhập thủ công nhé.",
+  "receiptAmountUnknown": "Chưa xác định rõ tổng tiền. Bạn nhập số tiền cần trả nhé.",
+  "receiptCategoryUnknown": "Chưa chắc danh mục. Bạn chọn giúp nhé.",
+  "receiptForeignCurrency": "Tự điền số tiền hiện hỗ trợ hóa đơn VND.",
+  "receiptCurrencyNotice": "Tổng trên hóa đơn là VND. Bạn kiểm tra quy đổi trước khi nhập bằng đơn vị khác nhé.",
+  "receiptRetry": "Đọc lại",
+  "receiptRetake": "Chụp lại hóa đơn",
+  "receiptDetectedAmount": "Tổng trên hóa đơn: {amount}",
+  "@receiptDetectedAmount": {"placeholders": {"amount": {"type": "String"}}},
+  "receiptDetectedCategory": "Danh mục gợi ý: {category}",
+  "@receiptDetectedCategory": {"placeholders": {"category": {"type": "String"}}},
+  "receiptCameraError": "Chưa chụp được hóa đơn. Bạn thử lại nhé.",
+  "aboutMeme": "Về Meme",
+  "memeThankYouTitle": "Cảm ơn bạn đã chọn Meme!",
+  "memeThankYouMessage": "Những khoảnh khắc, khoản chi và phản hồi của bạn là động lực để tụi mình làm Meme tốt hơn mỗi ngày. Cảm ơn bạn đã là một phần trong hành trình này.",
+  "memeProject": "Dự án Meme",
+  "memeReleases": "Bản phát hành",
+  "memeReleasesDescription": "Khám phá các phiên bản của app và xem có gì mới.",
+  "memeStarRepo": "Tặng Meme một ngôi sao",
+  "memeStarRepoDescription": "Ghé repo trên GitHub nhé. Nếu thích Meme, một ngôi sao của bạn sẽ là động lực lớn cho cả nhóm.",
+  "aiAnalyzing": "Đang gợi ý…"
 }

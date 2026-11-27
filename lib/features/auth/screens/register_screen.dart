@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_text_styles.dart';
-import '../../../core/extensions/localization_extension.dart';
 import '../../../core/routes/route_names.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/custom_button.dart';
+import '../../../core/widgets/custom_text_field.dart';
+import '../../../core/extensions/localization_extension.dart';
 import '../controllers/auth_controller.dart';
-import '../widgets/auth_curved_header.dart';
+import '../widgets/auth_brand_header.dart';
+import '../widgets/auth_text_link.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -53,7 +55,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return _PasswordStrength(
         label: l10n.passwordStrengthNone,
         progress: 0,
-        color: const Color(0xFF74788A),
+        color: AppColors.textSecondary(context),
         description: l10n.passwordDescEmpty,
       );
     }
@@ -61,7 +63,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final hasLower = RegExp(r'[a-zà-ỹ]').hasMatch(text);
     final hasUpper = RegExp(r'[A-ZÀ-Ỹ]').hasMatch(text);
     final hasNumber = RegExp(r'[0-9]').hasMatch(text);
-    final hasSpecial = RegExp(r'[!@#\$%^&*(),.?":{}|<>_\-+=/\\[\]~` ]').hasMatch(text);
+    final hasSpecial =
+        RegExp(r'[!@#\$%^&*(),.?":{}|<>_\-+=/\\[\]~` ]').hasMatch(text);
     final hasMinLength = text.length >= 6;
     final hasGoodLength = text.length >= 8;
 
@@ -116,7 +119,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final hasLower = RegExp(r'[a-zà-ỹ]').hasMatch(text);
     final hasUpper = RegExp(r'[A-ZÀ-Ỹ]').hasMatch(text);
     final hasNumber = RegExp(r'[0-9]').hasMatch(text);
-    final hasSpecial = RegExp(r'[!@#\$%^&*(),.?":{}|<>_\-+=/\\[\]~` ]').hasMatch(text);
+    final hasSpecial =
+        RegExp(r'[!@#\$%^&*(),.?":{}|<>_\-+=/\\[\]~` ]').hasMatch(text);
 
     return hasLower && hasUpper && hasNumber && hasSpecial;
   }
@@ -125,6 +129,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     FocusScope.of(context).unfocus();
     final now = DateTime.now();
     DateTime tempDate = _dateOfBirth ?? DateTime(now.year, now.month, now.day);
+    final isDark = AppColors.isDark(context);
     final l10n = context.l10n;
 
     final picked = await showModalBottomSheet<DateTime>(
@@ -137,15 +142,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
             return Container(
               margin: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: isDark ? const Color(0xFF1B1D29) : Colors.white,
                 borderRadius: BorderRadius.circular(28),
                 border: Border.all(
-                  color: Colors.black12,
+                  color: isDark ? Colors.white12 : Colors.black12,
                   width: 0.8,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.20),
+                    color: Colors.black.withValues(alpha: 0.25),
                     blurRadius: 20,
                     offset: const Offset(0, 8),
                   ),
@@ -161,7 +166,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       width: 40,
                       height: 4.5,
                       decoration: BoxDecoration(
-                        color: Colors.black26,
+                        color: isDark ? Colors.white24 : Colors.black26,
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
@@ -173,14 +178,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           height: 44,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: AppColors.primaryPink.withValues(alpha: 0.15),
+                            color:
+                                AppColors.primaryPink.withValues(alpha: 0.15),
                           ),
                           child: const Center(
-                            child: Icon(
-                              Icons.cake_outlined,
-                              color: AppColors.primaryPink,
-                              size: 22,
-                            ),
+                            child: Text('🎂', style: TextStyle(fontSize: 22)),
                           ),
                         ),
                         const SizedBox(width: 14),
@@ -190,10 +192,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             children: [
                               Text(
                                 l10n.selectBirthday,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w800,
-                                  color: Color(0xFF14151B),
+                                  color: AppColors.textPrimary(context),
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -211,21 +213,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    const Divider(
+                    Divider(
                       height: 1,
-                      color: Colors.black12,
+                      color: isDark ? Colors.white12 : Colors.black12,
                     ),
                     const SizedBox(height: 8),
                     SizedBox(
                       height: 300,
                       child: Theme(
                         data: Theme.of(context).copyWith(
-                          colorScheme: const ColorScheme.light(
-                            primary: AppColors.primaryBlueDark,
-                            onPrimary: Colors.white,
-                            surface: Colors.white,
-                            onSurface: Colors.black87,
-                          ),
+                          colorScheme: isDark
+                              ? ColorScheme.dark(
+                                  primary: AppColors.primaryBlue,
+                                  onPrimary: Colors.white,
+                                  surface: const Color(0xFF1B1D29),
+                                  onSurface: Colors.white,
+                                )
+                              : ColorScheme.light(
+                                  primary: AppColors.primaryBlue,
+                                  onPrimary: Colors.white,
+                                  surface: Colors.white,
+                                  onSurface: Colors.black87,
+                                ),
                         ),
                         child: CalendarDatePicker(
                           initialDate: tempDate.isAfter(now) ? now : tempDate,
@@ -247,8 +256,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             onPressed: () => Navigator.pop(sheetCtx),
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 14),
-                              side: const BorderSide(
-                                color: Colors.black12,
+                              side: BorderSide(
+                                color: isDark ? Colors.white24 : Colors.black12,
                               ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
@@ -256,10 +265,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                             child: Text(
                               l10n.cancel,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF74788A),
+                                color: AppColors.textSecondary(context),
                               ),
                             ),
                           ),
@@ -270,7 +279,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             onPressed: () => Navigator.pop(sheetCtx, tempDate),
                             style: ElevatedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 14),
-                              backgroundColor: AppColors.primaryBlueDark,
+                              backgroundColor: AppColors.primaryBlue,
                               elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
@@ -305,6 +314,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _register(AuthController auth) async {
+    FocusScope.of(context).unfocus();
+
     if (auth.isLoading) return;
 
     final name = nameController.text.trim();
@@ -408,502 +419,278 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final passwordsMatch = confirmPasswordController.text.trim().isNotEmpty &&
         passwordController.text.trim() == confirmPasswordController.text.trim();
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              physics: const ClampingScrollPhysics(),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Expanded MeMe brand blue curved header with back button
-                      AuthCurvedHeader(
-                        showBackButton: true,
-                        onBack: authBusy ? null : () => Navigator.pop(context),
-                      ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        backgroundColor: AppColors.background(context),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(
+                AppSizes.pagePadding,
+                20,
+                AppSizes.pagePadding,
+                20,
+              ),
+              child: Column(
+                children: [
+                  AuthBrandHeader(
+                    title: l10n.createNewAccount,
+                    subtitle: l10n.registerSlogan,
+                    compact: true,
+                  ),
+                  const SizedBox(height: AppSizes.gapXLarge),
+                  _AuthCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.joinMeme,
+                          style: AppTextStyles.sectionTitle(context),
+                        ),
+                        const SizedBox(height: 8),
 
-                      // Form Body (seamless pure white canvas)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 12),
+                        Text(
+                          l10n.registerSubtitle,
+                          style: AppTextStyles.bodySecondary(context),
+                        ),
+                        const SizedBox(height: 20),
 
-                              // Screen Title
-                              Text(
-                                l10n.register,
-                                style: const TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF14151B),
-                                  letterSpacing: -0.5,
-                                ),
+                        CustomTextField(
+                          controller: nameController,
+                          hintText: l10n.displayName,
+                          textInputAction: TextInputAction.next,
+                          prefixIcon: Icons.badge_outlined,
+                        ),
+                        const SizedBox(height: 12),
+
+                        CustomTextField(
+                          controller: usernameController,
+                          hintText: l10n.username,
+                          textInputAction: TextInputAction.next,
+                          prefixIcon: Icons.alternate_email_rounded,
+                        ),
+                        const SizedBox(height: 8),
+
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: Text(
+                            l10n.usernameHint,
+                            style: AppTextStyles.caption(context),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Ngày sinh (Date of birth)
+                        InkWell(
+                          onTap: authBusy ? null : _pickDateOfBirth,
+                          borderRadius:
+                              BorderRadius.circular(AppSizes.radiusMedium),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface(context),
+                              borderRadius:
+                                  BorderRadius.circular(AppSizes.radiusMedium),
+                              border: Border.all(
+                                color: AppColors.innerBorder(context),
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                l10n.registerSubtitle,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: Color(0xFF74788A),
-                                  height: 1.35,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.cake_outlined,
+                                  color: _dateOfBirth != null
+                                      ? AppColors.primaryPink
+                                      : AppColors.textSecondary(context),
+                                  size: 22,
                                 ),
-                              ),
-                              const SizedBox(height: 24),
-
-                              // Display Name Field
-                              _AuthLabeledField(
-                                label: l10n.displayName,
-                                child: TextField(
-                                  controller: nameController,
-                                  textInputAction: TextInputAction.next,
-                                  cursorColor: AppColors.primaryBlueDark,
-                                  style: const TextStyle(
-                                    color: Color(0xFF14151B),
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  decoration: _authInputDecoration(
-                                    context,
-                                    hintText: 'Nguyễn Văn A',
-                                    prefixIcon: const Icon(
-                                      Icons.person_outline_rounded,
-                                      size: 20,
-                                      color: Color(0xFF64748B),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-
-                              // Username Field
-                              _AuthLabeledField(
-                                label: l10n.username,
-                                note: l10n.usernameHint,
-                                child: TextField(
-                                  controller: usernameController,
-                                  textInputAction: TextInputAction.next,
-                                  cursorColor: AppColors.primaryBlueDark,
-                                  style: const TextStyle(
-                                    color: Color(0xFF14151B),
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  decoration: _authInputDecoration(
-                                    context,
-                                    hintText: 'nguyenvana',
-                                    prefixIcon: const Icon(
-                                      Icons.alternate_email_rounded,
-                                      size: 20,
-                                      color: Color(0xFF64748B),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-
-                              // Date of Birth (Optional)
-                              _AuthLabeledField(
-                                label: l10n.selectBirthday,
-                                note: l10n.birthdayOptional,
-                                child: InkWell(
-                                  onTap: authBusy ? null : _pickDateOfBirth,
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 16,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF8FAFD),
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                        color: const Color(0xFFE2E8F0),
-                                        width: 1.2,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.calendar_today_rounded,
-                                          size: 19,
-                                          color: Color(0xFF64748B),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Text(
-                                            _dateOfBirth != null
-                                                ? DateFormat('dd/MM/yyyy')
-                                                    .format(_dateOfBirth!)
-                                                : 'DD/MM/YYYY',
-                                            style: _dateOfBirth != null
-                                                ? const TextStyle(
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: Color(0xFF14151B),
-                                                  )
-                                                : const TextStyle(
-                                                    fontSize: 14.5,
-                                                    fontWeight: FontWeight.w500,
-                                                    color: Color(0xFF94A3B8),
-                                                  ),
-                                          ),
-                                        ),
-                                        if (_dateOfBirth != null)
-                                          GestureDetector(
-                                            onTap: () {
-                                              setState(() {
-                                                _dateOfBirth = null;
-                                              });
-                                            },
-                                            child: const Icon(
-                                              Icons.close_rounded,
-                                              size: 19,
-                                              color: Color(0xFF74788A),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    _dateOfBirth != null
+                                        ? DateFormat('dd/MM/yyyy')
+                                            .format(_dateOfBirth!)
+                                        : context.l10n.birthdayOptional,
+                                    style: _dateOfBirth != null
+                                        ? AppTextStyles.body(context).copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          )
+                                        : AppTextStyles.bodySecondary(context),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 18),
-
-                              // Email Field
-                              _AuthLabeledField(
-                                label: l10n.email,
-                                child: TextField(
-                                  controller: emailController,
-                                  keyboardType: TextInputType.emailAddress,
-                                  textInputAction: TextInputAction.next,
-                                  cursorColor: AppColors.primaryBlueDark,
-                                  style: const TextStyle(
-                                    color: Color(0xFF14151B),
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  decoration: _authInputDecoration(
-                                    context,
-                                    hintText: 'name@example.com',
-                                    prefixIcon: const Icon(
-                                      Icons.mail_outline_rounded,
-                                      size: 20,
-                                      color: Color(0xFF64748B),
+                                if (_dateOfBirth != null)
+                                  GestureDetector(
+                                    onTap: () {
+                                      setState(() {
+                                        _dateOfBirth = null;
+                                      });
+                                    },
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      size: 18,
+                                      color: AppColors.textSecondary(context),
                                     ),
+                                  )
+                                else
+                                  Icon(
+                                    Icons.calendar_today_rounded,
+                                    size: 18,
+                                    color: AppColors.textSecondary(context),
                                   ),
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-
-                              // Password Field
-                              _AuthLabeledField(
-                                label: l10n.password,
-                                child: TextField(
-                                  controller: passwordController,
-                                  obscureText: _obscurePassword,
-                                  textInputAction: TextInputAction.next,
-                                  cursorColor: AppColors.primaryBlueDark,
-                                  onChanged: (_) => setState(() {}),
-                                  style: const TextStyle(
-                                    color: Color(0xFF14151B),
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  decoration: _authInputDecoration(
-                                    context,
-                                    hintText: '••••••••',
-                                    prefixIcon: const Icon(
-                                      Icons.lock_outline_rounded,
-                                      size: 20,
-                                      color: Color(0xFF64748B),
-                                    ),
-                                    suffixIcon: IconButton(
-                                      tooltip: _obscurePassword
-                                          ? l10n.showPassword
-                                          : l10n.hidePassword,
-                                      onPressed: () {
-                                        setState(() {
-                                          _obscurePassword =
-                                              !_obscurePassword;
-                                        });
-                                      },
-                                      icon: Icon(
-                                        _obscurePassword
-                                            ? Icons.visibility_off_outlined
-                                            : Icons.visibility_outlined,
-                                        color: const Color(0xFF74788A),
-                                        size: 20,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-
-                              // Password Strength Indicator View
-                              _PasswordStrengthView(
-                                strength: passwordStrength,
-                              ),
-                              const SizedBox(height: 18),
-
-                              // Confirm Password Field
-                              _AuthLabeledField(
-                                label: l10n.confirmPassword,
-                                child: TextField(
-                                  controller: confirmPasswordController,
-                                  obscureText: _obscureConfirmPassword,
-                                  textInputAction: TextInputAction.done,
-                                  cursorColor: AppColors.primaryBlueDark,
-                                  onChanged: (_) => setState(() {}),
-                                  style: const TextStyle(
-                                    color: Color(0xFF14151B),
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  decoration: _authInputDecoration(
-                                    context,
-                                    hintText: '••••••••',
-                                    prefixIcon: const Icon(
-                                      Icons.lock_outline_rounded,
-                                      size: 20,
-                                      color: Color(0xFF64748B),
-                                    ),
-                                    suffixIcon: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if (confirmPasswordController
-                                            .text
-                                            .trim()
-                                            .isNotEmpty) ...[
-                                          Icon(
-                                            passwordsMatch
-                                                ? Icons.check_circle_rounded
-                                                : Icons.error_rounded,
-                                            color: passwordsMatch
-                                                ? AppColors.income
-                                                : AppColors.expense,
-                                            size: 19,
-                                          ),
-                                          const SizedBox(width: 4),
-                                        ],
-                                        IconButton(
-                                          tooltip: _obscureConfirmPassword
-                                              ? l10n.showPassword
-                                              : l10n.hidePassword,
-                                          onPressed: () {
-                                            setState(() {
-                                              _obscureConfirmPassword =
-                                                  !_obscureConfirmPassword;
-                                            });
-                                          },
-                                          icon: Icon(
-                                            _obscureConfirmPassword
-                                                ? Icons.visibility_off_outlined
-                                                : Icons.visibility_outlined,
-                                            color: const Color(0xFF74788A),
-                                            size: 20,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-
-                              if (errorText != null &&
-                                  errorText.trim().isNotEmpty) ...[
-                                const SizedBox(height: 14),
-                                _AuthErrorBox(text: errorText),
                               ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
 
-                              const SizedBox(height: 24),
+                        CustomTextField(
+                          controller: emailController,
+                          hintText: l10n.email,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          prefixIcon: Icons.email_outlined,
+                        ),
+                        const SizedBox(height: 12),
 
-                              // Primary Register Button (MeMe Brand Blue)
-                              CustomButton(
-                                text: l10n.register,
-                                isLoading: auth.isLoading,
-                                backgroundColor: AppColors.primaryBlueDark,
-                                foregroundColor: Colors.white,
-                                borderRadius: 27,
-                                height: 54,
-                                onPressedAsync: () => _register(auth),
-                                onBusyChanged: (busy) =>
-                                    setState(() => _primaryAuthBusy = busy),
+                        _PasswordTextField(
+                          controller: passwordController,
+                          hintText: l10n.password,
+                          obscureText: _obscurePassword,
+                          textInputAction: TextInputAction.next,
+                          onChanged: (_) => setState(() {}),
+                          onToggleObscure: () {
+                            setState(() {
+                              _obscurePassword = !_obscurePassword;
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 10),
+
+                        _PasswordStrengthView(
+                          strength: passwordStrength,
+                        ),
+                        const SizedBox(height: 12),
+
+                        _PasswordTextField(
+                          controller: confirmPasswordController,
+                          hintText: l10n.confirmPassword,
+                          obscureText: _obscureConfirmPassword,
+                          textInputAction: TextInputAction.done,
+                          onChanged: (_) => setState(() {}),
+                          suffixStatusIcon:
+                              confirmPasswordController.text.trim().isEmpty
+                                  ? null
+                                  : passwordsMatch
+                                      ? Icons.check_circle_rounded
+                                      : Icons.error_rounded,
+                          suffixStatusColor: passwordsMatch
+                              ? AppColors.income
+                              : AppColors.expense,
+                          onToggleObscure: () {
+                            setState(() {
+                              _obscureConfirmPassword =
+                                  !_obscureConfirmPassword;
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 8),
+
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: Text(
+                            l10n.passwordRequirementHint,
+                            style: AppTextStyles.caption(context),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        if (errorText != null &&
+                            errorText.trim().isNotEmpty) ...[
+                          _AuthErrorBox(text: errorText),
+                          const SizedBox(height: 14),
+                        ],
+
+                        CustomButton(
+                          text: l10n.register,
+                          isLoading: auth.isLoading,
+                          onPressedAsync: () => _register(auth),
+                          onBusyChanged: (busy) =>
+                              setState(() => _primaryAuthBusy = busy),
+                        ),
+                        const SizedBox(height: 14),
+
+                        Center(
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                l10n.alreadyHaveAccount.trim(),
+                                style: AppTextStyles.bodySecondary(context),
                               ),
-
-                              const Spacer(),
-                              const SizedBox(height: 20),
-
-                              // Bottom Link to Login
-                              SafeArea(
-                                top: false,
-                                child: Center(
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: authBusy
-                                        ? null
-                                        : () => Navigator.pop(context),
-                                    child: RichText(
-                                      text: TextSpan(
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w500,
-                                          color: Color(0xFF74788A),
-                                        ),
-                                        children: [
-                                          TextSpan(
-                                              text:
-                                                  '${l10n.alreadyHaveAccount} '),
-                                          TextSpan(
-                                            text: l10n.login,
-                                            style: const TextStyle(
-                                              color: AppColors.primaryBlueDark,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                              AuthTextLink(
+                                onPressed: authBusy
+                                    ? null
+                                    : () {
+                                        FocusScope.of(context).unfocus();
+                                        Navigator.pop(context);
+                                      },
+                                label: l10n.login,
                               ),
-                              const SizedBox(height: 12),
                             ],
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _AuthLabeledField extends StatelessWidget {
-  final String label;
+class _AuthCard extends StatelessWidget {
   final Widget child;
-  final String? note;
 
-  const _AuthLabeledField({
-    required this.label,
+  const _AuthCard({
     required this.child,
-    this.note,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF14151B),
-                letterSpacing: -0.2,
-              ),
-            ),
-            if (note != null)
-              Flexible(
-                child: Text(
-                  note!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF74788A),
-                  ),
-                ),
-              ),
-          ],
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 480),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSizes.gapXLarge),
+      decoration: BoxDecoration(
+        color: AppColors.card(context),
+        borderRadius: BorderRadius.circular(AppSizes.radiusXLarge),
+        border: Border.all(
+          color: AppColors.border(context),
         ),
-        const SizedBox(height: 7),
-        child,
-      ],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: AppColors.isDark(context) ? 0.16 : 0.05,
+            ),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: child,
     );
   }
-}
-
-InputDecoration _authInputDecoration(
-  BuildContext context, {
-  required String hintText,
-  Widget? prefixIcon,
-  Widget? suffixIcon,
-}) {
-  return InputDecoration(
-    hintText: hintText,
-    prefixIcon: prefixIcon,
-    suffixIcon: suffixIcon,
-    filled: true,
-    fillColor: const Color(0xFFF8FAFD),
-    hintStyle: const TextStyle(
-      fontSize: 14.5,
-      fontWeight: FontWeight.w500,
-      color: Color(0xFF94A3B8),
-    ),
-    contentPadding: const EdgeInsets.symmetric(
-      horizontal: 16,
-      vertical: 16,
-    ),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(
-        color: Color(0xFFE2E8F0),
-        width: 1.2,
-      ),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(
-        color: Color(0xFFE2E8F0),
-        width: 1.2,
-      ),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(
-        color: AppColors.primaryBlueDark,
-        width: 1.6,
-      ),
-    ),
-    errorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(
-        color: AppColors.expense,
-        width: 1.2,
-      ),
-    ),
-    focusedErrorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(
-        color: AppColors.expense,
-        width: 1.5,
-      ),
-    ),
-  );
 }
 
 class _PasswordStrength {
@@ -920,6 +707,102 @@ class _PasswordStrength {
   });
 }
 
+class _PasswordTextField extends StatelessWidget {
+  final TextEditingController controller;
+  final String hintText;
+  final bool obscureText;
+  final TextInputAction textInputAction;
+  final ValueChanged<String>? onChanged;
+  final VoidCallback onToggleObscure;
+  final IconData? suffixStatusIcon;
+  final Color? suffixStatusColor;
+
+  const _PasswordTextField({
+    required this.controller,
+    required this.hintText,
+    required this.obscureText,
+    required this.textInputAction,
+    required this.onToggleObscure,
+    this.onChanged,
+    this.suffixStatusIcon,
+    this.suffixStatusColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      obscureText: obscureText,
+      textInputAction: textInputAction,
+      onChanged: onChanged,
+      cursorColor: AppColors.primaryBlue,
+      style: AppTextStyles.body(context).copyWith(
+        fontWeight: FontWeight.w700,
+      ),
+      decoration: InputDecoration(
+        hintText: hintText,
+        hintStyle: AppTextStyles.bodySecondary(context).copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+        prefixIcon: Icon(
+          Icons.lock_outline_rounded,
+          color: AppColors.textSecondary(context),
+        ),
+        suffixIcon: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (suffixStatusIcon != null) ...[
+              Icon(
+                suffixStatusIcon,
+                color: suffixStatusColor,
+                size: 20,
+              ),
+              const SizedBox(width: 2),
+            ],
+            IconButton(
+              tooltip: obscureText
+                  ? context.l10n.showPassword
+                  : context.l10n.hidePassword,
+              onPressed: onToggleObscure,
+              icon: Icon(
+                obscureText
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                color: AppColors.textSecondary(context),
+              ),
+            ),
+          ],
+        ),
+        filled: true,
+        fillColor: AppColors.surface(context),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppSizes.radiusMedium),
+          borderSide: BorderSide(
+            color: AppColors.innerBorder(context),
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppSizes.radiusMedium),
+          borderSide: BorderSide(
+            color: AppColors.innerBorder(context),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppSizes.radiusMedium),
+          borderSide: const BorderSide(
+            color: AppColors.primaryBlue,
+            width: 1.3,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PasswordStrengthView extends StatelessWidget {
   final _PasswordStrength strength;
 
@@ -930,25 +813,24 @@ class _PasswordStrengthView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
         color: strength.color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: strength.color.withValues(alpha: 0.18),
         ),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Icon(
                 Icons.shield_outlined,
                 color: strength.color,
-                size: 16,
+                size: 17,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 7),
               Expanded(
                 child: Text(
                   context.l10n.passwordStrengthTitle(strength.label),
@@ -957,33 +839,38 @@ class _PasswordStrengthView extends StatelessWidget {
                   style: TextStyle(
                     color: strength.color,
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 9),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
               value: strength.progress,
-              minHeight: 5,
-              backgroundColor: const Color(0xFFE2E8F0),
+              minHeight: 6,
+              backgroundColor: AppColors.innerBorder(context),
               valueColor: AlwaysStoppedAnimation<Color>(
                 strength.color,
               ),
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            strength.description,
-            style: AppTextStyles.caption(context).copyWith(
-              fontSize: 12,
-              height: 1.25,
-              fontWeight: FontWeight.w500,
-              color: const Color(0xFF74788A),
-            ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  strength.description,
+                  style: AppTextStyles.caption(context).copyWith(
+                    fontSize: 12.5,
+                    height: 1.25,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1000,17 +887,19 @@ class _AuthErrorBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const errorColor = AppColors.expenseDark;
+    final errorColor = AppColors.isDark(context)
+        ? const Color(0xFFFFB0B0)
+        : AppColors.expenseDark;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
-        horizontal: 14,
+        horizontal: 12,
         vertical: 12,
       ),
       decoration: BoxDecoration(
-        color: AppColors.expense.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(14),
+        color: AppColors.expense.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: AppColors.expense.withValues(alpha: 0.22),
         ),
@@ -1018,7 +907,7 @@ class _AuthErrorBox extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             color: errorColor,
             size: 18,
@@ -1027,7 +916,7 @@ class _AuthErrorBox extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 color: errorColor,
                 fontSize: 13,
                 height: 1.3,

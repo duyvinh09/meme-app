@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
-import '../../../core/extensions/localization_extension.dart';
+import '../../../core/constants/app_sizes.dart';
+import '../../../core/constants/app_text_styles.dart';
 import '../../../core/routes/route_names.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/custom_button.dart';
+import '../../../core/widgets/custom_text_field.dart';
+import '../../../core/extensions/localization_extension.dart';
 import '../controllers/auth_controller.dart';
-import '../widgets/auth_curved_header.dart';
+import '../widgets/auth_brand_header.dart';
+import '../widgets/auth_text_link.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -24,7 +27,6 @@ class _LoginScreenState extends State<LoginScreen> {
   String? localError;
   bool _primaryAuthBusy = false;
   bool _obscurePassword = true;
-  bool _rememberMe = true;
 
   @override
   void dispose() {
@@ -34,6 +36,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login(AuthController auth) async {
+    FocusScope.of(context).unfocus();
+
     if (auth.isLoading) return;
 
     final email = emailController.text.trim();
@@ -77,370 +81,232 @@ class _LoginScreenState extends State<LoginScreen> {
     final errorText = localError ?? auth.error;
     final authBusy = auth.isLoading || _primaryAuthBusy;
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              physics: const ClampingScrollPhysics(),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Expanded MeMe brand blue curved header
-                      const AuthCurvedHeader(),
-
-                      // Form Body (seamless pure white canvas)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        backgroundColor: AppColors.background(context),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(
+                AppSizes.pagePadding,
+                20,
+                AppSizes.pagePadding,
+                20,
+              ),
+              child: Column(
+                children: [
+                  AuthBrandHeader(
+                    title: l10n.welcomeBack,
+                    subtitle: l10n.appSlogan,
+                    compact: false,
+                  ),
+                  const SizedBox(height: AppSizes.gapXLarge),
+                  _AuthCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.login,
+                          style: AppTextStyles.sectionTitle(context),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.loginSubtitle,
+                          style: AppTextStyles.bodySecondary(context),
+                        ),
+                        const SizedBox(height: 20),
+                        CustomTextField(
+                          controller: emailController,
+                          hintText: l10n.email,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          prefixIcon: Icons.email_outlined,
+                        ),
+                        const SizedBox(height: 12),
+                        _PasswordTextField(
+                          controller: passwordController,
+                          hintText: l10n.password,
+                          obscureText: _obscurePassword,
+                          textInputAction: TextInputAction.done,
+                          onToggleObscure: () {
+                            setState(() {
+                              _obscurePassword = !_obscurePassword;
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: AuthTextLink(
+                            onPressed: authBusy
+                                ? null
+                                : () {
+                                    FocusScope.of(context).unfocus();
+                                    Navigator.pushNamed(
+                                        context, RouteNames.forgotPassword);
+                                  },
+                            label: l10n.forgotPassword,
+                          ),
+                        ),
+                        if (errorText != null &&
+                            errorText.trim().isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          _AuthErrorBox(text: errorText),
+                          const SizedBox(height: 14),
+                        ] else
+                          const SizedBox(height: 6),
+                        CustomButton(
+                          text: l10n.login,
+                          isLoading: auth.isLoading,
+                          onPressedAsync: () => _login(auth),
+                          onBusyChanged: (busy) =>
+                              setState(() => _primaryAuthBusy = busy),
+                        ),
+                        const SizedBox(height: 14),
+                        Center(
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              const SizedBox(height: 12),
-
-                              // Screen Title
                               Text(
-                                l10n.login,
-                                style: const TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF14151B),
-                                  letterSpacing: -0.5,
-                                ),
+                                l10n.dontHaveAccount.trim(),
+                                style: AppTextStyles.bodySecondary(context),
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                l10n.loginSubtitle,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: Color(0xFF74788A),
-                                  height: 1.35,
-                                ),
-                              ),
-                              const SizedBox(height: 24),
-
-                              // Email Field
-                              _AuthLabeledField(
-                                label: l10n.email,
-                                child: TextField(
-                                  controller: emailController,
-                                  keyboardType: TextInputType.emailAddress,
-                                  textInputAction: TextInputAction.next,
-                                  cursorColor: AppColors.primaryBlueDark,
-                                  style: const TextStyle(
-                                    color: Color(0xFF14151B),
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  decoration: _authInputDecoration(
-                                    context,
-                                    hintText: 'name@example.com',
-                                    prefixIcon: const Icon(
-                                      Icons.mail_outline_rounded,
-                                      size: 20,
-                                      color: Color(0xFF64748B),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-
-                              // Password Field
-                              _AuthLabeledField(
-                                label: l10n.password,
-                                child: TextField(
-                                  controller: passwordController,
-                                  obscureText: _obscurePassword,
-                                  textInputAction: TextInputAction.done,
-                                  cursorColor: AppColors.primaryBlueDark,
-                                  style: const TextStyle(
-                                    color: Color(0xFF14151B),
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  decoration: _authInputDecoration(
-                                    context,
-                                    hintText: '••••••••',
-                                    prefixIcon: const Icon(
-                                      Icons.lock_outline_rounded,
-                                      size: 20,
-                                      color: Color(0xFF64748B),
-                                    ),
-                                    suffixIcon: IconButton(
-                                      tooltip: _obscurePassword
-                                          ? l10n.showPassword
-                                          : l10n.hidePassword,
-                                      onPressed: () {
-                                        setState(() {
-                                          _obscurePassword = !_obscurePassword;
-                                        });
+                              AuthTextLink(
+                                onPressed: authBusy
+                                    ? null
+                                    : () {
+                                        FocusScope.of(context).unfocus();
+                                        Navigator.pushNamed(
+                                            context, RouteNames.register);
                                       },
-                                      icon: Icon(
-                                        _obscurePassword
-                                            ? Icons.visibility_off_outlined
-                                            : Icons.visibility_outlined,
-                                        color: const Color(0xFF74788A),
-                                        size: 20,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                                label: l10n.register,
                               ),
-                              const SizedBox(height: 14),
-
-                              // Remember Me Checkbox & Forgot Password Link
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  // Remember me
-                                  GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () {
-                                      setState(() {
-                                        _rememberMe = !_rememberMe;
-                                      });
-                                    },
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        SizedBox(
-                                          width: 20,
-                                          height: 20,
-                                          child: Checkbox(
-                                            value: _rememberMe,
-                                            activeColor:
-                                                AppColors.primaryBlueDark,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(5),
-                                            ),
-                                            side: const BorderSide(
-                                              color: Color(0xFFCBD5E1),
-                                              width: 1.5,
-                                            ),
-                                            onChanged: (val) {
-                                              setState(() {
-                                                _rememberMe = val ?? false;
-                                              });
-                                            },
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        const Text(
-                                          'Ghi nhớ đăng nhập',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFF74788A),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-
-                                  // Forgot password
-                                  GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: authBusy
-                                        ? null
-                                        : () => Navigator.pushNamed(
-                                              context,
-                                              RouteNames.forgotPassword,
-                                            ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 4,
-                                        horizontal: 2,
-                                      ),
-                                      child: Text(
-                                        l10n.forgotPassword,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.primaryBlueDark,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-
-                              if (errorText != null &&
-                                  errorText.trim().isNotEmpty) ...[
-                                const SizedBox(height: 14),
-                                _AuthErrorBox(text: errorText),
-                              ],
-
-                              const SizedBox(height: 24),
-
-                              // Primary Login Button (MeMe Brand Blue)
-                              CustomButton(
-                                text: l10n.login,
-                                isLoading: auth.isLoading,
-                                backgroundColor: AppColors.primaryBlueDark,
-                                foregroundColor: Colors.white,
-                                borderRadius: 27,
-                                height: 54,
-                                onPressedAsync: () => _login(auth),
-                                onBusyChanged: (busy) =>
-                                    setState(() => _primaryAuthBusy = busy),
-                              ),
-
-                              const Spacer(),
-                              const SizedBox(height: 20),
-
-                              // Bottom Link to Register
-                              SafeArea(
-                                top: false,
-                                child: Center(
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: authBusy
-                                        ? null
-                                        : () => Navigator.pushNamed(
-                                              context,
-                                              RouteNames.register,
-                                            ),
-                                    child: RichText(
-                                      text: TextSpan(
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w500,
-                                          color: Color(0xFF74788A),
-                                        ),
-                                        children: [
-                                          TextSpan(
-                                              text:
-                                                  '${l10n.dontHaveAccount} '),
-                                          TextSpan(
-                                            text: l10n.register,
-                                            style: const TextStyle(
-                                              color: AppColors.primaryBlueDark,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
                             ],
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _AuthLabeledField extends StatelessWidget {
-  final String label;
+class _AuthCard extends StatelessWidget {
   final Widget child;
 
-  const _AuthLabeledField({
-    required this.label,
+  const _AuthCard({
     required this.child,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF14151B),
-            letterSpacing: -0.2,
-          ),
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 480),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSizes.gapXLarge),
+      decoration: BoxDecoration(
+        color: AppColors.card(context),
+        borderRadius: BorderRadius.circular(AppSizes.radiusXLarge),
+        border: Border.all(
+          color: AppColors.border(context),
         ),
-        const SizedBox(height: 7),
-        child,
-      ],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: AppColors.isDark(context) ? 0.16 : 0.05,
+            ),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: child,
     );
   }
 }
 
-InputDecoration _authInputDecoration(
-  BuildContext context, {
-  required String hintText,
-  Widget? prefixIcon,
-  Widget? suffixIcon,
-}) {
-  return InputDecoration(
-    hintText: hintText,
-    prefixIcon: prefixIcon,
-    suffixIcon: suffixIcon,
-    filled: true,
-    fillColor: const Color(0xFFF8FAFD),
-    hintStyle: const TextStyle(
-      fontSize: 14.5,
-      fontWeight: FontWeight.w500,
-      color: Color(0xFF94A3B8),
-    ),
-    contentPadding: const EdgeInsets.symmetric(
-      horizontal: 16,
-      vertical: 16,
-    ),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(
-        color: Color(0xFFE2E8F0),
-        width: 1.2,
+class _PasswordTextField extends StatelessWidget {
+  final TextEditingController controller;
+  final String hintText;
+  final bool obscureText;
+  final TextInputAction textInputAction;
+  final VoidCallback onToggleObscure;
+
+  const _PasswordTextField({
+    required this.controller,
+    required this.hintText,
+    required this.obscureText,
+    required this.textInputAction,
+    required this.onToggleObscure,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      obscureText: obscureText,
+      textInputAction: textInputAction,
+      cursorColor: AppColors.primaryBlue,
+      style: AppTextStyles.body(context).copyWith(
+        fontWeight: FontWeight.w700,
       ),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(
-        color: Color(0xFFE2E8F0),
-        width: 1.2,
+      decoration: InputDecoration(
+        hintText: hintText,
+        hintStyle: AppTextStyles.bodySecondary(context).copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+        prefixIcon: Icon(
+          Icons.lock_outline_rounded,
+          color: AppColors.textSecondary(context),
+        ),
+        suffixIcon: IconButton(
+          tooltip: obscureText ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+          onPressed: onToggleObscure,
+          icon: Icon(
+            obscureText
+                ? Icons.visibility_off_outlined
+                : Icons.visibility_outlined,
+            color: AppColors.textSecondary(context),
+          ),
+        ),
+        filled: true,
+        fillColor: AppColors.surface(context),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppSizes.radiusMedium),
+          borderSide: BorderSide(
+            color: AppColors.innerBorder(context),
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppSizes.radiusMedium),
+          borderSide: BorderSide(
+            color: AppColors.innerBorder(context),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppSizes.radiusMedium),
+          borderSide: const BorderSide(
+            color: AppColors.primaryBlue,
+            width: 1.3,
+          ),
+        ),
       ),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(
-        color: AppColors.primaryBlueDark,
-        width: 1.6,
-      ),
-    ),
-    errorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(
-        color: AppColors.expense,
-        width: 1.2,
-      ),
-    ),
-    focusedErrorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(
-        color: AppColors.expense,
-        width: 1.5,
-      ),
-    ),
-  );
+    );
+  }
 }
 
 class _AuthErrorBox extends StatelessWidget {
@@ -452,17 +318,19 @@ class _AuthErrorBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const errorColor = AppColors.expenseDark;
+    final errorColor = AppColors.isDark(context)
+        ? const Color(0xFFFFB0B0)
+        : AppColors.expenseDark;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
-        horizontal: 14,
+        horizontal: 12,
         vertical: 12,
       ),
       decoration: BoxDecoration(
-        color: AppColors.expense.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(14),
+        color: AppColors.expense.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: AppColors.expense.withValues(alpha: 0.22),
         ),
@@ -470,7 +338,7 @@ class _AuthErrorBox extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
             color: errorColor,
             size: 18,
@@ -479,7 +347,7 @@ class _AuthErrorBox extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 color: errorColor,
                 fontSize: 13,
                 height: 1.3,

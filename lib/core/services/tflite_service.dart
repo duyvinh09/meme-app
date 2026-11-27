@@ -31,12 +31,23 @@ class TFLiteService {
 
   Interpreter? _interpreter;
   List<String> _labels = [];
+  Future<void>? _loading;
+  Future<void> _queue = Future<void>.value();
 
   bool get isReady => _interpreter != null && _labels.isNotEmpty;
 
   Future<void> ensureLoaded() async {
     if (isReady) return;
+    if (_loading != null) return _loading;
+    _loading = _load();
+    try {
+      await _loading;
+    } finally {
+      _loading = null;
+    }
+  }
 
+  Future<void> _load() async {
     try {
       final labelsRaw = await rootBundle.loadString(_labelsAsset);
       _labels = labelsRaw
@@ -67,10 +78,8 @@ class TFLiteService {
     );
 
     if (_labels.length != outputTensor.shape.last) {
-      debugPrint(
-        'TFLiteService: WARNING labels count (${_labels.length}) != '
-        'model classes (${outputTensor.shape.last})',
-      );
+      dispose();
+      throw StateError('Model output does not match category labels');
     }
   }
 
@@ -79,7 +88,16 @@ class TFLiteService {
   ///
   /// Throws when the model, labels or image cannot be loaded, or inference
   /// fails — callers must surface the error to the user.
-  Future<AiCategoryResult> classifyImage(String imagePath) async {
+  Future<AiCategoryResult> classifyImage(String imagePath) {
+    final result = _queue.then((_) => _classifyImage(imagePath));
+    _queue =
+        result.then<void>((_) {}, onError: (Object error, StackTrace stack) {
+      debugPrint('Image inference failed (${error.runtimeType})');
+    });
+    return result;
+  }
+
+  Future<AiCategoryResult> _classifyImage(String imagePath) async {
     final file = File(imagePath);
     if (!await file.exists()) {
       throw ArgumentError('Tệp ảnh không tồn tại: $imagePath');
@@ -101,7 +119,8 @@ class TFLiteService {
 
     final rgbBytes = await compute(
       _readImageAsRgbBytes,
-      _ImageParams(imagePath: imagePath, width: targetWidth, height: targetHeight),
+      _ImageParams(
+          imagePath: imagePath, width: targetWidth, height: targetHeight),
     );
 
     Object input;
@@ -121,17 +140,8 @@ class TFLiteService {
     // tflite_flutter writes results into the container passed to run(),
     // so scores must be read back from this object after inference.
     final isUint8Output = outputTensor.type == TensorType.uint8;
-    final output = isUint8Output
-        ? <List<int>>[List<int>.filled(numClasses, 0)]
-        : <List<double>>[List<double>.filled(numClasses, 0.0)];
-
-    try {
-      interpreter.run(input, output);
-    } catch (e) {
-      throw StateError('Lỗi chạy suy luận mô hình: $e');
-    }
-
-    final scores = output[0];
+    final scores = await compute(_runCategoryInference,
+        (interpreter.address, input, numClasses, isUint8Output));
     int bestIndex = 0;
     double bestScore = -1.0;
     for (int i = 0; i < numClasses; i++) {
@@ -158,6 +168,17 @@ class TFLiteService {
     _interpreter = null;
     _labels = [];
   }
+}
+
+List<num> _runCategoryInference((int, Object, int, bool) params) {
+  final (address, input, count, quantized) = params;
+  final interpreter = Interpreter.fromAddress(address);
+  final output = quantized
+      ? <List<int>>[List<int>.filled(count, 0)]
+      : <List<double>>[List<double>.filled(count, 0)];
+  interpreter.run(input, output);
+  // Native interpreter belongs to the app-level service, not this isolate.
+  return output[0];
 }
 
 class _ImageParams {

@@ -16,7 +16,7 @@ class AvatarFramePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size canvasSize) {
     final center = Offset(canvasSize.width / 2, canvasSize.height / 2);
-    final radius = size / 2;
+    final radius = math.min(canvasSize.width, canvasSize.height) / 2;
 
     switch (frame.id) {
       case 'flame':
@@ -67,8 +67,8 @@ class AvatarFramePainter extends CustomPainter {
     // [angleOffset from -π/2, heightFactor, halfAngle in radians]
     const tongues = [
       [-0.34, 0.40, 0.19], // left
-      [ 0.00, 0.52, 0.23], // center (tallest)
-      [ 0.34, 0.38, 0.18], // right
+      [0.00, 0.52, 0.23], // center (tallest)
+      [0.34, 0.38, 0.18], // right
     ];
     for (final t in tongues) {
       canvas.drawPath(
@@ -78,41 +78,64 @@ class AvatarFramePainter extends CustomPainter {
     }
 
     // Ember sparks scattered near the top-side arcs
-    final sparkColors = [const Color(0xFFFFD700), const Color(0xFFFF6A00), const Color(0xFFFFEC00), const Color(0xFFFF416C)];
-    final sparkAngles = [-math.pi * 0.75, -math.pi * 0.62, -math.pi * 0.38, -math.pi * 0.25];
+    final sparkColors = [
+      const Color(0xFFFFD700),
+      const Color(0xFFFF6A00),
+      const Color(0xFFFFEC00),
+      const Color(0xFFFF416C)
+    ];
+    final sparkAngles = [
+      -math.pi * 0.75,
+      -math.pi * 0.62,
+      -math.pi * 0.38,
+      -math.pi * 0.25
+    ];
     final sparkSizes = [0.055, 0.042, 0.060, 0.038];
     for (int i = 0; i < sparkAngles.length; i++) {
-      final px = center.dx + math.cos(sparkAngles[i]) * (radius + radius * 0.10);
-      final py = center.dy + math.sin(sparkAngles[i]) * (radius + radius * 0.10);
-      canvas.drawCircle(Offset(px, py), radius * sparkSizes[i], Paint()..color = sparkColors[i]);
+      final px =
+          center.dx + math.cos(sparkAngles[i]) * (radius + radius * 0.10);
+      final py =
+          center.dy + math.sin(sparkAngles[i]) * (radius + radius * 0.10);
+      canvas.drawCircle(Offset(px, py), radius * sparkSizes[i],
+          Paint()..color = sparkColors[i]);
     }
   }
 
   /// Builds a flame tongue rooted on the circular frame border.
   /// Control points go OUTWARD (wider than the base) at mid-height → creates
   /// the organic rounded-belly / teardrop flame shape, NOT a sharp spike.
-  Path _buildFlameOnArc(Offset center, double radius, double centerAngle, double halfAngle, double heightFactor) {
+  Path _buildFlameOnArc(Offset center, double radius, double centerAngle,
+      double halfAngle, double heightFactor) {
     // Base points at 80% of half-angle (narrower opening, same ratio as original)
-    final leftBaseAngle  = centerAngle - halfAngle * 0.8;
+    final leftBaseAngle = centerAngle - halfAngle * 0.8;
     final rightBaseAngle = centerAngle + halfAngle * 0.8;
-    final tipR = radius + radius * heightFactor;
+    final height =
+        math.min(radius * heightFactor * 0.6, (radius * 0.24).clamp(2.0, 8.0));
+    final tipR = radius + height;
 
-    final leftBase  = Offset(center.dx + math.cos(leftBaseAngle)  * radius, center.dy + math.sin(leftBaseAngle)  * radius);
-    final rightBase = Offset(center.dx + math.cos(rightBaseAngle) * radius, center.dy + math.sin(rightBaseAngle) * radius);
-    final tip       = Offset(center.dx + math.cos(centerAngle)    * tipR,   center.dy + math.sin(centerAngle)    * tipR);
+    final leftBase = Offset(center.dx + math.cos(leftBaseAngle) * radius,
+        center.dy + math.sin(leftBaseAngle) * radius);
+    final rightBase = Offset(center.dx + math.cos(rightBaseAngle) * radius,
+        center.dy + math.sin(rightBaseAngle) * radius);
+    final tip = Offset(center.dx + math.cos(centerAngle) * tipR,
+        center.dy + math.sin(centerAngle) * tipR);
 
     // Control points go OUTWARD (1.15x half-angle) at 45% flame height
     // This replicates the outward belly-bulge of the original _buildFlameTongue.
-    final ctrlR          = radius + radius * heightFactor * 0.45;
-    final leftCtrlAngle  = centerAngle - halfAngle * 1.15; // wider than base → bulges out
+    final ctrlR = radius + height * 0.45;
+    final leftCtrlAngle =
+        centerAngle - halfAngle * 1.15; // wider than base → bulges out
     final rightCtrlAngle = centerAngle + halfAngle * 1.15;
-    final leftCtrl  = Offset(center.dx + math.cos(leftCtrlAngle)  * ctrlR, center.dy + math.sin(leftCtrlAngle)  * ctrlR);
-    final rightCtrl = Offset(center.dx + math.cos(rightCtrlAngle) * ctrlR, center.dy + math.sin(rightCtrlAngle) * ctrlR);
+    final leftCtrl = Offset(center.dx + math.cos(leftCtrlAngle) * ctrlR,
+        center.dy + math.sin(leftCtrlAngle) * ctrlR);
+    final rightCtrl = Offset(center.dx + math.cos(rightCtrlAngle) * ctrlR,
+        center.dy + math.sin(rightCtrlAngle) * ctrlR);
 
     return Path()
       ..moveTo(leftBase.dx, leftBase.dy)
-      ..quadraticBezierTo(leftCtrl.dx,  leftCtrl.dy,  tip.dx, tip.dy)
-      ..quadraticBezierTo(rightCtrl.dx, rightCtrl.dy, rightBase.dx, rightBase.dy)
+      ..quadraticBezierTo(leftCtrl.dx, leftCtrl.dy, tip.dx, tip.dy)
+      ..quadraticBezierTo(
+          rightCtrl.dx, rightCtrl.dy, rightBase.dx, rightBase.dy)
       ..close();
   }
 
@@ -121,7 +144,7 @@ class AvatarFramePainter extends CustomPainter {
     // 4 bright 4-point stars hugging the frame border at diagonal positions
     for (int i = 0; i < 4; i++) {
       final angle = i * (math.pi / 2) - math.pi / 4;
-      final dist = radius + 3;
+      final dist = radius + math.min(2.0, radius * 0.06);
       final sx = center.dx + math.cos(angle) * dist;
       final sy = center.dy + math.sin(angle) * dist;
       _draw4PointStar(canvas, Offset(sx, sy), radius * 0.18,
@@ -129,17 +152,28 @@ class AvatarFramePainter extends CustomPainter {
     }
 
     // 4 small glowing dots at cardinal positions
-    final dotPaint = Paint()..color = const Color(0xFF38EF7D).withValues(alpha: 0.85);
+    final dotPaint = Paint()
+      ..color = const Color(0xFF38EF7D).withValues(alpha: 0.85);
     for (int i = 0; i < 4; i++) {
       final angle = i * (math.pi / 2);
-      final sx = center.dx + math.cos(angle) * (radius + 3);
-      final sy = center.dy + math.sin(angle) * (radius + 3);
+      final sx =
+          center.dx + math.cos(angle) * (radius + math.min(2.0, radius * 0.06));
+      final sy =
+          center.dy + math.sin(angle) * (radius + math.min(2.0, radius * 0.06));
       canvas.drawCircle(Offset(sx, sy), radius * 0.055, dotPaint);
     }
 
     // 2 flare cross accents inside the frame near top-right and bottom-left
-    _drawFlareCross(canvas, Offset(center.dx + radius * 0.68, center.dy - radius * 0.68), radius * 0.13, const Color(0xFF00F5A0));
-    _drawFlareCross(canvas, Offset(center.dx - radius * 0.68, center.dy + radius * 0.68), radius * 0.10, const Color(0xFF38EF7D));
+    _drawFlareCross(
+        canvas,
+        Offset(center.dx + radius * 0.68, center.dy - radius * 0.68),
+        radius * 0.13,
+        const Color(0xFF00F5A0));
+    _drawFlareCross(
+        canvas,
+        Offset(center.dx - radius * 0.68, center.dy + radius * 0.68),
+        radius * 0.10,
+        const Color(0xFF38EF7D));
   }
 
   // 60 Days: Aurora — gem stars at diagonals + aurora curtain arc + colored accent dots
@@ -147,7 +181,7 @@ class AvatarFramePainter extends CustomPainter {
     // 4 aurora gem stars hugging the border at diagonal positions
     for (int i = 0; i < 4; i++) {
       final angle = i * (math.pi / 2) + (math.pi / 4);
-      final dist = radius + 3;
+      final dist = radius + math.min(2.0, radius * 0.06);
       final sx = center.dx + math.cos(angle) * dist;
       final sy = center.dy + math.sin(angle) * dist;
       _draw4PointStar(canvas, Offset(sx, sy), radius * 0.15,
@@ -163,8 +197,10 @@ class AvatarFramePainter extends CustomPainter {
     ];
     for (int i = 0; i < 4; i++) {
       final angle = i * (math.pi / 2);
-      final sx = center.dx + math.cos(angle) * (radius + 3);
-      final sy = center.dy + math.sin(angle) * (radius + 3);
+      final sx =
+          center.dx + math.cos(angle) * (radius + math.min(2.0, radius * 0.06));
+      final sy =
+          center.dy + math.sin(angle) * (radius + math.min(2.0, radius * 0.06));
       canvas.drawCircle(Offset(sx, sy), radius * 0.055,
           Paint()..color = auroraColors[i].withValues(alpha: 0.85));
     }
@@ -197,37 +233,47 @@ class AvatarFramePainter extends CustomPainter {
   // 100 Days: Cosmic — Dual tilted orbit rings (compact) + planets + celestial stars
   void _paintCosmicDetails(Canvas canvas, Offset center, double radius) {
     // Orbit rings sized to stay within the avatar frame area
-    _drawOrbitRing(canvas, center, radius, -math.pi / 6, 1.65, 1.30, 1.5, const Color(0xFF00DFD8));
-    _drawOrbitRing(canvas, center, radius, math.pi / 3.6, 1.55, 1.20, 1.2, const Color(0xFFFF0080));
+    _drawOrbitRing(canvas, center, radius, -math.pi / 6, 1.65, 1.30, 1.5,
+        const Color(0xFF00DFD8));
+    _drawOrbitRing(canvas, center, radius, math.pi / 3.6, 1.55, 1.20, 1.2,
+        const Color(0xFFFF0080));
 
     // Planets on ring 1
     canvas.save();
     canvas.translate(center.dx, center.dy);
     canvas.rotate(-math.pi / 6);
-    _drawPlanet(canvas, Offset(radius * 0.82, 0), radius * 0.11, const Color(0xFFFF0080), Colors.white);
-    _drawPlanet(canvas, Offset(-radius * 0.82, 0), radius * 0.08, const Color(0xFF00DFD8), Colors.white);
+    _drawPlanet(canvas, Offset(radius * 0.82, 0), radius * 0.11,
+        const Color(0xFFFF0080), Colors.white);
+    _drawPlanet(canvas, Offset(-radius * 0.82, 0), radius * 0.08,
+        const Color(0xFF00DFD8), Colors.white);
     canvas.restore();
 
     // 4 celestial cross stars tight on the border
     for (int i = 0; i < 4; i++) {
       final angle = i * (math.pi / 2) + math.pi / 4;
-      final sx = center.dx + math.cos(angle) * (radius + 3);
-      final sy = center.dy + math.sin(angle) * (radius + 3);
+      final sx =
+          center.dx + math.cos(angle) * (radius + math.min(2.0, radius * 0.06));
+      final sy =
+          center.dy + math.sin(angle) * (radius + math.min(2.0, radius * 0.06));
       _draw4PointStar(canvas, Offset(sx, sy), radius * 0.17,
           Paint()..color = const Color(0xFFFF0080));
     }
 
     // 4 small nebula dots at cardinal positions on the border
-    final dotPaint = Paint()..color = const Color(0xFF00DFD8).withValues(alpha: 0.70);
+    final dotPaint = Paint()
+      ..color = const Color(0xFF00DFD8).withValues(alpha: 0.70);
     for (int i = 0; i < 4; i++) {
       final angle = i * (math.pi / 2);
-      final sx = center.dx + math.cos(angle) * (radius + 3);
-      final sy = center.dy + math.sin(angle) * (radius + 3);
+      final sx =
+          center.dx + math.cos(angle) * (radius + math.min(2.0, radius * 0.06));
+      final sy =
+          center.dy + math.sin(angle) * (radius + math.min(2.0, radius * 0.06));
       canvas.drawCircle(Offset(sx, sy), radius * 0.045, dotPaint);
     }
   }
 
-  void _drawOrbitRing(Canvas canvas, Offset center, double radius, double tilt, double wFactor, double hFactor, double strokeW, Color color) {
+  void _drawOrbitRing(Canvas canvas, Offset center, double radius, double tilt,
+      double wFactor, double hFactor, double strokeW, Color color) {
     final orbitPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeW
@@ -236,13 +282,17 @@ class AvatarFramePainter extends CustomPainter {
     canvas.translate(center.dx, center.dy);
     canvas.rotate(tilt);
     canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: radius * wFactor, height: radius * hFactor),
+      Rect.fromCenter(
+          center: Offset.zero,
+          width: radius * wFactor,
+          height: radius * hFactor),
       orbitPaint,
     );
     canvas.restore();
   }
 
-  void _drawPlanet(Canvas canvas, Offset pos, double r, Color body, Color shine) {
+  void _drawPlanet(
+      Canvas canvas, Offset pos, double r, Color body, Color shine) {
     canvas.drawCircle(pos, r, Paint()..color = body);
     canvas.drawCircle(
       Offset(pos.dx - r * 0.3, pos.dy - r * 0.3),
@@ -267,24 +317,42 @@ class AvatarFramePainter extends CustomPainter {
     for (int i = 0; i < rayCount; i++) {
       final angle = i * (2 * math.pi / rayCount) - math.pi / 2;
       final isMain = i % 2 == 0;
-      final outerDist = radius + (isMain ? radius * 0.30 : radius * 0.16);
+      final outerDist = radius + (isMain ? radius * 0.20 : radius * 0.12);
       final halfAngle = isMain ? 0.11 : 0.07;
 
-      final p1 = Offset(center.dx + math.cos(angle - halfAngle) * (radius - 1), center.dy + math.sin(angle - halfAngle) * (radius - 1));
-      final p2 = Offset(center.dx + math.cos(angle) * outerDist, center.dy + math.sin(angle) * outerDist);
-      final p3 = Offset(center.dx + math.cos(angle + halfAngle) * (radius - 1), center.dy + math.sin(angle + halfAngle) * (radius - 1));
+      final p1 = Offset(center.dx + math.cos(angle - halfAngle) * (radius - 1),
+          center.dy + math.sin(angle - halfAngle) * (radius - 1));
+      final p2 = Offset(center.dx + math.cos(angle) * outerDist,
+          center.dy + math.sin(angle) * outerDist);
+      final p3 = Offset(center.dx + math.cos(angle + halfAngle) * (radius - 1),
+          center.dy + math.sin(angle + halfAngle) * (radius - 1));
 
-      canvas.drawPath(Path()..moveTo(p1.dx, p1.dy)..lineTo(p2.dx, p2.dy)..lineTo(p3.dx, p3.dy)..close(), rayPaint);
+      canvas.drawPath(
+          Path()
+            ..moveTo(p1.dx, p1.dy)
+            ..lineTo(p2.dx, p2.dy)
+            ..lineTo(p3.dx, p3.dy)
+            ..close(),
+          rayPaint);
     }
 
-    final topY = center.dy - radius - radius * 0.16;
+    final topY = center.dy - radius - radius * 0.04;
     final jewel1 = Paint()
       ..shader = const LinearGradient(
         colors: [Color(0xFFFFFFFF), Color(0xFFFFE600)],
-      ).createShader(Rect.fromCircle(center: Offset(0, 0), radius: radius * 0.22));
-    _drawDiamond(canvas, Offset(center.dx, topY), radius * 0.22, jewel1);
-    _drawDiamond(canvas, Offset(center.dx - radius * 0.20, topY + radius * 0.14), radius * 0.12, Paint()..color = const Color(0xFFFF8C00));
-    _drawDiamond(canvas, Offset(center.dx + radius * 0.20, topY + radius * 0.14), radius * 0.12, Paint()..color = const Color(0xFFFF8C00));
+      ).createShader(
+          Rect.fromCircle(center: Offset(0, 0), radius: radius * 0.22));
+    _drawDiamond(canvas, Offset(center.dx, topY), radius * 0.14, jewel1);
+    _drawDiamond(
+        canvas,
+        Offset(center.dx - radius * 0.20, topY + radius * 0.14),
+        radius * 0.12,
+        Paint()..color = const Color(0xFFFF8C00));
+    _drawDiamond(
+        canvas,
+        Offset(center.dx + radius * 0.20, topY + radius * 0.14),
+        radius * 0.12,
+        Paint()..color = const Color(0xFFFF8C00));
   }
 
   // 300 Days: Mythic — Hex crystal gems + prismatic outline + shard spikes between
@@ -304,16 +372,23 @@ class AvatarFramePainter extends CustomPainter {
       ..strokeWidth = 1.4
       ..shader = const SweepGradient(
         colors: [
-          Color(0xFFFA709A), Color(0xFFFEE140), Color(0xFF30CFD0),
-          Color(0xFF667EEA), Color(0xFF764BA2), Color(0xFFFA709A),
+          Color(0xFFFA709A),
+          Color(0xFFFEE140),
+          Color(0xFF30CFD0),
+          Color(0xFF667EEA),
+          Color(0xFF764BA2),
+          Color(0xFFFA709A),
         ],
-      ).createShader(Rect.fromCircle(center: center, radius: radius + 6));
+      ).createShader(Rect.fromCircle(
+          center: center, radius: radius + math.min(2.0, radius * 0.06)));
 
     final hexPath = Path();
     for (int i = 0; i < gemCount; i++) {
       final angle = i * (2 * math.pi / gemCount) - (math.pi / 2);
-      final hx = center.dx + math.cos(angle) * (radius + 6);
-      final hy = center.dy + math.sin(angle) * (radius + 6);
+      final hx =
+          center.dx + math.cos(angle) * (radius + math.min(2.0, radius * 0.06));
+      final hy =
+          center.dy + math.sin(angle) * (radius + math.min(2.0, radius * 0.06));
       i == 0 ? hexPath.moveTo(hx, hy) : hexPath.lineTo(hx, hy);
     }
     hexPath.close();
@@ -321,9 +396,12 @@ class AvatarFramePainter extends CustomPainter {
 
     for (int i = 0; i < gemCount; i++) {
       final angle = i * (2 * math.pi / gemCount) - (math.pi / 2);
-      final gx = center.dx + math.cos(angle) * (radius + 6);
-      final gy = center.dy + math.sin(angle) * (radius + 6);
-      _drawDiamond(canvas, Offset(gx, gy), radius * 0.22, Paint()..color = gemColors[i]);
+      final gx =
+          center.dx + math.cos(angle) * (radius + math.min(2.0, radius * 0.06));
+      final gy =
+          center.dy + math.sin(angle) * (radius + math.min(2.0, radius * 0.06));
+      _drawDiamond(
+          canvas, Offset(gx, gy), radius * 0.15, Paint()..color = gemColors[i]);
       canvas.drawCircle(
         Offset(gx - radius * 0.04, gy - radius * 0.04),
         radius * 0.065,
@@ -335,18 +413,33 @@ class AvatarFramePainter extends CustomPainter {
       ..style = PaintingStyle.fill
       ..color = const Color(0xFF30CFD0).withValues(alpha: 0.65);
     for (int i = 0; i < gemCount; i++) {
-      final angle = i * (2 * math.pi / gemCount) - (math.pi / 2) + (math.pi / gemCount);
-      final sx = center.dx + math.cos(angle) * (radius + 3);
-      final sy = center.dy + math.sin(angle) * (radius + 3);
+      final angle =
+          i * (2 * math.pi / gemCount) - (math.pi / 2) + (math.pi / gemCount);
+      final sx =
+          center.dx + math.cos(angle) * (radius + math.min(2.0, radius * 0.06));
+      final sy =
+          center.dy + math.sin(angle) * (radius + math.min(2.0, radius * 0.06));
       _drawShardSpike(canvas, Offset(sx, sy), radius * 0.11, angle, shardPaint);
     }
   }
 
-  void _drawShardSpike(Canvas canvas, Offset base, double length, double angle, Paint paint) {
-    final tip = Offset(base.dx + math.cos(angle) * length, base.dy + math.sin(angle) * length);
-    final leftBase = Offset(base.dx + math.cos(angle + math.pi / 2) * length * 0.22, base.dy + math.sin(angle + math.pi / 2) * length * 0.22);
-    final rightBase = Offset(base.dx + math.cos(angle - math.pi / 2) * length * 0.22, base.dy + math.sin(angle - math.pi / 2) * length * 0.22);
-    canvas.drawPath(Path()..moveTo(leftBase.dx, leftBase.dy)..lineTo(tip.dx, tip.dy)..lineTo(rightBase.dx, rightBase.dy)..close(), paint);
+  void _drawShardSpike(
+      Canvas canvas, Offset base, double length, double angle, Paint paint) {
+    final tip = Offset(
+        base.dx + math.cos(angle) * length, base.dy + math.sin(angle) * length);
+    final leftBase = Offset(
+        base.dx + math.cos(angle + math.pi / 2) * length * 0.22,
+        base.dy + math.sin(angle + math.pi / 2) * length * 0.22);
+    final rightBase = Offset(
+        base.dx + math.cos(angle - math.pi / 2) * length * 0.22,
+        base.dy + math.sin(angle - math.pi / 2) * length * 0.22);
+    canvas.drawPath(
+        Path()
+          ..moveTo(leftBase.dx, leftBase.dy)
+          ..lineTo(tip.dx, tip.dy)
+          ..lineTo(rightBase.dx, rightBase.dy)
+          ..close(),
+        paint);
   }
 
   // 400 Days: Phoenix — Massive fan of flame that fills the entire top arc
@@ -367,7 +460,12 @@ class AvatarFramePainter extends CustomPainter {
       ..shader = const LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [Color(0xFFFFEC00), Color(0xFFFF5500), Color(0xFFFF0055), Color(0xFF8800CC)],
+        colors: [
+          Color(0xFFFFEC00),
+          Color(0xFFFF5500),
+          Color(0xFFFF0055),
+          Color(0xFF8800CC)
+        ],
         stops: [0.0, 0.38, 0.70, 1.0],
       ).createShader(shaderRect);
 
@@ -376,9 +474,9 @@ class AvatarFramePainter extends CustomPainter {
     const tongues = [
       [-0.72, 0.42, 0.22], // far left
       [-0.40, 0.60, 0.26], // mid-left
-      [ 0.00, 0.80, 0.30], // center — tallest & widest (the Phoenix heart)
-      [ 0.40, 0.58, 0.25], // mid-right
-      [ 0.72, 0.40, 0.21], // far right
+      [0.00, 0.80, 0.30], // center — tallest & widest (the Phoenix heart)
+      [0.40, 0.58, 0.25], // mid-right
+      [0.72, 0.40, 0.21], // far right
     ];
     for (final t in tongues) {
       canvas.drawPath(
@@ -408,11 +506,13 @@ class AvatarFramePainter extends CustomPainter {
     ];
     for (final e in emberData) {
       final angle = e[0] as double;
-      final size  = e[1] as double;
+      final size = e[1] as double;
       final color = e[2] as Color;
       canvas.drawCircle(
-        Offset(center.dx + math.cos(angle) * (radius + 2), center.dy + math.sin(angle) * (radius + 2)),
-        size, Paint()..color = color,
+        Offset(center.dx + math.cos(angle) * (radius + 2),
+            center.dy + math.sin(angle) * (radius + 2)),
+        size,
+        Paint()..color = color,
       );
     }
   }
@@ -437,7 +537,10 @@ class AvatarFramePainter extends CustomPainter {
       final sx = center.dx + math.cos(angle) * (radius + 2);
       final sy = center.dy + math.sin(angle) * (radius + 2);
       canvas.drawArc(
-        Rect.fromCenter(center: Offset(sx, sy), width: radius * 0.22, height: radius * 0.22),
+        Rect.fromCenter(
+            center: Offset(sx, sy),
+            width: radius * 0.22,
+            height: radius * 0.22),
         angle - math.pi / 2,
         math.pi,
         false,
@@ -449,14 +552,20 @@ class AvatarFramePainter extends CustomPainter {
     final leftHorn = Path()
       ..moveTo(center.dx - radius * 0.28, center.dy - radius * 0.86)
       ..cubicTo(
-        center.dx - radius * 0.62, center.dy - radius * 1.12,
-        center.dx - radius * 0.95, center.dy - radius * 1.20,
-        center.dx - radius * 1.10, center.dy - radius * 1.04,
+        center.dx - radius * 0.62,
+        center.dy - radius * 1.08,
+        center.dx - radius * 0.95,
+        center.dy - radius * 1.06,
+        center.dx - radius * 1.06,
+        center.dy - radius * 1.04,
       )
       ..cubicTo(
-        center.dx - radius * 0.90, center.dy - radius * 0.95,
-        center.dx - radius * 0.68, center.dy - radius * 0.95,
-        center.dx - radius * 0.55, center.dy - radius * 0.66,
+        center.dx - radius * 0.90,
+        center.dy - radius * 0.95,
+        center.dx - radius * 0.68,
+        center.dy - radius * 0.95,
+        center.dx - radius * 0.55,
+        center.dy - radius * 0.66,
       )
       ..close();
     canvas.drawPath(leftHorn, goldPaint);
@@ -465,33 +574,53 @@ class AvatarFramePainter extends CustomPainter {
     final rightHorn = Path()
       ..moveTo(center.dx + radius * 0.28, center.dy - radius * 0.86)
       ..cubicTo(
-        center.dx + radius * 0.62, center.dy - radius * 1.12,
-        center.dx + radius * 0.95, center.dy - radius * 1.20,
-        center.dx + radius * 1.10, center.dy - radius * 1.04,
+        center.dx + radius * 0.62,
+        center.dy - radius * 1.08,
+        center.dx + radius * 0.95,
+        center.dy - radius * 1.06,
+        center.dx + radius * 1.06,
+        center.dy - radius * 1.04,
       )
       ..cubicTo(
-        center.dx + radius * 0.90, center.dy - radius * 0.95,
-        center.dx + radius * 0.68, center.dy - radius * 0.95,
-        center.dx + radius * 0.55, center.dy - radius * 0.66,
+        center.dx + radius * 0.90,
+        center.dy - radius * 0.95,
+        center.dx + radius * 0.68,
+        center.dy - radius * 0.95,
+        center.dx + radius * 0.55,
+        center.dy - radius * 0.66,
       )
       ..close();
     canvas.drawPath(rightHorn, goldPaint);
 
     // Horn tip glints
-    canvas.drawCircle(Offset(center.dx - radius * 1.10, center.dy - radius * 1.04), radius * 0.065, Paint()..color = Colors.white.withValues(alpha: 0.60));
-    canvas.drawCircle(Offset(center.dx + radius * 1.10, center.dy - radius * 1.04), radius * 0.065, Paint()..color = Colors.white.withValues(alpha: 0.60));
+    canvas.drawCircle(
+        Offset(center.dx - radius * 1.06, center.dy - radius * 1.04),
+        radius * 0.065,
+        Paint()..color = Colors.white.withValues(alpha: 0.60));
+    canvas.drawCircle(
+        Offset(center.dx + radius * 1.06, center.dy - radius * 1.04),
+        radius * 0.065,
+        Paint()..color = Colors.white.withValues(alpha: 0.60));
 
     for (int i = 0; i < 4; i++) {
       final angle = i * (math.pi / 2);
-      final dist = radius + 5;
+      final dist = radius + math.min(2.0, radius * 0.06);
       final jx = center.dx + math.cos(angle) * dist;
       final jy = center.dy + math.sin(angle) * dist;
-      canvas.drawCircle(Offset(jx, jy), radius * 0.165, Paint()..color = const Color(0xFFFFD700));
-      canvas.drawCircle(Offset(jx, jy), radius * 0.115,
-        Paint()..shader = RadialGradient(
-          colors: const [Color(0xFF00F260), Color(0xFF0575E6)],
-        ).createShader(Rect.fromCircle(center: Offset(jx, jy), radius: radius * 0.115)));
-      canvas.drawCircle(Offset(jx - radius * 0.04, jy - radius * 0.04), radius * 0.042, Paint()..color = Colors.white.withValues(alpha: 0.80));
+      canvas.drawCircle(Offset(jx, jy), radius * 0.14,
+          Paint()..color = const Color(0xFFFFD700));
+      canvas.drawCircle(
+          Offset(jx, jy),
+          radius * 0.115,
+          Paint()
+            ..shader = RadialGradient(
+              colors: const [Color(0xFF00F260), Color(0xFF0575E6)],
+            ).createShader(Rect.fromCircle(
+                center: Offset(jx, jy), radius: radius * 0.115)));
+      canvas.drawCircle(
+          Offset(jx - radius * 0.04, jy - radius * 0.04),
+          radius * 0.042,
+          Paint()..color = Colors.white.withValues(alpha: 0.80));
     }
   }
 
@@ -500,17 +629,24 @@ class AvatarFramePainter extends CustomPainter {
     // === DIVINE SUNBURST — 24 colored spike-rays all around the circle ===
     const rayCount = 24;
     for (int i = 0; i < rayCount; i++) {
-      final angle  = i * (2 * math.pi / rayCount);
+      final angle = i * (2 * math.pi / rayCount);
       final isMain = i % 2 == 0;
-      final height = isMain ? radius * 0.28 : radius * 0.14;
-      const halfA  = 0.09;
-      final color  = _haloColor(i, rayCount);
+      final height = isMain ? radius * 0.18 : radius * 0.10;
+      const halfA = 0.09;
+      final color = _haloColor(i, rayCount);
 
-      final p1 = Offset(center.dx + math.cos(angle - halfA) * radius, center.dy + math.sin(angle - halfA) * radius);
-      final p2 = Offset(center.dx + math.cos(angle)          * (radius + height), center.dy + math.sin(angle) * (radius + height));
-      final p3 = Offset(center.dx + math.cos(angle + halfA) * radius, center.dy + math.sin(angle + halfA) * radius);
+      final p1 = Offset(center.dx + math.cos(angle - halfA) * radius,
+          center.dy + math.sin(angle - halfA) * radius);
+      final p2 = Offset(center.dx + math.cos(angle) * (radius + height),
+          center.dy + math.sin(angle) * (radius + height));
+      final p3 = Offset(center.dx + math.cos(angle + halfA) * radius,
+          center.dy + math.sin(angle + halfA) * radius);
       canvas.drawPath(
-        Path()..moveTo(p1.dx, p1.dy)..lineTo(p2.dx, p2.dy)..lineTo(p3.dx, p3.dy)..close(),
+        Path()
+          ..moveTo(p1.dx, p1.dy)
+          ..lineTo(p2.dx, p2.dy)
+          ..lineTo(p3.dx, p3.dy)
+          ..close(),
         Paint()..color = color.withValues(alpha: isMain ? 0.92 : 0.60),
       );
     }
@@ -523,15 +659,17 @@ class AvatarFramePainter extends CustomPainter {
       [-0.27, 0.16], // left inner dip
       [-0.16, 0.48], // left-center peak
       [-0.07, 0.24], // center-left dip
-      [ 0.00, 0.64], // CENTER PEAK (tallest)
-      [ 0.07, 0.24], // center-right dip
-      [ 0.16, 0.48], // right-center peak
-      [ 0.27, 0.16], // right inner dip
-      [ 0.38, 0.34], // outer-right peak
-      [ 0.44, 0.00], // outer-right base (on circle)
+      [0.00, 0.64], // CENTER PEAK (tallest)
+      [0.07, 0.24], // center-right dip
+      [0.16, 0.48], // right-center peak
+      [0.27, 0.16], // right inner dip
+      [0.38, 0.34], // outer-right peak
+      [0.44, 0.00], // outer-right base (on circle)
     ];
 
-    final crownTopY = center.dy - radius - radius * 0.64; // approx top of center peak
+    final crownScale = math.min(0.35, 6 / (radius * 0.64));
+    final crownTopY =
+        center.dy - radius - radius * 0.64 * crownScale; // compact center peak
     final crownPaint = Paint()
       ..style = PaintingStyle.fill
       ..shader = LinearGradient(
@@ -539,54 +677,77 @@ class AvatarFramePainter extends CustomPainter {
         end: Alignment.bottomCenter,
         colors: const [Color(0xFFFFFFFF), Color(0xFFFFE600), Color(0xFFFFA000)],
         stops: const [0.0, 0.55, 1.0],
-      ).createShader(Rect.fromLTWH(center.dx - radius * 0.5, crownTopY, radius, radius * 0.68));
+      ).createShader(Rect.fromLTWH(
+          center.dx - radius * 0.5, crownTopY, radius, radius * 0.28));
 
     final crownPath = Path();
     for (int i = 0; i < crownPts.length; i++) {
-      final a  = -math.pi / 2 + crownPts[i][0];
-      final r  = radius + radius * crownPts[i][1];
-      final pt = Offset(center.dx + math.cos(a) * r, center.dy + math.sin(a) * r);
+      final a = -math.pi / 2 + crownPts[i][0];
+      final r = radius + radius * crownPts[i][1] * crownScale;
+      final pt =
+          Offset(center.dx + math.cos(a) * r, center.dy + math.sin(a) * r);
       i == 0 ? crownPath.moveTo(pt.dx, pt.dy) : crownPath.lineTo(pt.dx, pt.dy);
     }
     // Arc base: sweep counter-clockwise from outer-right back to outer-left along the circle
     crownPath.arcTo(
       Rect.fromCircle(center: center, radius: radius),
       -math.pi / 2 + 0.44, // startAngle = outer-right base
-      -0.88,               // sweepAngle (negative = CCW → back to outer-left)
+      -0.88, // sweepAngle (negative = CCW → back to outer-left)
       false,
     );
     crownPath.close();
     canvas.drawPath(crownPath, crownPaint);
 
     // Crown edge stroke
-    canvas.drawPath(crownPath, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1
-      ..color = const Color(0xFF00FFFF).withValues(alpha: 0.80));
+    canvas.drawPath(
+        crownPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.1
+          ..color = const Color(0xFF00FFFF).withValues(alpha: 0.80));
 
     // === JEWELS on all 5 crown peaks ===
-    final peakOffsets = [-0.38, -0.16, 0.00,  0.16,  0.38];
-    final peakHeights = [ 0.34,  0.48, 0.64,  0.48,  0.34];
-    final peakColors  = [
-      const Color(0xFFFFE600), const Color(0xFFFF00FF), const Color(0xFF00FFFF),
-      const Color(0xFFFF00FF), const Color(0xFFFFE600),
+    final peakOffsets = [-0.38, -0.16, 0.00, 0.16, 0.38];
+    final peakHeights = [0.34, 0.48, 0.64, 0.48, 0.34];
+    final peakColors = [
+      const Color(0xFFFFE600),
+      const Color(0xFFFF00FF),
+      const Color(0xFF00FFFF),
+      const Color(0xFFFF00FF),
+      const Color(0xFFFFE600),
     ];
-    final peakSizes   = [radius * 0.08, radius * 0.10, radius * 0.14, radius * 0.10, radius * 0.08];
+    final peakSizes = [
+      radius * 0.08,
+      radius * 0.10,
+      radius * 0.08,
+      radius * 0.07,
+      radius * 0.08
+    ];
     for (int i = 0; i < peakOffsets.length; i++) {
-      final a    = -math.pi / 2 + peakOffsets[i];
-      final r    = radius + radius * peakHeights[i];
-      final gPos = Offset(center.dx + math.cos(a) * r, center.dy + math.sin(a) * r);
-      _drawDiamond(canvas, gPos, peakSizes[i], Paint()..color = peakColors[i]);
-      canvas.drawCircle(gPos, peakSizes[i] * 0.35, Paint()..color = Colors.white.withValues(alpha: 0.90));
+      final a = -math.pi / 2 + peakOffsets[i];
+      final r = radius + radius * peakHeights[i] * crownScale;
+      final gPos =
+          Offset(center.dx + math.cos(a) * r, center.dy + math.sin(a) * r);
+      final gemSize = math.min(3.0, peakSizes[i] * 0.7);
+      _drawDiamond(canvas, gPos, gemSize, Paint()..color = peakColors[i]);
+      canvas.drawCircle(gPos, gemSize * 0.35,
+          Paint()..color = Colors.white.withValues(alpha: 0.90));
     }
 
     // === 3 colored star accents at right / bottom / left (top is reserved for crown) ===
     final sideAngles = [0.0, math.pi / 2, math.pi];
-    final sideColors = [const Color(0xFFFFE600), const Color(0xFFFF00FF), const Color(0xFF00FFFF)];
+    final sideColors = [
+      const Color(0xFFFFE600),
+      const Color(0xFFFF00FF),
+      const Color(0xFF00FFFF)
+    ];
     for (int i = 0; i < 3; i++) {
-      final sx = center.dx + math.cos(sideAngles[i]) * (radius + 3);
-      final sy = center.dy + math.sin(sideAngles[i]) * (radius + 3);
-      _draw4PointStar(canvas, Offset(sx, sy), radius * 0.14, Paint()..color = sideColors[i]);
+      final sx = center.dx +
+          math.cos(sideAngles[i]) * (radius + math.min(2.0, radius * 0.06));
+      final sy = center.dy +
+          math.sin(sideAngles[i]) * (radius + math.min(2.0, radius * 0.06));
+      _draw4PointStar(canvas, Offset(sx, sy), radius * 0.14,
+          Paint()..color = sideColors[i]);
     }
   }
 
@@ -601,10 +762,14 @@ class AvatarFramePainter extends CustomPainter {
   void _draw4PointStar(Canvas canvas, Offset center, double size, Paint paint) {
     final path = Path()
       ..moveTo(center.dx, center.dy - size)
-      ..quadraticBezierTo(center.dx + size * 0.22, center.dy - size * 0.22, center.dx + size, center.dy)
-      ..quadraticBezierTo(center.dx + size * 0.22, center.dy + size * 0.22, center.dx, center.dy + size)
-      ..quadraticBezierTo(center.dx - size * 0.22, center.dy + size * 0.22, center.dx - size, center.dy)
-      ..quadraticBezierTo(center.dx - size * 0.22, center.dy - size * 0.22, center.dx, center.dy - size);
+      ..quadraticBezierTo(center.dx + size * 0.22, center.dy - size * 0.22,
+          center.dx + size, center.dy)
+      ..quadraticBezierTo(center.dx + size * 0.22, center.dy + size * 0.22,
+          center.dx, center.dy + size)
+      ..quadraticBezierTo(center.dx - size * 0.22, center.dy + size * 0.22,
+          center.dx - size, center.dy)
+      ..quadraticBezierTo(center.dx - size * 0.22, center.dy - size * 0.22,
+          center.dx, center.dy - size);
     canvas.drawPath(path, paint);
   }
 
@@ -624,16 +789,20 @@ class AvatarFramePainter extends CustomPainter {
       ..strokeWidth = 1.2
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
-    canvas.drawLine(Offset(center.dx - size, center.dy), Offset(center.dx + size, center.dy), paint);
-    canvas.drawLine(Offset(center.dx, center.dy - size), Offset(center.dx, center.dy + size), paint);
+    canvas.drawLine(Offset(center.dx - size, center.dy),
+        Offset(center.dx + size, center.dy), paint);
+    canvas.drawLine(Offset(center.dx, center.dy - size),
+        Offset(center.dx, center.dy + size), paint);
     final paint2 = Paint()
       ..color = color.withValues(alpha: 0.55)
       ..strokeWidth = 0.8
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
     final d = size * 0.65;
-    canvas.drawLine(Offset(center.dx - d, center.dy - d), Offset(center.dx + d, center.dy + d), paint2);
-    canvas.drawLine(Offset(center.dx + d, center.dy - d), Offset(center.dx - d, center.dy + d), paint2);
+    canvas.drawLine(Offset(center.dx - d, center.dy - d),
+        Offset(center.dx + d, center.dy + d), paint2);
+    canvas.drawLine(Offset(center.dx + d, center.dy - d),
+        Offset(center.dx - d, center.dy + d), paint2);
   }
 
   @override

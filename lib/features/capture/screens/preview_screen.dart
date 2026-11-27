@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -32,13 +33,22 @@ import '../../profile/widgets/avatar_with_frame.dart';
 import '../../../core/services/failed_post_service.dart';
 import '../../../data/models/failed_post_model.dart';
 import '../controllers/capture_controller.dart';
+import '../controllers/receipt_scan_controller.dart';
+import '../models/receipt_autofill_policy.dart';
+import '../models/receipt_scan_result.dart';
+import '../models/image_category_policy.dart';
+import '../widgets/receipt_scan_feedback.dart';
+import '../models/photobooth_preview_capture.dart';
+import '../services/photobooth_canvas.dart';
 import '../widgets/amount_calculator_keypad_sheet.dart';
 import 'camera_screen.dart';
 import 'square_crop_screen.dart';
-import '../../../services/genz_caption_service.dart';
 
 class PreviewScreen extends StatefulWidget {
   final File? imageFile;
+  final PhotoboothPreviewCapture? photobooth;
+  final bool scanReceipt;
+  final ReceiptScanSnapshot? receiptSnapshot;
   final File? originalImageFile;
   final SquareCropState? initialCropState;
   final bool isFromGallery;
@@ -58,6 +68,9 @@ class PreviewScreen extends StatefulWidget {
   const PreviewScreen({
     super.key,
     required this.imageFile,
+    this.photobooth,
+    this.scanReceipt = false,
+    this.receiptSnapshot,
     this.originalImageFile,
     this.initialCropState,
     this.isFromGallery = false,
@@ -80,13 +93,15 @@ class PreviewScreen extends StatefulWidget {
 }
 
 class _PreviewScreenState extends State<PreviewScreen> {
+  final _receiptScan = ReceiptScanController();
+  bool _receiptSnapshotApplied = false;
+  int _receiptAmountRevision = 0;
+  int _receiptCategoryRevision = 0;
+  bool _isAiClassifying = false;
+  int _imageCategoryRequest = 0;
   final amountController = TextEditingController();
   final captionController = TextEditingController();
   final ValueNotifier<bool> _hasAmountNotifier = ValueNotifier<bool>(false);
-
-  bool _isAutoSuggestedCaption = false;
-  bool _isProgrammaticCaptionUpdate = false;
-  String _lastCaptionText = '';
 
   static const int kMaxAmountDigits = 12;
   static const double kMaxAmountValue = 999999999999;
@@ -94,7 +109,6 @@ class _PreviewScreenState extends State<PreviewScreen> {
   bool _hasShownMaxDigitsWarning = false;
 
   static const Color _captureBackground = Color(0xFF15171C);
-  static const Color _darkSwitch = Color(0xFF1A1B24);
 
   String type = 'expense';
   String category = 'Ăn uống';
@@ -131,8 +145,6 @@ class _PreviewScreenState extends State<PreviewScreen> {
   bool _loadedBudgets = false;
   bool _loadedUserCategories = false;
   bool _submitTapBusy = false;
-  bool _isAiClassifying = false;
-  bool _userSelectedCategoryManually = false;
 
   void _openCalculatorKeypad() {
     FocusScope.of(context).unfocus();
@@ -179,11 +191,14 @@ class _PreviewScreenState extends State<PreviewScreen> {
   StreamSubscription<List<Map<String, dynamic>>>? _groupsSub;
 
   File? _currentImageFile;
+  Future<void>? _photoboothResolution;
   File? _originalImageFile;
   SquareCropState? _lastCropState;
 
   bool get isVideo => widget.mediaType == 'video' && widget.videoFile != null;
-  bool get isImage => widget.mediaType == 'image' && _currentImageFile != null;
+  bool get isImage =>
+      widget.mediaType == 'image' &&
+      (_currentImageFile != null || widget.photobooth != null);
 
   bool get hasMedia => isImage || isVideo;
 
@@ -250,7 +265,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   String get privacyLabel {
-    if (privacy == 'group') return _selectedGroupName ?? context.l10n.groupBadge;
+    if (privacy == 'group') {
+      return _selectedGroupName ?? context.l10n.groupBadge;
+    }
     if (privacy == 'private') return context.l10n.private;
     if (privacy == 'close_friends') return context.l10n.closeFriends;
     return context.l10n.everyone;
@@ -288,7 +305,6 @@ class _PreviewScreenState extends State<PreviewScreen> {
       case 'shopping':
         return 'Mua sắm';
       case 'đi lại':
-      case 'di chuyển':
       case 'transport':
         return 'Đi lại';
       case 'học tập':
@@ -353,8 +369,6 @@ class _PreviewScreenState extends State<PreviewScreen> {
   @override
   void initState() {
     super.initState();
-    _lastCaptionText = captionController.text;
-    captionController.addListener(_onCaptionUserChanged);
     if (widget.initialType != null) {
       type = widget.initialType!;
     }
@@ -374,13 +388,20 @@ class _PreviewScreenState extends State<PreviewScreen> {
       category = 'Quỹ nhóm';
     }
     _currentImageFile = widget.imageFile;
+    final receiptSnapshot = widget.receiptSnapshot;
+    if (receiptSnapshot != null) _receiptScan.restoreSnapshot(receiptSnapshot);
+    if (widget.photobooth != null) {
+      _photoboothResolution = _resolvePhotoboothImage();
+    }
     _originalImageFile = widget.originalImageFile;
     _lastCropState = widget.initialCropState;
     _prepareVideoIfNeeded();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _autoClassifyCategory();
+      if (!mounted) return;
+      if (widget.scanReceipt && widget.receiptSnapshot == null) {
+        _startReceiptScan();
       }
+      unawaited(_autoClassifyCategory());
       final uid = context.read<AuthController>().user?.uid;
       if (uid != null && uid.isNotEmpty) {
         final userRepo = context.read<UserRepository>();
@@ -415,6 +436,31 @@ class _PreviewScreenState extends State<PreviewScreen> {
     });
   }
 
+  Future<void> _resolvePhotoboothImage() async {
+    try {
+      final file = await widget.photobooth!.file;
+      if (file == null) throw StateError('Photobooth capture was cancelled');
+      if (!mounted) return;
+      setState(() => _currentImageFile = file);
+      unawaited(_autoClassifyCategory());
+    } catch (error, stack) {
+      debugPrint('Preview photobooth export failed: $error\n$stack');
+      if (!mounted) return;
+      AppToast.show(context, context.l10n.photoboothCaptureError);
+    }
+  }
+
+  Future<bool> _ensurePhotoboothFile() async {
+    if (widget.photobooth == null) return mounted;
+    await _photoboothResolution;
+    if (!mounted) return false;
+    if (_currentImageFile == null) {
+      AppToast.show(context, context.l10n.photoboothCaptureError);
+      return false;
+    }
+    return true;
+  }
+
   Future<void> _openCropEditor() async {
     final imageToCrop = _originalImageFile ?? _currentImageFile;
     if (imageToCrop == null) return;
@@ -439,6 +485,44 @@ class _PreviewScreenState extends State<PreviewScreen> {
           _lastCropState = updatedCropState;
         }
       });
+      unawaited(_autoClassifyCategory());
+    }
+  }
+
+  Future<void> _autoClassifyCategory() async {
+    final file = _currentImageFile;
+    if (file == null ||
+        isVideo ||
+        widget.scanReceipt ||
+        widget.receiptSnapshot != null ||
+        isContribution ||
+        _receiptCategoryRevision != 0) {
+      return;
+    }
+    final request = ++_imageCategoryRequest;
+    final originalType = type;
+    setState(() => _isAiClassifying = true);
+    try {
+      final result = await TFLiteService.instance.classifyImage(file.path);
+      if (!mounted ||
+          request != _imageCategoryRequest ||
+          file.path != _currentImageFile?.path ||
+          type != originalType) {
+        return;
+      }
+      final suggested = ImageCategoryPolicy.categoryFor(result,
+          type: type,
+          manualEdit: _receiptCategoryRevision != 0,
+          isBill: widget.scanReceipt || widget.receiptSnapshot != null,
+          isContribution: isContribution);
+      if (suggested != null) setState(() => category = suggested);
+    } catch (error) {
+      // Optional suggestion: manual category selection remains available.
+      debugPrint('Image category unavailable (${error.runtimeType})');
+    } finally {
+      if (mounted && request == _imageCategoryRequest) {
+        setState(() => _isAiClassifying = false);
+      }
     }
   }
 
@@ -467,56 +551,22 @@ class _PreviewScreenState extends State<PreviewScreen> {
     }
   }
 
-  /// Maps Teachable Machine labels to Meme's canonical category names.
-  static const Map<String, String> _aiLabelToCategory = {
-    'Di chuyển': 'Đi lại',
-    'Giáo dục': 'Học tập',
-  };
-
-  /// Runs the offline TFLite classifier on the captured/picked image and
-  /// pre-selects the category when the AI is confident enough.
-  Future<void> _autoClassifyCategory() async {
-    final file = widget.imageFile;
-    if (file == null || widget.isGroupContribution) return;
-
-    setState(() => _isAiClassifying = true);
-    try {
-      final result = await TFLiteService.instance.classifyImage(file.path);
-      if (!mounted) return;
-
-      if (_userSelectedCategoryManually) {
-        return;
-      }
-
-      if (result.confidence < 0.40) {
-        return;
-      }
-
-      final mapped = _aiLabelToCategory[result.label] ?? result.label;
-      final canonical = _toCanonicalCategory(mapped);
-
-      setState(() {
-        // 'Lương' / 'Quà tặng' are income categories in Meme — keep type and
-        // category consistent the same way the type toggle does.
-        if ((canonical == 'Lương' || canonical == 'Quà tặng') &&
-            type != 'income' &&
-            !widget.lockType) {
-          type = 'income';
-        }
-      });
-      _onCategoryChanged(canonical);
-    } catch (e) {
-      debugPrint('AI category classify error: $e');
-    } finally {
-      if (mounted) {
-        setState(() => _isAiClassifying = false);
-      }
-    }
-  }
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final snapshot = widget.receiptSnapshot;
+    if (!_receiptSnapshotApplied && snapshot != null) {
+      _receiptSnapshotApplied = true;
+      final result = snapshot.result;
+      if (result != null) {
+        _applyReceiptResult(
+            result,
+            ReceiptAutofillPolicy(
+                amountRevision: _receiptAmountRevision,
+                categoryRevision: _receiptCategoryRevision,
+                currency: context.read<ProfileController>().currency));
+      }
+    }
 
     if (!_loadedBudgets) {
       final uid = context.read<AuthController>().user?.uid;
@@ -541,7 +591,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
   @override
   void dispose() {
-    captionController.removeListener(_onCaptionUserChanged);
+    _receiptScan.dispose();
+    widget.photobooth?.dispose();
     _previewScrollController.dispose();
     _hasAmountNotifier.dispose();
     _friendsSub?.cancel();
@@ -553,101 +604,6 @@ class _PreviewScreenState extends State<PreviewScreen> {
     super.dispose();
   }
 
-  String get _currentLanguageCode {
-    try {
-      final code = Localizations.localeOf(context).languageCode.toLowerCase();
-      return code == 'en' ? 'en' : 'vi';
-    } catch (_) {
-      try {
-        final code = context.read<ProfileController>().languageCode.toLowerCase();
-        return code == 'en' ? 'en' : 'vi';
-      } catch (_) {
-        return 'vi';
-      }
-    }
-  }
-
-  void _onCaptionUserChanged() {
-    final currentText = captionController.text;
-    if (currentText != _lastCaptionText) {
-      _lastCaptionText = currentText;
-      if (!_isProgrammaticCaptionUpdate) {
-        _isAutoSuggestedCaption = false;
-      }
-    }
-  }
-
-  void _handleMagicWandTap() {
-    final lang = _currentLanguageCode;
-    final canonicalCategory = isContribution ? 'Quỹ nhóm' : _toCanonicalCategory(category);
-    final currentText = captionController.text;
-    final String newCaption;
-    if (currentText.trim().isEmpty) {
-      newCaption = GenZCaptionService.instance.getDefaultCaption(canonicalCategory, lang);
-    } else {
-      newCaption = GenZCaptionService.instance.transformToGenZ(currentText, canonicalCategory, lang);
-    }
-
-    _isProgrammaticCaptionUpdate = true;
-    _lastCaptionText = newCaption;
-    captionController.value = TextEditingValue(
-      text: newCaption,
-      selection: TextSelection.collapsed(offset: newCaption.length),
-    );
-    _isProgrammaticCaptionUpdate = false;
-    _isAutoSuggestedCaption = true;
-  }
-
-  void _onCategoryChanged(String newCategory) {
-    if (category == newCategory) return;
-    setState(() {
-      category = newCategory;
-    });
-
-    if (_isAutoSuggestedCaption && captionController.text.trim().isNotEmpty) {
-      final lang = _currentLanguageCode;
-      final canonical = isContribution ? 'Quỹ nhóm' : _toCanonicalCategory(newCategory);
-      final newCaption = GenZCaptionService.instance.getDefaultCaption(canonical, lang);
-      _isProgrammaticCaptionUpdate = true;
-      _lastCaptionText = newCaption;
-      captionController.value = TextEditingValue(
-        text: newCaption,
-        selection: TextSelection.collapsed(offset: newCaption.length),
-      );
-      _isProgrammaticCaptionUpdate = false;
-      _isAutoSuggestedCaption = true;
-    }
-  }
-
-  /// Xử lý kết quả từ luồng OCR (nếu có):
-  /// - Nếu đọc được chữ: điền nội dung OCR vào ô Caption.
-  /// - Nếu không có kết quả: gọi getDefaultCaption(category, languageCode).
-  void applyOcrResult(String? recognizedText) {
-    final trimmed = recognizedText?.trim() ?? '';
-    if (trimmed.isNotEmpty) {
-      _isProgrammaticCaptionUpdate = true;
-      _lastCaptionText = trimmed;
-      captionController.value = TextEditingValue(
-        text: trimmed,
-        selection: TextSelection.collapsed(offset: trimmed.length),
-      );
-      _isProgrammaticCaptionUpdate = false;
-      _isAutoSuggestedCaption = false;
-    } else {
-      final lang = _currentLanguageCode;
-      final canonical = isContribution ? 'Quỹ nhóm' : _toCanonicalCategory(category);
-      final defaultCaption = GenZCaptionService.instance.getDefaultCaption(canonical, lang);
-      _isProgrammaticCaptionUpdate = true;
-      _lastCaptionText = defaultCaption;
-      captionController.value = TextEditingValue(
-        text: defaultCaption,
-        selection: TextSelection.collapsed(offset: defaultCaption.length),
-      );
-      _isProgrammaticCaptionUpdate = false;
-      _isAutoSuggestedCaption = true;
-    }
-  }
-
   List<String> _mergedExpenseCategoryLabels(
     BuildContext context, {
     required bool listen,
@@ -657,8 +613,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
     BudgetController budgetController(BuildContext ctx) =>
         listen ? ctx.watch<BudgetController>() : ctx.read<BudgetController>();
 
-    UserCategoryController userCategoryController(BuildContext ctx) =>
-        listen ? ctx.watch<UserCategoryController>() : ctx.read<UserCategoryController>();
+    UserCategoryController userCategoryController(BuildContext ctx) => listen
+        ? ctx.watch<UserCategoryController>()
+        : ctx.read<UserCategoryController>();
 
     final seen = <String>{};
     final out = <String>[];
@@ -715,8 +672,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }) {
     final l10n = context.l10n;
 
-    UserCategoryController userCategoryController(BuildContext ctx) =>
-        listen ? ctx.watch<UserCategoryController>() : ctx.read<UserCategoryController>();
+    UserCategoryController userCategoryController(BuildContext ctx) => listen
+        ? ctx.watch<UserCategoryController>()
+        : ctx.read<UserCategoryController>();
 
     final seen = <String>{};
     final out = <String>[];
@@ -856,16 +814,73 @@ class _PreviewScreenState extends State<PreviewScreen> {
     });
   }
 
+  void _startReceiptScan() {
+    // OCR must read exactly the saved image displayed in the preview.
+    final file = _currentImageFile;
+    if (!mounted ||
+        file == null ||
+        type != 'expense' ||
+        isContribution ||
+        _receiptScan.phase == ReceiptScanPhase.loading) {
+      return;
+    }
+    final policy = ReceiptAutofillPolicy(
+      amountRevision: _receiptAmountRevision,
+      categoryRevision: _receiptCategoryRevision,
+      currency: context.read<ProfileController>().currency,
+    );
+    unawaited(
+        _readReceipt(file, policy).catchError((Object error, StackTrace stack) {
+      debugPrint('Receipt autofill failed (${error.runtimeType})\n$stack');
+      if (mounted) AppToast.show(context, context.l10n.receiptFailed);
+    }));
+  }
+
+  Future<void> _readReceipt(File file, ReceiptAutofillPolicy policy) async {
+    final result = await _receiptScan.scan(file);
+    if (!mounted || result == null) return;
+    _applyReceiptResult(result, policy);
+  }
+
+  void _applyReceiptResult(
+      ReceiptScanResult result, ReceiptAutofillPolicy policy) {
+    final currency = context.read<ProfileController>().currency;
+    final expense = type == 'expense' && !isContribution;
+    setState(() {
+      final usd = currency == 'USD' && result.usdCents != null;
+      final amount = usd ? result.usdCents : result.amountVnd;
+      if (amount != null &&
+          amount > 0 &&
+          amount <= (usd ? kMaxAmountValue * 100 : kMaxAmountValue) &&
+          policy.canFillAmount(
+              receiptCurrency: usd ? 'USD' : 'VND',
+              currentRevision: _receiptAmountRevision,
+              currentText: amountController.text,
+              currentCurrency: currency,
+              isExpense: expense)) {
+        amountController.text = usd
+            ? result.usdText!
+            : NumberFormat.decimalPattern('vi_VN').format(amount);
+        _onAmountChanged(amountController.text);
+      }
+      final suggested = result.category;
+      if (suggested != null &&
+          policy.canFillCategory(
+              currentRevision: _receiptCategoryRevision, isExpense: expense)) {
+        category = suggested.category;
+      }
+    });
+  }
+
   void _onAmountChanged(String value) {
+    _receiptAmountRevision++;
     final currency = context.read<ProfileController>().currency;
 
     final raw = currency == 'USD'
         ? value.replaceAll(RegExp(r'[^0-9.]'), '')
         : value.replaceAll(RegExp(r'[^0-9]'), '');
 
-    final digitCount = (currency == 'USD'
-        ? raw.split('.').first
-        : raw).length;
+    final digitCount = (currency == 'USD' ? raw.split('.').first : raw).length;
 
     if (digitCount < kMaxAmountDigits) {
       _hasShownMaxDigitsWarning = false;
@@ -912,8 +927,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
     if (type != 'expense' || privacy == 'group') return true;
 
     final budgetCtrl = context.read<BudgetController>();
-    final budget = budgetCtrl.findApplicableBudgetForExpense(category: category) ??
-        budgetCtrl.findBudgetByName(category);
+    final budget =
+        budgetCtrl.findApplicableBudgetForExpense(category: category) ??
+            budgetCtrl.findBudgetByName(category);
 
     if (budget == null) return true;
     if (budget.limitAmount <= 0) return true;
@@ -952,6 +968,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   Future<void> _shareMoment() async {
+    if (!await _ensurePhotoboothFile() || !mounted) return;
     if (!hasMedia) {
       return;
     }
@@ -986,11 +1003,15 @@ class _PreviewScreenState extends State<PreviewScreen> {
       final shareText = StringBuffer()
         ..writeln('Meme')
         ..writeln()
-        ..writeln(context.l10n.shareType(isContribution ? context.l10n.groupFundDeposit : (type == 'expense' ? context.l10n.expense : context.l10n.income)))
-        ..writeln(context.l10n.shareCategory(_localizedCategoryLabel(category)));
+        ..writeln(context.l10n.shareType(isContribution
+            ? context.l10n.groupFundDeposit
+            : (type == 'expense' ? context.l10n.expense : context.l10n.income)))
+        ..writeln(
+            context.l10n.shareCategory(_localizedCategoryLabel(category)));
 
       if (amountController.text.trim().isNotEmpty) {
-        shareText.writeln(context.l10n.shareAmount('${(isContribution ? '+' : (type == 'expense' ? '-' : '+'))}$amountText'));
+        shareText.writeln(context.l10n.shareAmount(
+            '${(isContribution ? '+' : (type == 'expense' ? '-' : '+'))}$amountText'));
       }
 
       final captionText = captionController.text.trim();
@@ -1013,14 +1034,14 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
         await mediaFile.copy(shareFile.path);
 
-        await Share.shareXFiles(
-          [XFile(shareFile.path)],
+        await SharePlus.instance.share(ShareParams(
+          files: [XFile(shareFile.path)],
           text: shareText.toString(),
-        );
+        ));
         return;
       }
 
-      await Share.share(shareText.toString());
+      await SharePlus.instance.share(ShareParams(text: shareText.toString()));
     } catch (_) {
       if (!mounted) return;
       AppToast.show(context, context.l10n.cannotShareNow);
@@ -1028,6 +1049,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   Future<void> _saveTransaction() async {
+    if (!await _ensurePhotoboothFile() || !mounted) return;
     final currentCurrency = context.read<ProfileController>().currency;
 
     final rawAmount = currentCurrency == 'USD'
@@ -1136,22 +1158,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
       effectiveCloseFriends = _selectedFriendUids.toList();
     }
 
-    final canonicalCategory = isContribution ? 'Quỹ nhóm' : _toCanonicalCategory(category);
-
-    var currentCaption = captionController.text.trim();
-    if (currentCaption.isEmpty) {
-      final lang = _currentLanguageCode;
-      final defaultCaption = GenZCaptionService.instance.getDefaultCaption(canonicalCategory, lang);
-      currentCaption = defaultCaption;
-      _isProgrammaticCaptionUpdate = true;
-      _lastCaptionText = defaultCaption;
-      captionController.value = TextEditingValue(
-        text: defaultCaption,
-        selection: TextSelection.collapsed(offset: defaultCaption.length),
-      );
-      _isProgrammaticCaptionUpdate = false;
-    }
-
+    final currentCaption = captionController.text.trim();
+    final canonicalCategory =
+        isContribution ? 'Quỹ nhóm' : _toCanonicalCategory(category);
     final mediaFile = _currentImageFile ?? widget.videoFile;
 
     // Create draft failed post in local persistent storage so it persists if offline/error
@@ -1180,7 +1189,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
           latitude: location?.latitude,
           longitude: location?.longitude,
           isGroupContribution: isContribution,
-          isGroupExpense: effectivePrivacy == 'group' && !isContribution && effectiveGroupId != null,
+          isGroupExpense: effectivePrivacy == 'group' &&
+              !isContribution &&
+              effectiveGroupId != null,
           isFrontCamera: widget.isFrontCamera,
         );
       } catch (e) {
@@ -1223,12 +1234,13 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
         if (savedTx != null) {
           if (draftFailedPost != null) {
-            await FailedPostService.instance.deleteFailedPost(draftFailedPost.id);
+            await FailedPostService.instance
+                .deleteFailedPost(draftFailedPost.id);
           }
           final unlockedMilestone = capture.consumeLastUnlockedMilestone();
           if (unlockedMilestone != null) {
             final navContext = AppRoutes.navigatorKey.currentContext;
-            if (navContext != null) {
+            if (navContext != null && navContext.mounted) {
               unawaited(StreakMilestoneDialog.show(
                 navContext,
                 milestone: unlockedMilestone,
@@ -1240,6 +1252,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
       },
     );
 
+    if (!mounted) return;
     if (Navigator.canPop(context)) {
       Navigator.pop(context, true);
     } else {
@@ -1304,8 +1317,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
                 final color = item['color'] as Color;
                 final icon = item['icon'] as IconData;
                 final badgeText = item['badgeText'] as String?;
-                final isSelected = category.trim().toLowerCase() == label.trim().toLowerCase() ||
-                    _toCanonicalCategory(category).toLowerCase() == _toCanonicalCategory(label).toLowerCase();
+                final isSelected = category.trim().toLowerCase() ==
+                        label.trim().toLowerCase() ||
+                    _toCanonicalCategory(category).toLowerCase() ==
+                        _toCanonicalCategory(label).toLowerCase();
 
                 return Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1313,17 +1328,19 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     InkWell(
                       onTap: () {
                         HapticFeedback.selectionClick();
-                        final isBudget = item['isCustomBudget'] == true;
-                        final newCategory = isBudget ? label : _toCanonicalCategory(label);
                         setState(() {
-                          _userSelectedCategoryManually = true;
+                          _receiptCategoryRevision++;
+                          final isBudget = item['isCustomBudget'] == true;
+                          category =
+                              isBudget ? label : _toCanonicalCategory(label);
                           categoryOpen = false;
                         });
-                        _onCategoryChanged(newCategory);
                       },
                       child: Container(
                         height: 46,
-                        color: isSelected ? Colors.white.withValues(alpha: 0.08) : Colors.transparent,
+                        color: isSelected
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.transparent,
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: Row(
                           children: [
@@ -1352,9 +1369,13 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        color: isSelected ? Colors.white : Colors.white70,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : Colors.white70,
                                         fontSize: 13.5,
-                                        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
                                       ),
                                     ),
                                   ),
@@ -1366,10 +1387,12 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: Colors.amber.withValues(alpha: 0.22),
+                                        color: Colors.amber
+                                            .withValues(alpha: 0.22),
                                         borderRadius: BorderRadius.circular(6),
                                         border: Border.all(
-                                          color: Colors.amber.withValues(alpha: 0.5),
+                                          color: Colors.amber
+                                              .withValues(alpha: 0.5),
                                           width: 0.8,
                                         ),
                                       ),
@@ -1412,8 +1435,6 @@ class _PreviewScreenState extends State<PreviewScreen> {
     );
   }
 
-
-
   void _notifyPrivacyTagAdjustmentIfNeeded(String newPrivacy) {
     final text = captionController.text.trim();
     if (text.isEmpty) return;
@@ -1449,21 +1470,29 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
     if (widget.lockType) {
       return Container(
-        height: 52,
+        height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
-          color: _darkSwitch,
+          color: const Color(0xFF14161F).withValues(alpha: 0.85),
           borderRadius: BorderRadius.circular(AppSizes.radiusPill),
           border: Border.all(
             color: activeColor.withValues(alpha: 0.35),
+            width: 1.2,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: activeColor.withValues(alpha: 0.15),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 36,
-              height: 36,
+              width: 32,
+              height: 32,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: activeColor,
@@ -1475,17 +1504,17 @@ class _PreviewScreenState extends State<PreviewScreen> {
                         ? Icons.arrow_outward_rounded
                         : Icons.arrow_downward_rounded),
                 color: Colors.white,
-                size: 20,
+                size: 18,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Text(
               isContribution
                   ? context.l10n.groupFundDeposit
                   : (isExpense ? context.l10n.expense : context.l10n.income),
               style: TextStyle(
                 color: activeColor,
-                fontSize: 14,
+                fontSize: 13.5,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -1502,69 +1531,109 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
     void switchToExpense() {
       if (type == 'expense') return;
+      HapticFeedback.selectionClick();
 
       final categories = expenseCategoriesForAction();
-      final currentCanonical = _toCanonicalCategory(category);
-      final newCategory = categories.any(
-        (item) => _toCanonicalCategory(item) == currentCanonical,
-      )
-          ? currentCanonical
-          : _toCanonicalCategory(categories.first);
 
       setState(() {
-        _userSelectedCategoryManually = true;
+        _receiptCategoryRevision++;
         type = 'expense';
+        final currentCanonical = _toCanonicalCategory(category);
+        category = categories.any(
+          (item) => _toCanonicalCategory(item) == currentCanonical,
+        )
+            ? currentCanonical
+            : _toCanonicalCategory(categories.first);
         categoryOpen = false;
       });
-      _onCategoryChanged(newCategory);
 
       _onAmountChanged(amountController.text);
     }
 
     void switchToIncome() {
       if (type == 'income') return;
+      HapticFeedback.selectionClick();
 
       final categories = incomeCategoriesForAction();
-      final currentCanonical = _toCanonicalCategory(category);
-      final newCategory = categories.any(
-        (item) => _toCanonicalCategory(item) == currentCanonical,
-      )
-          ? currentCanonical
-          : _toCanonicalCategory(categories.first);
 
       setState(() {
-        _userSelectedCategoryManually = true;
+        _receiptCategoryRevision++;
         type = 'income';
+        final currentCanonical = _toCanonicalCategory(category);
+        category = categories.any(
+          (item) => _toCanonicalCategory(item) == currentCanonical,
+        )
+            ? currentCanonical
+            : _toCanonicalCategory(categories.first);
         categoryOpen = false;
       });
-      _onCategoryChanged(newCategory);
 
       _onAmountChanged(amountController.text);
     }
 
+    const switchWidth = 104.0;
+    const switchHeight = 46.0;
+    const thumbSize = 38.0;
+
     return Container(
-      width: 148,
-      height: 56,
-      padding: const EdgeInsets.all(5),
+      width: switchWidth,
+      height: switchHeight,
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: _darkSwitch,
+        color: const Color(0xFF14161F).withValues(alpha: 0.90),
         borderRadius: BorderRadius.circular(AppSizes.radiusPill),
         border: Border.all(
-          color: Colors.white.withOpacity(0.08),
+          color: Colors.white.withValues(alpha: 0.10),
+          width: 1.0,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Stack(
         children: [
+          // Animated sliding thumb with gradient and glow
           AnimatedAlign(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOut,
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
             alignment: isExpense ? Alignment.centerLeft : Alignment.centerRight,
             child: Container(
-              width: 46,
-              height: 46,
+              width: thumbSize,
+              height: thumbSize,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: activeColor,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: isExpense
+                      ? [
+                          const Color(0xFFFF4D4D),
+                          const Color(0xFFE52E2E),
+                        ]
+                      : [
+                          const Color(0xFF00E676),
+                          const Color(0xFF00C853),
+                        ],
+                ),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.25),
+                  width: 1.0,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: (isExpense
+                            ? const Color(0xFFFF3B30)
+                            : const Color(0xFF00E676))
+                        .withValues(alpha: 0.40),
+                    blurRadius: 10,
+                    spreadRadius: 0.5,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
               child: Center(
                 child: Icon(
@@ -1572,12 +1641,13 @@ class _PreviewScreenState extends State<PreviewScreen> {
                       ? Icons.arrow_outward_rounded
                       : Icons.arrow_downward_rounded,
                   color: Colors.white,
-                  size: 21,
+                  size: isExpense ? 19 : 20,
                 ),
               ),
             ),
           ),
 
+          // Interactive row with two click targets and inactive icon hints
           Row(
             children: [
               Expanded(
@@ -1587,11 +1657,13 @@ class _PreviewScreenState extends State<PreviewScreen> {
                   child: Container(
                     color: Colors.transparent,
                     alignment: Alignment.center,
-                    child: Icon(
-                      Icons.arrow_outward_rounded,
-                      color: isExpense ? Colors.transparent : Colors.white38,
-                      size: 19,
-                    ),
+                    child: isExpense
+                        ? const SizedBox.shrink()
+                        : Icon(
+                            Icons.arrow_outward_rounded,
+                            size: 19,
+                            color: Colors.white.withValues(alpha: 0.32),
+                          ),
                   ),
                 ),
               ),
@@ -1602,11 +1674,13 @@ class _PreviewScreenState extends State<PreviewScreen> {
                   child: Container(
                     color: Colors.transparent,
                     alignment: Alignment.center,
-                    child: Icon(
-                      Icons.arrow_downward_rounded,
-                      color: isExpense ? Colors.white38 : Colors.transparent,
-                      size: 22,
-                    ),
+                    child: !isExpense
+                        ? const SizedBox.shrink()
+                        : Icon(
+                            Icons.arrow_downward_rounded,
+                            size: 20,
+                            color: Colors.white.withValues(alpha: 0.32),
+                          ),
                   ),
                 ),
               ),
@@ -1632,9 +1706,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
             height: 58,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white.withOpacity(0.05),
+              color: Colors.white.withValues(alpha: 0.05),
               border: Border.all(
-                color: Colors.white.withOpacity(0.10),
+                color: Colors.white.withValues(alpha: 0.10),
               ),
             ),
             child: Icon(
@@ -1648,7 +1722,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
         Text(
           label,
           style: TextStyle(
-            color: Colors.white.withOpacity(0.65),
+            color: Colors.white.withValues(alpha: 0.65),
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
@@ -1658,14 +1732,34 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   Widget _buildPreviewMedia(double previewSize) {
-    final currency = context.watch<ProfileController>().currency;
+    final hasMedia = isVideo || isImage;
+    final borderColor = hasMedia
+        ? Colors.white.withValues(alpha: 0.12)
+        : currentCategoryColor.withValues(alpha: 0.45);
 
     return Center(
-      child: SizedBox(
+      child: Container(
         width: previewSize,
         height: previewSize,
-        child: ClipRRect(
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(56),
+          border: Border.all(
+            color: borderColor,
+            width: hasMedia ? 1.5 : 2.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: hasMedia
+                  ? Colors.black.withValues(alpha: 0.40)
+                  : currentCategoryColor.withValues(alpha: 0.28),
+              blurRadius: 30,
+              spreadRadius: 2,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(54),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -1677,38 +1771,45 @@ class _PreviewScreenState extends State<PreviewScreen> {
                         durationLabel: _formatDurationLabel(),
                         isFrontCamera: widget.isFrontCamera,
                       )
-                    : _currentImageFile != null
-                        ? Image.file(
-                            _currentImageFile!,
-                            key: ValueKey(_currentImageFile!.path),
-                            fit: BoxFit.cover,
-                            cacheWidth: 800,
-                          )
-                        : _CategoryFallbackPreview(
-                            color: currentCategoryColor,
-                            icon: currentCategoryIcon,
-                            label: _localizedCategoryLabel(category),
-                          ),
+                    : widget.photobooth != null
+                        ? CustomPaint(
+                            painter: PhotoboothCanvasPainter(
+                                widget.photobooth!.scene))
+                        : _currentImageFile != null
+                            ? Image.file(
+                                _currentImageFile!,
+                                key: ValueKey(_currentImageFile!.path),
+                                fit: widget.scanReceipt
+                                    ? BoxFit.contain
+                                    : BoxFit.cover,
+                                cacheWidth: 800,
+                              )
+                            : _CategoryFallbackPreview(
+                                color: currentCategoryColor,
+                                icon: currentCategoryIcon,
+                                label: _localizedCategoryLabel(category),
+                              ),
               ),
 
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black.withValues(alpha: 0.22),
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.05),
-                          Colors.black.withValues(alpha: 0.28),
-                        ],
+              if (hasMedia)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.black.withValues(alpha: 0.24),
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.06),
+                            Colors.black.withValues(alpha: 0.32),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
 
               // 1. Input Card overlay at bottom
               Positioned(
@@ -1720,21 +1821,24 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     accentColor: accentColor,
                     amountController: amountController,
                     captionController: captionController,
-                    category: category,
-                    amountPrefix: isContribution ? '+' : (type == 'expense' ? '-' : '+'),
-                    currency: currency,
+                    amountPrefix:
+                        isContribution ? '+' : (type == 'expense' ? '-' : '+'),
+                    currency: 'đ',
                     onTapAmount: _openCalculatorKeypad,
                     onTapCaption: _closeCalculatorKeypad,
                     onAmountChanged: _onAmountChanged,
                     onMaxDigitsExceeded: _showMaxDigitsWarning,
                     myUid: context.read<AuthController>().user?.uid ?? '',
                     privacy: privacy,
-                    closeFriendUids: _selectedFriendUids.isNotEmpty ? _selectedFriendUids.toList() : _closeFriendUids,
+                    closeFriendUids: _selectedFriendUids.isNotEmpty
+                        ? _selectedFriendUids.toList()
+                        : _closeFriendUids,
                     groupMemberIds: _selectedGroupMemberIds,
-                    groupRemainingBalance: (privacy == 'group' && type == 'expense' && !isContribution)
+                    groupRemainingBalance: (privacy == 'group' &&
+                            type == 'expense' &&
+                            !isContribution)
                         ? _currentGroupRemainingBalance
                         : null,
-                    onMagicWandTap: _handleMagicWandTap,
                   ),
                 ),
               ),
@@ -1757,7 +1861,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
                           });
                         },
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(AppSizes.radiusPill),
+                          borderRadius:
+                              BorderRadius.circular(AppSizes.radiusPill),
                           child: BackdropFilter(
                             filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                             child: Container(
@@ -1766,10 +1871,13 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                 vertical: 8.5,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF14161F).withValues(alpha: 0.80),
-                                borderRadius: BorderRadius.circular(AppSizes.radiusPill),
+                                color: const Color(0xFF14161F)
+                                    .withValues(alpha: 0.80),
+                                borderRadius:
+                                    BorderRadius.circular(AppSizes.radiusPill),
                                 border: Border.all(
-                                  color: Colors.white.withValues(alpha: categoryOpen ? 0.40 : 0.20),
+                                  color: Colors.white.withValues(
+                                      alpha: categoryOpen ? 0.40 : 0.20),
                                   width: 1.0,
                                 ),
                                 boxShadow: [
@@ -1783,21 +1891,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  if (_isAiClassifying)
-                                    const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  else
-                                    Icon(
-                                      currentCategoryIcon,
-                                      color: currentCategoryColor,
-                                      size: 16,
-                                    ),
+                                  Icon(
+                                    currentCategoryIcon,
+                                    color: currentCategoryColor,
+                                    size: 16,
+                                  ),
                                   const SizedBox(width: 8),
                                   ConstrainedBox(
                                     constraints: BoxConstraints(
@@ -1843,7 +1941,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
               ),
 
               // 3. Floating Crop Icon Button in Top-Right Corner (Only active for gallery images, top layer of Stack)
-              if (isImage && widget.isFromGallery && !categoryOpen && (_originalImageFile != null || _currentImageFile != null))
+              if (isImage &&
+                  widget.isFromGallery &&
+                  !categoryOpen &&
+                  (_originalImageFile != null || _currentImageFile != null))
                 Positioned(
                   top: 8,
                   right: 12,
@@ -1858,7 +1959,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
                       height: 44,
                       alignment: Alignment.center,
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(AppSizes.radiusPill),
+                        borderRadius:
+                            BorderRadius.circular(AppSizes.radiusPill),
                         child: BackdropFilter(
                           filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                           child: Container(
@@ -1866,7 +1968,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
                             height: 36,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: const Color(0xFF14161F).withValues(alpha: 0.85),
+                              color: const Color(0xFF14161F)
+                                  .withValues(alpha: 0.85),
                               border: Border.all(
                                 color: Colors.white.withValues(alpha: 0.25),
                                 width: 1.0,
@@ -2021,7 +2124,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
                   },
                   child: SingleChildScrollView(
                     controller: _previewScrollController,
-                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     physics: const BouncingScrollPhysics(),
                     padding: EdgeInsets.fromLTRB(
                       0,
@@ -2034,6 +2138,36 @@ class _PreviewScreenState extends State<PreviewScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _buildPreviewMedia(previewSize),
+                          if (widget.scanReceipt)
+                            Padding(
+                                padding: const EdgeInsetsDirectional.fromSTEB(
+                                    18, 12, 18, 0),
+                                child: ListenableBuilder(
+                                    listenable: _receiptScan,
+                                    builder: (context, _) {
+                                      final suggestion =
+                                          _receiptScan.result?.category;
+                                      return ReceiptScanFeedback(
+                                          requiresRestart:
+                                              _receiptScan.requiresRestart,
+                                          phase: _receiptScan.phase,
+                                          result: _receiptScan.result,
+                                          currency: context
+                                              .watch<ProfileController>()
+                                              .currency,
+                                          categoryLabel: suggestion == null
+                                              ? null
+                                              : _localizedCategoryLabel(
+                                                  suggestion.category),
+                                          retake:
+                                              widget.receiptSnapshot != null,
+                                          onRetry:
+                                              widget.receiptSnapshot == null
+                                                  ? _startReceiptScan
+                                                  : () {
+                                                      Navigator.pop(context);
+                                                    });
+                                    })),
 
                           SizedBox(height: isShort ? 10 : 14),
 
@@ -2061,10 +2195,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                   _selectedGroupId = null;
                                   _selectedGroupName = null;
                                   _selectedGroupMemberIds = [];
+                                  if (category == 'Quỹ nhóm' ||
+                                      category == 'Group Fund') {
+                                    category = 'Ăn uống';
+                                  }
                                 });
-                                if (category == 'Quỹ nhóm' || category == 'Group Fund') {
-                                  _onCategoryChanged('Ăn uống');
-                                }
                                 _notifyPrivacyTagAdjustmentIfNeeded('private');
                               },
                               onAllFriendsSelected: () {
@@ -2074,10 +2209,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                   _selectedGroupId = null;
                                   _selectedGroupName = null;
                                   _selectedGroupMemberIds = [];
+                                  if (category == 'Quỹ nhóm' ||
+                                      category == 'Group Fund') {
+                                    category = 'Ăn uống';
+                                  }
                                 });
-                                if (category == 'Quỹ nhóm' || category == 'Group Fund') {
-                                  _onCategoryChanged('Ăn uống');
-                                }
                                 _notifyPrivacyTagAdjustmentIfNeeded('friends');
                               },
                               onCloseFriendsSelected: () {
@@ -2088,19 +2224,25 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                   _selectedGroupMemberIds = [];
                                   _selectedFriendUids.clear();
                                   _selectedFriendUids.addAll(_closeFriendUids);
+                                  if (category == 'Quỹ nhóm' ||
+                                      category == 'Group Fund') {
+                                    category = 'Ăn uống';
+                                  }
                                 });
-                                if (category == 'Quỹ nhóm' || category == 'Group Fund') {
-                                  _onCategoryChanged('Ăn uống');
-                                }
-                                _notifyPrivacyTagAdjustmentIfNeeded('close_friends');
+                                _notifyPrivacyTagAdjustmentIfNeeded(
+                                    'close_friends');
                               },
                               onGroupSelected: (group) {
-                                final gId = (group['id'] ?? group['groupId'] ?? '').toString();
-                                final gName = (group['name'] ?? 'Nhóm').toString();
-                                final gMembers = (group['memberIds'] as List<dynamic>?)
-                                        ?.map((e) => e.toString())
-                                        .toList() ??
-                                    <String>[];
+                                final gId =
+                                    (group['id'] ?? group['groupId'] ?? '')
+                                        .toString();
+                                final gName =
+                                    (group['name'] ?? 'Nhóm').toString();
+                                final gMembers =
+                                    (group['memberIds'] as List<dynamic>?)
+                                            ?.map((e) => e.toString())
+                                            .toList() ??
+                                        <String>[];
                                 setState(() {
                                   privacy = 'group';
                                   _selectedGroupId = gId;
@@ -2126,10 +2268,12 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                     _selectedFriendUids.add(fUid);
                                     privacy = 'friends_custom';
                                   }
+
+                                  if (category == 'Quỹ nhóm' ||
+                                      category == 'Group Fund') {
+                                    category = 'Ăn uống';
+                                  }
                                 });
-                                if (category == 'Quỹ nhóm' || category == 'Group Fund') {
-                                  _onCategoryChanged('Ăn uống');
-                                }
                                 _notifyPrivacyTagAdjustmentIfNeeded(privacy);
                               },
                               isDark: true,
@@ -2161,11 +2305,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                     }
                                   },
                                 ),
-
                                 _buildSubmitButton(
                                   controllerSaving: isSaving,
                                 ),
-
                                 if (hasMedia)
                                   _bottomAction(
                                     icon: Icons.ios_share_rounded,
@@ -2217,7 +2359,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
                       key: const ValueKey('calc_keypad_docked'),
                       initialAmount: amountController.text,
                       currency: currency,
-                      amountPrefix: isContribution ? '+' : (type == 'expense' ? '-' : '+'),
+                      amountPrefix: isContribution
+                          ? '+'
+                          : (type == 'expense' ? '-' : '+'),
                       accentColor: accentColor,
                       onAmountChanged: (val) {
                         amountController.text = val;
@@ -2292,6 +2436,31 @@ class _CancelButton extends StatelessWidget {
   }
 }
 
+class _CategoryFallbackBackgroundPainter extends CustomPainter {
+  final Color accentColor;
+
+  const _CategoryFallbackBackgroundPainter({required this.accentColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height * 0.38);
+    final paintRing = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    paintRing.color = accentColor.withValues(alpha: 0.08);
+    canvas.drawCircle(center, size.width * 0.28, paintRing);
+
+    paintRing.color = accentColor.withValues(alpha: 0.04);
+    canvas.drawCircle(center, size.width * 0.42, paintRing);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CategoryFallbackBackgroundPainter oldDelegate) {
+    return oldDelegate.accentColor != accentColor;
+  }
+}
+
 class _CategoryFallbackPreview extends StatelessWidget {
   final Color color;
   final IconData icon;
@@ -2306,27 +2475,100 @@ class _CategoryFallbackPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: color.withValues(alpha: 0.22),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              color: color,
-              size: 58,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              label,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.90),
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          center: const Alignment(0.0, -0.28),
+          radius: 1.15,
+          colors: [
+            color.withValues(alpha: 0.38),
+            color.withValues(alpha: 0.16),
+            const Color(0xFF14161F),
+            const Color(0xFF0D0E15),
+          ],
+          stops: const [0.0, 0.42, 0.82, 1.0],
+        ),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Background ambient decorative concentric rings
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _CategoryFallbackBackgroundPainter(
+                accentColor: color,
               ),
             ),
-          ],
-        ),
+          ),
+
+          // Central Glassmorphism Card
+          Padding(
+            padding: const EdgeInsets.only(bottom: 60),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 92,
+                  height: 92,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        color.withValues(alpha: 0.36),
+                        color.withValues(alpha: 0.12),
+                      ],
+                    ),
+                    border: Border.all(
+                      color: color.withValues(alpha: 0.55),
+                      width: 2.0,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: color.withValues(alpha: 0.40),
+                        blurRadius: 28,
+                        spreadRadius: 4,
+                      ),
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        blurRadius: 16,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Icon(
+                      icon,
+                      color: Colors.white,
+                      size: 46,
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 14),
+
+                // Category Label
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                    shadows: [
+                      Shadow(
+                        color: Colors.black54,
+                        blurRadius: 10,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2404,9 +2646,10 @@ class _VideoPreviewLayer extends StatelessWidget {
                   ValueListenableBuilder<VideoPlayerValue>(
                     valueListenable: videoController,
                     builder: (context, val, _) {
-                      final label = val.isInitialized && val.duration > Duration.zero
-                          ? _formatDuration(val.duration)
-                          : durationLabel;
+                      final label =
+                          val.isInitialized && val.duration > Duration.zero
+                              ? _formatDuration(val.duration)
+                              : durationLabel;
                       return Text(
                         label,
                         style: const TextStyle(
@@ -2447,7 +2690,6 @@ class _InputOverlayCard extends StatefulWidget {
   final Color accentColor;
   final TextEditingController amountController;
   final TextEditingController captionController;
-  final String category;
   final String amountPrefix;
   final String currency;
   final VoidCallback onTapAmount;
@@ -2459,13 +2701,11 @@ class _InputOverlayCard extends StatefulWidget {
   final List<String> closeFriendUids;
   final List<String> groupMemberIds;
   final double? groupRemainingBalance;
-  final VoidCallback? onMagicWandTap;
 
   const _InputOverlayCard({
     required this.accentColor,
     required this.amountController,
     required this.captionController,
-    this.category = 'Ăn uống',
     required this.amountPrefix,
     required this.currency,
     required this.onTapAmount,
@@ -2477,7 +2717,6 @@ class _InputOverlayCard extends StatefulWidget {
     this.closeFriendUids = const [],
     this.groupMemberIds = const [],
     this.groupRemainingBalance,
-    this.onMagicWandTap,
   });
 
   @override
@@ -2486,7 +2725,6 @@ class _InputOverlayCard extends StatefulWidget {
 
 class _InputOverlayCardState extends State<_InputOverlayCard> {
   String? _activeMentionQuery;
-  late final FocusNode _captionFocusNode = FocusNode();
 
   @override
   void initState() {
@@ -2497,37 +2735,9 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
 
   @override
   void dispose() {
-    _captionFocusNode.dispose();
     widget.captionController.removeListener(_checkMentionQuery);
     widget.amountController.removeListener(_onAmountChangedInternal);
     super.dispose();
-  }
-
-  void _handleMagicWandTap() {
-    HapticFeedback.lightImpact();
-    if (widget.onMagicWandTap != null) {
-      widget.onMagicWandTap!();
-    } else {
-      final lang = Localizations.localeOf(context).languageCode.toLowerCase() == 'en' ? 'en' : 'vi';
-      final currentText = widget.captionController.text;
-      final String newCaption;
-      if (currentText.trim().isEmpty) {
-        newCaption = GenZCaptionService.instance.getDefaultCaption(widget.category, lang);
-      } else {
-        newCaption = GenZCaptionService.instance.transformToGenZ(currentText, widget.category, lang);
-      }
-
-      if (!mounted) return;
-
-      widget.captionController.value = TextEditingValue(
-        text: newCaption,
-        selection: TextSelection.collapsed(offset: newCaption.length),
-      );
-    }
-
-    if (!_captionFocusNode.hasFocus) {
-      _captionFocusNode.requestFocus();
-    }
   }
 
   void _onAmountChangedInternal() {
@@ -2545,23 +2755,30 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
   void _checkMentionQuery() {
     final text = widget.captionController.text;
     final selection = widget.captionController.selection;
-    final cursor = selection.baseOffset >= 0 ? selection.baseOffset : text.length;
+    final cursor =
+        selection.baseOffset >= 0 ? selection.baseOffset : text.length;
 
     if (cursor > text.length) {
-      if (_activeMentionQuery != null) setState(() => _activeMentionQuery = null);
+      if (_activeMentionQuery != null) {
+        setState(() => _activeMentionQuery = null);
+      }
       return;
     }
 
     final prefix = text.substring(0, cursor);
     final lastAt = prefix.lastIndexOf('@');
     if (lastAt == -1) {
-      if (_activeMentionQuery != null) setState(() => _activeMentionQuery = null);
+      if (_activeMentionQuery != null) {
+        setState(() => _activeMentionQuery = null);
+      }
       return;
     }
 
     final query = prefix.substring(lastAt + 1);
     if (query.contains(' ') || query.contains('\n')) {
-      if (_activeMentionQuery != null) setState(() => _activeMentionQuery = null);
+      if (_activeMentionQuery != null) {
+        setState(() => _activeMentionQuery = null);
+      }
       return;
     }
 
@@ -2577,7 +2794,8 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
     HapticFeedback.selectionClick();
     final text = widget.captionController.text;
     final selection = widget.captionController.selection;
-    final cursor = selection.baseOffset >= 0 ? selection.baseOffset : text.length;
+    final cursor =
+        selection.baseOffset >= 0 ? selection.baseOffset : text.length;
     final prefix = text.substring(0, cursor);
     final lastAt = prefix.lastIndexOf('@');
     if (lastAt == -1) return;
@@ -2590,7 +2808,8 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
 
     widget.captionController.value = TextEditingValue(
       text: newText,
-      selection: TextSelection.collapsed(offset: beforeAt.length + insertText.length),
+      selection:
+          TextSelection.collapsed(offset: beforeAt.length + insertText.length),
     );
 
     setState(() {
@@ -2603,10 +2822,10 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
     final rawDigits = widget.currency == 'USD'
         ? widget.amountController.text.replaceAll(RegExp(r'[^0-9.]'), '')
         : widget.amountController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    final integerDigits = widget.currency == 'USD'
-        ? rawDigits.split('.').first
-        : rawDigits;
-    final isAtMaxDigits = integerDigits.length >= _PreviewScreenState.kMaxAmountDigits;
+    final integerDigits =
+        widget.currency == 'USD' ? rawDigits.split('.').first : rawDigits;
+    final isAtMaxDigits =
+        integerDigits.length >= _PreviewScreenState.kMaxAmountDigits;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -2674,7 +2893,8 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                   splashColor: widget.accentColor.withValues(alpha: 0.20),
                   highlightColor: widget.accentColor.withValues(alpha: 0.10),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Row(
@@ -2686,7 +2906,9 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                           Text(
                             widget.amountPrefix,
                             style: TextStyle(
-                              color: isAtMaxDigits ? const Color(0xFFFF5252) : widget.accentColor,
+                              color: isAtMaxDigits
+                                  ? const Color(0xFFFF5252)
+                                  : widget.accentColor,
                               fontSize: 28,
                               fontWeight: FontWeight.w900,
                             ),
@@ -2694,7 +2916,8 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                           const SizedBox(width: 4),
                           Text(
                             widget.amountController.text.isEmpty
-                                ? AppCurrencyFormatter.formatInputHint(widget.currency)
+                                ? AppCurrencyFormatter.formatInputHint(
+                                    widget.currency)
                                 : widget.amountController.text,
                             style: TextStyle(
                               color: widget.amountController.text.isEmpty
@@ -2719,14 +2942,15 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                   ),
                 ),
               ),
-
               if (widget.groupRemainingBalance != null) ...[
                 const SizedBox(height: 6),
                 Builder(
                   builder: (context) {
                     final rawAmount = widget.currency == 'USD'
-                        ? widget.amountController.text.replaceAll(RegExp(r'[^0-9.]'), '')
-                        : widget.amountController.text.replaceAll(RegExp(r'[^0-9]'), '');
+                        ? widget.amountController.text
+                            .replaceAll(RegExp(r'[^0-9.]'), '')
+                        : widget.amountController.text
+                            .replaceAll(RegExp(r'[^0-9]'), '');
                     final inputAmount = double.tryParse(rawAmount) ?? 0;
                     final enteredVnd = AppCurrencyFormatter.toVnd(
                       inputAmount: inputAmount,
@@ -2740,7 +2964,8 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                     );
 
                     return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: isExceeded
                             ? const Color(0x40FF4B4B)
@@ -2757,21 +2982,28 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            isExceeded ? Icons.warning_amber_rounded : Icons.account_balance_wallet_outlined,
+                            isExceeded
+                                ? Icons.warning_amber_rounded
+                                : Icons.account_balance_wallet_outlined,
                             size: 13,
-                            color: isExceeded ? const Color(0xFFFF6B6B) : Colors.white70,
+                            color: isExceeded
+                                ? const Color(0xFFFF6B6B)
+                                : Colors.white70,
                           ),
                           const SizedBox(width: 5),
                           Flexible(
                             child: Text(
                               isExceeded
-                                  ? context.l10n.groupExpenseExceedsBalance(formattedBalance)
+                                  ? context.l10n.groupExpenseExceedsBalance(
+                                      formattedBalance)
                                   : '${context.l10n.groupFundRemaining}: $formattedBalance',
                               textAlign: TextAlign.center,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: isExceeded ? const Color(0xFFFF6B6B) : Colors.white.withValues(alpha: 0.85),
+                                color: isExceeded
+                                    ? const Color(0xFFFF6B6B)
+                                    : Colors.white.withValues(alpha: 0.85),
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -2783,9 +3015,7 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                   },
                 ),
               ],
-
               const SizedBox(height: 10),
-
               Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
@@ -2807,10 +3037,8 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                         size: 18,
                       ),
                     ),
-
                     TextField(
                       controller: widget.captionController,
-                      focusNode: _captionFocusNode,
                       onTap: widget.onTapCaption,
                       textAlign: TextAlign.center,
                       textAlignVertical: TextAlignVertical.center,
@@ -2843,20 +3071,6 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                           color: Colors.white.withValues(alpha: 0.50),
                           fontWeight: FontWeight.w600,
                           fontSize: 14.5,
-                        ),
-                        suffixIconConstraints: const BoxConstraints(
-                          minWidth: 42,
-                          minHeight: 36,
-                        ),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            Icons.auto_fix_high,
-                            color: Colors.white.withValues(alpha: 0.85),
-                            size: 19,
-                          ),
-                          splashRadius: 18,
-                          tooltip: 'Gen Z Caption',
-                          onPressed: _handleMagicWandTap,
                         ),
                         filled: false,
                         fillColor: Colors.transparent,
@@ -3019,13 +3233,16 @@ class _FriendMentionSuggestionsCard extends StatelessWidget {
                       }).toList();
 
                       if (filtered.isEmpty) {
-                        final isEn = Localizations.localeOf(context).languageCode == 'en';
+                        final isEn =
+                            Localizations.localeOf(context).languageCode ==
+                                'en';
                         final String emptyMessage;
                         if (privacy == 'private') {
                           emptyMessage = isEn
                               ? 'Private mode does not tag friends'
                               : 'Chế độ riêng tư không gắn thẻ bạn bè';
-                        } else if (privacy == 'close_friends' && query.isEmpty) {
+                        } else if (privacy == 'close_friends' &&
+                            query.isEmpty) {
                           emptyMessage = context.l10n.closeFriendsTagOnly;
                         } else if (privacy == 'group' && query.isEmpty) {
                           emptyMessage = isEn
@@ -3052,78 +3269,88 @@ class _FriendMentionSuggestionsCard extends StatelessWidget {
                         );
                       }
 
-                return ListView.separated(
-                  shrinkWrap: true,
-                  padding: EdgeInsets.zero,
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) => Divider(
-                    height: 1,
-                    color: Colors.white.withValues(alpha: 0.08),
-                  ),
-                  itemBuilder: (context, index) {
-                    final friend = filtered[index];
-                    final name = (friend['name'] ?? '').toString().trim();
-                    final username = (friend['username'] ?? '').toString().trim();
-                    final avatarUrl = (friend['avatarUrl'] ?? '').toString();
-                    final avatarFrame = (friend['avatarFrame'] ?? 'plain').toString();
-                    final displayName = name.isNotEmpty ? name : (username.isNotEmpty ? username : 'User');
-                    final mentionHandle = username.isNotEmpty ? username : displayName.replaceAll(' ', '_');
+                      return ListView.separated(
+                        shrinkWrap: true,
+                        padding: EdgeInsets.zero,
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                        itemBuilder: (context, index) {
+                          final friend = filtered[index];
+                          final name = (friend['name'] ?? '').toString().trim();
+                          final username =
+                              (friend['username'] ?? '').toString().trim();
+                          final avatarUrl =
+                              (friend['avatarUrl'] ?? '').toString();
+                          final avatarFrame =
+                              (friend['avatarFrame'] ?? 'plain').toString();
+                          final displayName = name.isNotEmpty
+                              ? name
+                              : (username.isNotEmpty ? username : 'User');
+                          final mentionHandle = username.isNotEmpty
+                              ? username
+                              : displayName.replaceAll(' ', '_');
 
-                    return InkWell(
-                      onTap: () => onSelect(mentionHandle),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        child: Row(
-                          children: [
-                            AvatarWithFrame(
-                              avatarUrl: avatarUrl,
-                              frameId: avatarFrame,
-                              size: 30,
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
+                          return InkWell(
+                            onTap: () => onSelect(mentionHandle),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 6),
+                              child: Row(
                                 children: [
-                                  Text(
-                                    displayName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13,
+                                  AvatarWithFrame(
+                                    avatarUrl: avatarUrl,
+                                    frameId: avatarFrame,
+                                    size: 30,
+                                  ),
+                                  const SizedBox(width: 9),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          displayName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                        if (username.isNotEmpty)
+                                          Text(
+                                            '@$username',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: const Color(0xFF00E5FF)
+                                                  .withValues(alpha: 0.85),
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                      ],
                                     ),
                                   ),
-                                  if (username.isNotEmpty)
-                                    Text(
-                                      '@$username',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: const Color(0xFF00E5FF).withValues(alpha: 0.85),
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
+                                  const Icon(
+                                    Icons.north_west_rounded,
+                                    color: Color(0xFF00E5FF),
+                                    size: 14,
+                                  ),
                                 ],
                               ),
                             ),
-                            const Icon(
-                              Icons.north_west_rounded,
-                              color: Color(0xFF00E5FF),
-                              size: 14,
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
           ),
         ],
       ),
@@ -3177,7 +3404,9 @@ class _CaptureAudienceSelectorRow extends StatelessWidget {
     const primaryColor = AppColors.primaryBlue;
 
     final isPrivateSelected = selectedAudience == 'private';
-    final isAllSelected = selectedAudience == 'friends' && selectedFriendUids.isEmpty && selectedGroupId == null;
+    final isAllSelected = selectedAudience == 'friends' &&
+        selectedFriendUids.isEmpty &&
+        selectedGroupId == null;
     final isCloseFriendsSelected = selectedAudience == 'close_friends';
 
     // Always display full friends list
@@ -3257,7 +3486,8 @@ class _CaptureAudienceSelectorRow extends StatelessWidget {
             _buildGroupItem(
               group: group,
               isSelected: selectedAudience == 'group' &&
-                  (group['id'] ?? group['groupId'] ?? '').toString() == selectedGroupId,
+                  (group['id'] ?? group['groupId'] ?? '').toString() ==
+                      selectedGroupId,
               onTap: () => onGroupSelected(group),
               primaryColor: primaryColor,
             ),
@@ -3268,8 +3498,10 @@ class _CaptureAudienceSelectorRow extends StatelessWidget {
             const SizedBox(width: 10),
             _buildFriendItem(
               friend: friend,
-              isCloseFriend: closeFriendUids.contains((friend['uid'] ?? '').toString()),
-              isSelected: selectedFriendUids.contains((friend['uid'] ?? '').toString()),
+              isCloseFriend:
+                  closeFriendUids.contains((friend['uid'] ?? '').toString()),
+              isSelected:
+                  selectedFriendUids.contains((friend['uid'] ?? '').toString()),
               onTap: () => onFriendToggled(friend),
               primaryColor: primaryColor,
             ),
@@ -3349,7 +3581,8 @@ class _CaptureAudienceSelectorRow extends StatelessWidget {
     required Color primaryColor,
   }) {
     final groupName = (group['name'] ?? 'Nhóm').toString();
-    final groupColor = _parseHexColor(group['color'] as String? ?? group['colorHex'] as String?);
+    final groupColor = _parseHexColor(
+        group['color'] as String? ?? group['colorHex'] as String?);
     const textSecondary = Colors.white60;
 
     return GestureDetector(
@@ -3420,7 +3653,8 @@ class _CaptureAudienceSelectorRow extends StatelessWidget {
     final name = (friend['name'] ?? '').toString().trim();
     final username = (friend['username'] ?? '').toString().trim();
     final avatarUrl = (friend['avatarUrl'] ?? '').toString().trim();
-    final displayName = name.isNotEmpty ? name : (username.isNotEmpty ? username : 'User');
+    final displayName =
+        name.isNotEmpty ? name : (username.isNotEmpty ? username : 'User');
     const textSecondary = Colors.white60;
 
     final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : '?';
@@ -3465,7 +3699,8 @@ class _CaptureAudienceSelectorRow extends StatelessWidget {
                           width: 36,
                           height: 36,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _buildFallbackInitial(initial),
+                          errorBuilder: (_, __, ___) =>
+                              _buildFallbackInitial(initial),
                         )
                       : _buildFallbackInitial(initial),
                 ),

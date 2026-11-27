@@ -3309,4 +3309,428 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cropFailed => 'Unable to crop image. Please try again!';
+
+  @override
+  String activeGroupsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active groups',
+      one: '1 active group',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupFundBalance => 'Fund balance';
+
+  @override
+  String get groupFundSpent => 'Spent';
+
+  @override
+  String groupGoalWithAmount(String amount) {
+    return 'Goal: $amount';
+  }
+
+  @override
+  String groupFundGoalWithAmount(String amount) {
+    return 'Fund goal: $amount';
+  }
+
+  @override
+  String get newGroupDefaultName => 'New group name';
+
+  @override
+  String get noGoalSetYet => 'No goal set';
+
+  @override
+  String get groupInfoTitle => 'Group Information';
+
+  @override
+  String get groupOwnerYou => 'You (Owner)';
+
+  @override
+  String groupYouAndFriends(int count) {
+    return 'You + $count friends';
+  }
+
+  @override
+  String get unsavedChangesLabel => 'Unsaved';
+
+  @override
+  String get cropAvatarTitle => 'Crop Avatar';
+
+  @override
+  String get tapToChangePhoto => 'Tap to change avatar';
+
+  @override
+  String get changePhoto => 'Change photo';
+
+  @override
+  String get personalInfo => 'Personal Information';
+
+  @override
+  String get displayNameLabel => 'Display Name';
+
+  @override
+  String get displayNameHint => 'Enter your display name';
+
+  @override
+  String get displayNameHelper =>
+      'This name will be shown to your friends and group expenses.';
+
+  @override
+  String get usernameLabel => 'Username';
+
+  @override
+  String get usernameReadOnlyHelper =>
+      'Username is your unique account handle.';
+
+  @override
+  String get emailLabel => 'Login Email';
+
+  @override
+  String get changeEmailAction => 'Change email';
+
+  @override
+  String get categoryPreviewTitle => 'Category Preview';
+
+  @override
+  String get categoryPreviewSubtitle => 'Real-time look and feel in the app';
+
+  @override
+  String totalCategoriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count categories',
+      one: '1 category',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customCategoriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count custom',
+      one: '1 custom',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String builtinCategoriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count built-in',
+      one: '1 built-in',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get createCategoryAction => 'New Category';
+
+  @override
+  String get searchCategoriesHint => 'Search categories...';
+
+  @override
+  String get noMatchingCategories => 'No matching categories found';
+
+  @override
+  String allCategoriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count total',
+      one: '1 total',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get streakFlameActiveToday => 'Flame ignited today! 🔥';
+
+  @override
+  String get streakFlamePendingToday => 'Flame pending today';
+
+  @override
+  String get streakFlameKeepHint =>
+      'Log 1 expense or moment before 23:59 to keep the flame!';
+
+  @override
+  String get streakWeeklyTracker => 'This Week\'s Activity';
+
+  @override
+  String get streakLevelTitle => 'Flame Tier';
+
+  @override
+  String get streakHowItWorksTitle => 'How Streaks Work';
+
+  @override
+  String get streakRule1 =>
+      'Log at least 1 expense or photo moment every single day.';
+
+  @override
+  String get streakRule2 =>
+      'Streak levels up automatically with each consecutive day.';
+
+  @override
+  String get streakRule3 =>
+      'Unlock legendary Avatar frames and exclusive camera themes!';
+
+  @override
+  String get equipFrameAction => 'Equip This Frame';
+
+  @override
+  String get equippedFrameStatus => 'Equipped';
+
+  @override
+  String lockedFrameStatus(int days) {
+    return 'Unlocks at $days days';
+  }
+
+  @override
+  String get tryOnFrameTitle => 'Avatar Frame Chamber';
+
+  @override
+  String streakDaysRemaining(int days) {
+    return '$days days left to unlock';
+  }
+
+  @override
+  String get streakConsecutiveSubtitle => 'Consecutive active days';
+
+  @override
+  String get dailyStreakHeader => 'STREAK';
+
+  @override
+  String get completedTodayStatus => 'Completed today';
+
+  @override
+  String get pendingTodayStatus => 'Pending today';
+
+  @override
+  String streakGoalLabel(int days) {
+    return 'Goal: $days days 🎯';
+  }
+
+  @override
+  String streakUnlockFrameGoal(int days) {
+    return 'Unlock frame: $days days 🎯';
+  }
+
+  @override
+  String get todayDayLabel => 'Today';
+
+  @override
+  String get streakDaysInARow => 'days streak 🔥';
+
+  @override
+  String get photobooth => 'Photobooth';
+
+  @override
+  String get photoboothAll => 'All';
+
+  @override
+  String get photoboothEmpty => 'No matching frames yet.';
+
+  @override
+  String photoboothFrameCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count frames',
+      one: '1 frame',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get photoboothThemeFilm => 'Film & Vintage';
+
+  @override
+  String get photoboothThemeCute => 'Cute & Pastel';
+
+  @override
+  String get photoboothThemeLove => 'Love & Friends';
+
+  @override
+  String get photoboothThemeCelebration => 'Holidays & Birthdays';
+
+  @override
+  String get photoboothThemePersonality => 'Personality & Memes';
+
+  @override
+  String get photoboothThemeComments => 'Trending Comments';
+
+  @override
+  String get photoboothSubtitle =>
+      'Choose a frame, capture each slot, and make your moment.';
+
+  @override
+  String get photoboothOff => 'No frame';
+
+  @override
+  String photoboothGroup(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String photoboothProgress(int captured, int total) {
+    return '$captured/$total';
+  }
+
+  @override
+  String get photoboothLoadError => 'Could not load frames. Tap to try again.';
+
+  @override
+  String get photoboothCaptureError =>
+      'Could not compose this photo. Please retry this slot.';
+
+  @override
+  String get photoboothReset => 'Start over';
+
+  @override
+  String photoboothSlot(int index) {
+    return 'Photo slot $index';
+  }
+
+  @override
+  String get photoboothRetry => 'Try again';
+
+  @override
+  String get developmentTeam => 'Development team';
+
+  @override
+  String get developmentTeamIntro => 'Meet the people building Meme together.';
+
+  @override
+  String get developerLeadRole => 'Lead developer';
+
+  @override
+  String get developerLanguageAiRole =>
+      'App development, multilingual support and AI development';
+
+  @override
+  String get developerDesignAiTestingRole =>
+      'UI design, AI development and testing';
+
+  @override
+  String get developerBillLogicRole =>
+      'Bill recognition system and core app logic';
+
+  @override
+  String get developerLinkError =>
+      'Could not open this link. Please try again.';
+
+  @override
+  String get receiptPhotoMode => 'Photo';
+
+  @override
+  String get receiptBillMode => 'Bill';
+
+  @override
+  String get receiptVideoMode => 'Video';
+
+  @override
+  String get receiptBillHint =>
+      'Fit one complete receipt in the frame, then take a photo.';
+
+  @override
+  String get receiptReading => 'Scanning receipt…';
+
+  @override
+  String get receiptReadText => 'Text read from the receipt';
+
+  @override
+  String get receiptRestartRequired =>
+      'Receipt scanning is not loaded in this running build. Fully restart the updated app.';
+
+  @override
+  String get receiptReviewHint =>
+      'Check the amount and category before posting.';
+
+  @override
+  String get receiptFailed =>
+      'Could not read this receipt. You can enter the details manually.';
+
+  @override
+  String get receiptNoText =>
+      'No readable text found. Try a clearer photo or enter the details manually.';
+
+  @override
+  String get receiptAmountUnknown =>
+      'Final amount is unclear. Please enter the amount due.';
+
+  @override
+  String get receiptCategoryUnknown =>
+      'Category is uncertain. Please choose a category.';
+
+  @override
+  String get receiptForeignCurrency =>
+      'Automatic amount entry currently supports VND receipts only.';
+
+  @override
+  String get receiptCurrencyNotice =>
+      'The receipt total is in VND. Check the conversion before entering an amount in another currency.';
+
+  @override
+  String get receiptRetry => 'Read again';
+
+  @override
+  String get receiptRetake => 'Retake receipt';
+
+  @override
+  String receiptDetectedAmount(String amount) {
+    return 'Receipt total: $amount';
+  }
+
+  @override
+  String receiptDetectedCategory(String category) {
+    return 'Suggested category: $category';
+  }
+
+  @override
+  String get receiptCameraError =>
+      'Could not capture the receipt. Please try again.';
+
+  @override
+  String get aboutMeme => 'About Meme';
+
+  @override
+  String get memeThankYouTitle => 'Thanks for choosing Meme!';
+
+  @override
+  String get memeThankYouMessage =>
+      'Your moments, everyday spending and feedback inspire us to make Meme better every day. Thank you for being part of our story.';
+
+  @override
+  String get memeProject => 'The Meme project';
+
+  @override
+  String get memeReleases => 'View releases';
+
+  @override
+  String get memeReleasesDescription =>
+      'Explore app releases and see what is new.';
+
+  @override
+  String get memeStarRepo => 'Give Meme a star';
+
+  @override
+  String get memeStarRepoDescription =>
+      'Visit our GitHub repository. If you enjoy Meme, a star means a lot to the team.';
+
+  @override
+  String get aiAnalyzing => 'Finding a category…';
 }

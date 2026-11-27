@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
@@ -18,10 +19,46 @@ import '../../../core/theme/camera_theme.dart';
 import '../../home/controllers/home_controller.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../controllers/capture_controller.dart';
+import '../controllers/photobooth_controller.dart';
+import '../models/camera_capture_mode.dart';
+import '../services/receipt_scan_service.dart';
+import '../controllers/receipt_scan_controller.dart';
+import '../models/receipt_scan_result.dart';
+import '../widgets/receipt_scanning_overlay.dart';
+import '../services/receipt_frame_crop.dart';
+import '../widgets/camera_mode_selector.dart';
+import '../models/photobooth_frame.dart';
+import '../models/photobooth_preview_capture.dart';
+import '../widgets/photobooth_button.dart';
+import '../widgets/photobooth_frame_picker.dart';
 import 'preview_screen.dart';
 import 'square_crop_screen.dart';
 
-enum CameraCaptureMode { photo, video }
+/// Subtle Rule-of-Thirds composition grid overlay
+class CameraGridPainter extends CustomPainter {
+  const CameraGridPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.22)
+      ..strokeWidth = 0.9;
+
+    final w = size.width;
+    final h = size.height;
+
+    // Vertical lines (1/3 and 2/3)
+    canvas.drawLine(Offset(w / 3, 0), Offset(w / 3, h), paint);
+    canvas.drawLine(Offset(2 * w / 3, 0), Offset(2 * w / 3, h), paint);
+
+    // Horizontal lines (1/3 and 2/3)
+    canvas.drawLine(Offset(0, h / 3), Offset(w, h / 3), paint);
+    canvas.drawLine(Offset(0, 2 * h / 3), Offset(w, 2 * h / 3), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
 
 class RoundedRectProgressPainter extends CustomPainter {
   final double progress; // 0.0 to 1.0
@@ -94,7 +131,8 @@ class RoundedRectProgressPainter extends CustomPainter {
     final pathMetrics = fullPath.computeMetrics().toList();
     if (pathMetrics.isEmpty) return;
 
-    final totalLength = pathMetrics.fold<double>(0.0, (sum, m) => sum + m.length);
+    final totalLength =
+        pathMetrics.fold<double>(0.0, (sum, m) => sum + m.length);
     final targetLength = totalLength * progress.clamp(0.0, 1.0);
 
     double currentLength = 0.0;
@@ -156,7 +194,8 @@ class CameraScreen extends StatefulWidget {
   static Future<void> warmUp() => _CameraScreenState.warmUp();
 
   /// Releases the camera hardware when the app goes into the background.
-  static Future<void> disposeSharedCamera() => _CameraScreenState.disposeSharedCamera();
+  static Future<void> disposeSharedCamera() =>
+      _CameraScreenState.disposeSharedCamera();
 
   @override
   State<CameraScreen> createState() => _CameraScreenState();
@@ -259,6 +298,10 @@ class _CameraScreenState extends State<CameraScreen>
   bool _hasNoCamera = false;
   bool _isFlashOn = false;
   bool _isCapturing = false;
+  final _photobooth = PhotoboothController();
+  final _billScan = ReceiptScanController();
+  File? _receiptFrame;
+  bool _billScanning = false;
 
   bool _isRecordingVideo = false;
   bool _isStoppingVideo = false;
@@ -273,6 +316,9 @@ class _CameraScreenState extends State<CameraScreen>
   double _maxZoom = 2.0;
   double _minZoom = 1.0;
   double _baseZoom = 1.0;
+
+  bool _showGrid = false;
+  double _cameraFlipTurns = 0.0;
 
   static const Duration _maxRecordDuration = Duration(milliseconds: 5000);
   static const Color _cameraPreviewFallback = Color(0xFF1C1C1F);
@@ -345,6 +391,8 @@ class _CameraScreenState extends State<CameraScreen>
   @override
   void dispose() {
     _isDisposed = true;
+    _billScan.dispose();
+    _photobooth.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _recordTimer?.cancel();
     _controller = null;
@@ -383,9 +431,14 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
-  Future<void> _setupCamera({bool isBackgroundRetry = false, bool showSpinner = false}) async {
+  Future<void> _setupCamera(
+      {bool isBackgroundRetry = false, bool showSpinner = false}) async {
     if (_isDisposed || !mounted) return;
-    if (_controller != null && _controller!.value.isInitialized && _isCameraReady) return;
+    if (_controller != null &&
+        _controller!.value.isInitialized &&
+        _isCameraReady) {
+      return;
+    }
     if (_isInitializingCamera) return;
     _lastCameraCheck = DateTime.now();
 
@@ -455,7 +508,8 @@ class _CameraScreenState extends State<CameraScreen>
       }
 
       _hasNoCamera = false;
-      await _initController(_cameras[_cameraIndex], isBackgroundRetry: isBackgroundRetry);
+      await _initController(_cameras[_cameraIndex],
+          isBackgroundRetry: isBackgroundRetry);
     } on CameraException catch (e) {
       debugPrint('Camera setup CameraException: ${e.code} - ${e.description}');
       if (mounted && !_isDisposed) {
@@ -484,7 +538,8 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
-  Future<void> _initController(CameraDescription camera, {bool isBackgroundRetry = false}) async {
+  Future<void> _initController(CameraDescription camera,
+      {bool isBackgroundRetry = false}) async {
     final oldController = _controller;
     _controller = null;
 
@@ -589,22 +644,17 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Future<void> _toggleFlash() async {
-    if (_controller == null ||
-        !_controller!.value.isInitialized ||
-        _isStoppingVideo) {
-      return;
-    }
-
-    try {
+    HapticFeedback.lightImpact();
+    setState(() {
       _isFlashOn = !_isFlashOn;
+    });
 
-      await _controller!.setFlashMode(
-        _isFlashOn ? FlashMode.torch : FlashMode.off,
-      );
-
-      if (mounted) setState(() {});
-    } catch (e) {
-      debugPrint('Flash error: $e');
+    // Luôn đảm bảo đèn pin phần cứng TẮT trong lúc ngắm xem trước
+    final ctrl = _controller;
+    if (ctrl != null && ctrl.value.isInitialized) {
+      try {
+        await ctrl.setFlashMode(FlashMode.off);
+      } catch (_) {}
     }
   }
 
@@ -616,6 +666,7 @@ class _CameraScreenState extends State<CameraScreen>
     }
 
     try {
+      HapticFeedback.selectionClick();
       final current = _zoomLevel;
 
       if (current < 1.5) {
@@ -654,20 +705,22 @@ class _CameraScreenState extends State<CameraScreen>
       return;
     }
 
-    try {
-      final newZoom = (_baseZoom * details.scale).clamp(_minZoom, _maxZoom);
+    if (details.pointerCount > 1) {
+      try {
+        final newZoom = (_baseZoom * details.scale).clamp(_minZoom, _maxZoom);
 
-      if ((newZoom - _zoomLevel).abs() < 0.02) return;
+        if ((newZoom - _zoomLevel).abs() < 0.02) return;
 
-      _zoomLevel = newZoom;
+        _zoomLevel = newZoom;
 
-      await _controller!.setZoomLevel(_zoomLevel);
+        await _controller!.setZoomLevel(_zoomLevel);
 
-      if (mounted) {
-        setState(() {});
+        if (mounted) {
+          setState(() {});
+        }
+      } catch (e) {
+        debugPrint('Pinch zoom error: $e');
       }
-    } catch (e) {
-      debugPrint('Pinch zoom error: $e');
     }
   }
 
@@ -680,9 +733,11 @@ class _CameraScreenState extends State<CameraScreen>
       return;
     }
 
+    HapticFeedback.lightImpact();
     _cameraIndex = (_cameraIndex + 1) % _cameras.length;
 
     setState(() {
+      _cameraFlipTurns += 0.5;
       _isCameraReady = false;
       _isInitializingCamera = true;
       _isPermissionDenied = false;
@@ -696,7 +751,8 @@ class _CameraScreenState extends State<CameraScreen>
     return _cameras[_cameraIndex].lensDirection == CameraLensDirection.front;
   }
 
-  Future<File> _cropImageToSquare(File file, {bool isFrontCamera = false}) async {
+  Future<File> _cropImageToSquare(File file,
+      {bool isFrontCamera = false}) async {
     final bytes = await file.readAsBytes();
     var original = img.decodeImage(bytes);
 
@@ -707,7 +763,8 @@ class _CameraScreenState extends State<CameraScreen>
 
     // 2. Nếu chụp bằng camera trước, lật ngang ảnh để ảnh chụp ra khớp với ảnh gương hiển thị trên màn hình
     if (isFrontCamera) {
-      original = img.copyFlip(original, direction: img.FlipDirection.horizontal);
+      original =
+          img.copyFlip(original, direction: img.FlipDirection.horizontal);
     }
 
     final cropSize =
@@ -764,8 +821,14 @@ class _CameraScreenState extends State<CameraScreen>
     required String mediaType,
     int? durationMs,
     bool isFrontCamera = false,
+    PhotoboothPreviewCapture? photobooth,
+    bool scanReceipt = false,
+    ReceiptScanSnapshot? receiptSnapshot,
   }) {
     return PreviewScreen(
+      photobooth: photobooth,
+      scanReceipt: scanReceipt,
+      receiptSnapshot: receiptSnapshot,
       imageFile: imageFile,
       originalImageFile: originalImageFile,
       initialCropState: initialCropState,
@@ -773,7 +836,7 @@ class _CameraScreenState extends State<CameraScreen>
       videoFile: videoFile,
       mediaType: mediaType,
       durationMs: durationMs,
-      initialType: widget.initialType,
+      initialType: scanReceipt ? 'expense' : widget.initialType,
       initialPrivacy: widget.initialPrivacy,
       initialGroupId: widget.initialGroupId,
       initialGroupName: widget.initialGroupName,
@@ -814,26 +877,39 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
-  Future<void> _navigateToPreview(Widget previewScreen) async {
+  Future<void> _navigateToPreview(Widget previewScreen,
+      {bool immediately = false}) async {
     if (!mounted || _isDisposed) return;
-
-    try {
-      await _controller?.pausePreview();
-    } catch (_) {}
-
+    if (!immediately) {
+      try {
+        await _controller?.pausePreview();
+      } catch (error) {
+        debugPrint('Pause camera preview: $error');
+      }
+    }
     if (!mounted || _isDisposed) return;
-
-    final result = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => previewScreen,
-      ),
-    );
-
+    final route = immediately
+        ? PageRouteBuilder<dynamic>(
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            pageBuilder: (_, animation, secondaryAnimation) => previewScreen,
+          )
+        : MaterialPageRoute<dynamic>(builder: (_) => previewScreen);
+    final navigation = Navigator.push(context, route);
+    // Push first for photobooth. Pausing camera hardware must not delay the page.
+    if (immediately) {
+      try {
+        await _controller?.pausePreview();
+      } catch (error) {
+        debugPrint('Pause camera preview: $error');
+      }
+    }
+    final result = await navigation;
     _handlePreviewResult(result);
   }
 
   Future<void> _pickFromGallery() async {
+    if (!_captureMode.allowsGallery) return;
     if (_isCapturing || _isRecordingVideo || _isStoppingVideo) return;
 
     try {
@@ -905,6 +981,33 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
+  Future<void> _openPhotoboothPicker() async {
+    if (_isCapturing ||
+        _isRecordingVideo ||
+        _isStoppingVideo ||
+        _photobooth.busy) {
+      return;
+    }
+    final result = await showModalBottomSheet<Object>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      constraints: BoxConstraints.tightFor(
+          height: MediaQuery.sizeOf(context).height *
+              PhotoboothFramePicker.heightFraction),
+      builder: (_) => PhotoboothFramePicker(selected: _photobooth.frame),
+    );
+    if (!mounted || _isDisposed) return;
+    if (result is PhotoboothFrame) {
+      _photobooth.select(result);
+      setState(() => _captureMode = CameraCaptureMode.photo);
+    } else if (result == false) {
+      _photobooth.select(null);
+      setState(() {});
+    }
+  }
+
   Future<void> _capturePhoto() async {
     if (_controller == null ||
         !_controller!.value.isInitialized ||
@@ -914,24 +1017,104 @@ class _CameraScreenState extends State<CameraScreen>
       return;
     }
 
+    var flashNeedsReset = false;
+    final isBill = _captureMode == CameraCaptureMode.bill;
+    final photoboothFrame = isBill ? null : _photobooth.frame;
+    final photoboothSession = _photobooth.sessionId;
     try {
       HapticFeedback.selectionClick();
       setState(() {
         _isCapturing = true;
       });
 
+      if (_isFlashOn && _controller != null) {
+        try {
+          flashNeedsReset = true;
+          await _controller!.setFlashMode(FlashMode.always);
+        } catch (_) {}
+      }
+
       final isFront = _isFrontCamera;
       final file = await _controller!.takePicture();
-      final squareFile = await _cropImageToSquare(
-        File(file.path),
-        isFrontCamera: isFront,
-      );
 
-      if (!mounted) return;
+      if (flashNeedsReset && _controller != null) {
+        try {
+          await _controller!.setFlashMode(FlashMode.off);
+          flashNeedsReset = false;
+        } catch (_) {}
+      }
+
+      if (!mounted || _isDisposed) return;
+      if (isBill) {
+        final minimumSweep =
+            Future<void>.delayed(const Duration(milliseconds: 600));
+        setState(() {
+          _billScanning = true;
+          _receiptFrame = File(file.path);
+        });
+        final square = await cropReceiptFrame(File(file.path));
+        if (!mounted || _isDisposed) return;
+        setState(() => _receiptFrame = square);
+        await _billScan.scan(square);
+        if (!mounted || _isDisposed) return;
+        await minimumSweep;
+        if (!mounted || _isDisposed) return;
+        final snapshot = _billScan.snapshot;
+        setState(() {
+          _billScanning = false;
+          _receiptFrame = null;
+        });
+        await _navigateToPreview(
+            _buildPreviewScreen(
+                imageFile: square,
+                mediaType: 'image',
+                scanReceipt: true,
+                receiptSnapshot: snapshot),
+            immediately: true);
+        return;
+      }
+      final frame = photoboothFrame;
+      if (frame != null && photoboothSession != _photobooth.sessionId) return;
+      final File output;
+      if (frame != null) {
+        Future<void>? navigation;
+        PhotoboothPreviewCapture? capture;
+        late final Future<File?> exportedFile;
+        exportedFile = _photobooth.addPhoto(
+          File(file.path),
+          mirrored: isFront,
+          onReady: (scene) {
+            if (!mounted || _isDisposed) return;
+            capture =
+                PhotoboothPreviewCapture(scene: scene, file: exportedFile);
+            navigation = _navigateToPreview(
+              _buildPreviewScreen(mediaType: 'image', photobooth: capture),
+              immediately: true,
+            );
+          },
+        );
+        try {
+          try {
+            await exportedFile;
+          } catch (error, stack) {
+            if (navigation == null) rethrow;
+            // Preview observes the same future and reports export errors there.
+            debugPrint('Photobooth export failed: $error\n$stack');
+          }
+          if (navigation != null) await navigation;
+        } finally {
+          capture?.dispose();
+        }
+        return;
+      } else {
+        output =
+            await _cropImageToSquare(File(file.path), isFrontCamera: isFront);
+        if (!mounted || _isDisposed) return;
+      }
 
       await _navigateToPreview(
         _buildPreviewScreen(
-          imageFile: squareFile,
+          imageFile: output,
           videoFile: null,
           mediaType: 'image',
           durationMs: null,
@@ -939,10 +1122,29 @@ class _CameraScreenState extends State<CameraScreen>
       );
     } catch (e) {
       debugPrint('Capture error: $e');
+      if (mounted && !_isDisposed && _photobooth.frame != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.photoboothCaptureError)),
+        );
+      } else if (mounted && !_isDisposed && isBill) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.receiptCameraError)),
+        );
+      }
     } finally {
+      if (mounted && !_isDisposed && _photobooth.complete) {
+        _photobooth.select(_photobooth.frame);
+      }
+      if (flashNeedsReset && _controller != null) {
+        try {
+          await _controller!.setFlashMode(FlashMode.off);
+        } catch (_) {}
+      }
       if (mounted) {
         setState(() {
           _isCapturing = false;
+          _billScanning = false;
+          _receiptFrame = null;
         });
       }
     }
@@ -965,6 +1167,13 @@ class _CameraScreenState extends State<CameraScreen>
       try {
         await _controller!.prepareForVideoRecording();
       } catch (_) {}
+
+      if (_isFlashOn && _controller != null) {
+        try {
+          await _controller!.setFlashMode(FlashMode.torch);
+        } catch (_) {}
+      }
+
       await _controller!.startVideoRecording();
 
       // Android's MediaRecorder needs ~300–400ms after start() to emit the
@@ -1005,6 +1214,12 @@ class _CameraScreenState extends State<CameraScreen>
     } catch (e) {
       debugPrint('Start video error: $e');
 
+      if (_controller != null) {
+        try {
+          await _controller!.setFlashMode(FlashMode.off);
+        } catch (_) {}
+      }
+
       if (mounted) {
         setState(() {
           _isRecordingVideo = false;
@@ -1030,6 +1245,12 @@ class _CameraScreenState extends State<CameraScreen>
       _isStoppingVideo = true;
       _recordTimer?.cancel();
 
+      if (_controller != null) {
+        try {
+          await _controller!.setFlashMode(FlashMode.off);
+        } catch (_) {}
+      }
+
       final isFront = _isFrontCamera;
       final file = await _controller!.stopVideoRecording();
 
@@ -1044,14 +1265,17 @@ class _CameraScreenState extends State<CameraScreen>
         final fileSize = await finalVideoFile.length();
         final sizeMb = fileSize / (1024 * 1024);
         if (sizeMb > 6.0) {
-          debugPrint('Video size is ${sizeMb.toStringAsFixed(2)}MB (> 6MB), compressing...');
+          debugPrint(
+              'Video size is ${sizeMb.toStringAsFixed(2)}MB (> 6MB), compressing...');
           try {
             final compressor = LightCompressor();
             final result = await compressor.compressVideo(
               path: finalVideoFile.path,
-              videoQuality: VideoQuality.medium,
+              videoQuality: VideoQuality.high,
               isMinBitrateCheckEnabled: false,
-              video: Video(videoName: 'meme_vid_${DateTime.now().millisecondsSinceEpoch}.mp4'),
+              video: Video(
+                  videoName:
+                      'meme_vid_${DateTime.now().millisecondsSinceEpoch}.mp4'),
               android: AndroidConfig(isSharedStorage: false),
               ios: IOSConfig(saveInGallery: false),
             );
@@ -1060,7 +1284,8 @@ class _CameraScreenState extends State<CameraScreen>
               final compressed = File(result.destinationPath);
               if (await compressed.exists()) {
                 finalVideoFile = compressed;
-                debugPrint('Video compressed successfully to ${(await compressed.length()) / (1024 * 1024)}MB');
+                debugPrint(
+                    'Video compressed successfully to ${(await compressed.length()) / (1024 * 1024)}MB');
               }
             }
           } catch (compErr) {
@@ -1137,6 +1362,7 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _skipToPreview() async {
     if (_isCapturing || _isRecordingVideo || _isStoppingVideo) return;
 
+    HapticFeedback.lightImpact();
     await _navigateToPreview(
       _buildPreviewScreen(
         imageFile: null,
@@ -1162,6 +1388,7 @@ class _CameraScreenState extends State<CameraScreen>
     bool square = false,
     Color? bgColor,
     Color? borderColor,
+    bool showBorder = true,
   }) {
     return InkWell(
       onTap: onTap,
@@ -1176,10 +1403,12 @@ class _CameraScreenState extends State<CameraScreen>
           borderRadius:
               square ? BorderRadius.circular(AppSizes.radiusMedium) : null,
           color: bgColor ?? Colors.white.withValues(alpha: 0.06),
-          border: Border.all(
-            color: borderColor ?? Colors.white.withValues(alpha: 0.12),
-            width: 1.2,
-          ),
+          border: showBorder
+              ? Border.all(
+                  color: borderColor ?? Colors.white.withValues(alpha: 0.12),
+                  width: 1.2,
+                )
+              : null,
         ),
         child: Center(
           child: child,
@@ -1202,7 +1431,7 @@ class _CameraScreenState extends State<CameraScreen>
           height: previewSize,
           decoration: BoxDecoration(
             color: _cameraPreviewFallback,
-            borderRadius: BorderRadius.circular(38),
+            borderRadius: BorderRadius.circular(56),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -1279,7 +1508,8 @@ class _CameraScreenState extends State<CameraScreen>
                       ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF333336),
-                        borderRadius: BorderRadius.circular(AppSizes.radiusPill),
+                        borderRadius:
+                            BorderRadius.circular(AppSizes.radiusPill),
                         border: Border.all(
                           color: Colors.white.withValues(alpha: 0.12),
                           width: 1,
@@ -1321,10 +1551,6 @@ class _CameraScreenState extends State<CameraScreen>
           borderRadius: BorderRadius.circular(56),
         ),
         child: Center(
-          // Never show a spinner during background init — CaptureController's
-          // notifyListeners() (location load) triggers rebuilds while
-          // _isInitializingCamera=true, which would flash the spinner.
-          // The dark box is shown silently; camera preview appears when ready.
           child: !_isInitializingCamera
               ? IconButton(
                   onPressed: () => _setupCamera(showSpinner: true),
@@ -1348,22 +1574,21 @@ class _CameraScreenState extends State<CameraScreen>
         height: previewSize,
         decoration: BoxDecoration(
           color: _cameraPreviewFallback,
-          borderRadius: BorderRadius.circular(38),
+          borderRadius: BorderRadius.circular(56),
         ),
       );
     }
 
     final hasGradientFrame = theme.frameGradient != null;
-    const double frameBorderRadius = 48.0;
+    const double frameBorderRadius = 56.0;
 
-    // Wrap in a Stack so the progress CustomPaint renders at full previewSize
-    // dimensions (matching the outer border radius), not inside the 2.5px padding.
     return Stack(
       children: [
         Container(
           width: previewSize,
           height: previewSize,
-          padding: hasGradientFrame ? const EdgeInsets.all(2.5) : EdgeInsets.zero,
+          padding:
+              hasGradientFrame ? const EdgeInsets.all(2.5) : EdgeInsets.zero,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(frameBorderRadius),
             gradient: hasGradientFrame ? theme.frameGradient : null,
@@ -1403,20 +1628,28 @@ class _CameraScreenState extends State<CameraScreen>
                         ),
                       ),
 
+                      // Grid overlay (Rule of Thirds)
+                      if (_showGrid)
+                        const Positioned.fill(
+                          child: CustomPaint(
+                            painter: CameraGridPainter(),
+                          ),
+                        ),
+
                       Positioned(
                         left: 12,
                         top: 12,
                         child: _circleGlassButton(
                           onTap: _toggleFlash,
                           size: 44,
-                          bgColor: theme.glassButtonBg,
-                          borderColor: theme.glassButtonBorder,
+                          showBorder: false,
+                          bgColor: Colors.transparent,
                           child: Icon(
-                            _isFlashOn
-                                ? Icons.flash_on_rounded
-                                : Icons.flash_off_rounded,
-                            color: Colors.white,
-                            size: 19,
+                            Icons.flash_on_rounded,
+                            color: _isFlashOn
+                                ? const Color(0xFFFFD600)
+                                : Colors.white.withValues(alpha: 0.85),
+                            size: 22,
                           ),
                         ),
                       ),
@@ -1427,8 +1660,8 @@ class _CameraScreenState extends State<CameraScreen>
                         child: _circleGlassButton(
                           onTap: _toggleZoom,
                           size: 44,
-                          bgColor: theme.glassButtonBg,
-                          borderColor: theme.glassButtonBorder,
+                          showBorder: false,
+                          bgColor: Colors.transparent,
                           child: Text(
                             _zoomText,
                             style: const TextStyle(
@@ -1440,14 +1673,32 @@ class _CameraScreenState extends State<CameraScreen>
                         ),
                       ),
 
-                      // Pill Mode Switcher INSIDE the camera preview at the bottom
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 16,
-                        child: Center(
-                          child: _buildModeSwitcher(theme),
+                      if (_captureMode.allowsPhotobooth)
+                        PositionedDirectional(
+                          end: 22,
+                          bottom: 22,
+                          child: PhotoboothButton(
+                            controller: _photobooth,
+                            size: previewSize < 300 ? 64 : 72,
+                            onClear: _photobooth.clear,
+                            onPressed: _isCapturing
+                                ? null
+                                : () async {
+                                    await _openPhotoboothPicker();
+                                  },
+                          ),
                         ),
+
+                      ListenableBuilder(
+                        listenable: _photobooth,
+                        builder: (context, _) => _photobooth.frame != null
+                            ? const SizedBox.shrink()
+                            : Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: 16,
+                                child: Center(child: _buildModeSwitcher(theme)),
+                              ),
                       ),
                     ],
                   ),
@@ -1458,8 +1709,8 @@ class _CameraScreenState extends State<CameraScreen>
         ),
 
         // Progress CustomPaint is OUTSIDE the padded container so it renders
-        // at the full previewSize × previewSize canvas and outerRadius=48 aligns
-        // exactly with the outer frame border — no gap at the corner arcs.
+        // at the full previewSize × previewSize canvas and outerRadius=56 aligns
+        // exactly with the outer frame border.
         if (_isRecordingVideo && _recordProgress > 0)
           Positioned.fill(
             child: CustomPaint(
@@ -1471,102 +1722,59 @@ class _CameraScreenState extends State<CameraScreen>
               ),
             ),
           ),
+        if (_billScanning && _receiptFrame != null)
+          Positioned.fill(
+              child: Padding(
+                  padding: hasGradientFrame
+                      ? const EdgeInsets.all(2.5)
+                      : EdgeInsets.zero,
+                  child: ClipRRect(
+                      borderRadius:
+                          BorderRadius.circular(frameBorderRadius - 2.5),
+                      child: ReceiptScanningOverlay(
+                          image: ResizeImage(FileImage(_receiptFrame!),
+                              width: 1000),
+                          accent: theme.shutterAccent)))),
       ],
     );
   }
 
-  Widget _buildModeSwitcher(CameraThemeData theme) {
-    final activeColor = theme.shutterAccent;
+  Widget _buildModeSwitcher(CameraThemeData theme) => CameraModeSelector(
+        mode: _captureMode,
+        accent: theme.shutterAccent,
+        border: theme.glassButtonBorder,
+        enabled: !_isCapturing && !_isRecordingVideo && !_isStoppingVideo,
+        allowBill: ReceiptScanService.isSupported &&
+            !widget.isGroupContribution &&
+            !(widget.lockType && widget.initialType == 'income'),
+        onChanged: _setCaptureMode,
+      );
 
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.38),
-        borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-        border: Border.all(
-          color: theme.glassButtonBorder,
-          width: 1,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Photo mode button
-          GestureDetector(
-            onTap: () {
-              if (_isRecordingVideo || _isStoppingVideo) return;
-              HapticFeedback.selectionClick();
-              setState(() {
-                _captureMode = CameraCaptureMode.photo;
-              });
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _captureMode == CameraCaptureMode.photo
-                    ? activeColor
-                    : Colors.transparent,
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.camera_alt_rounded,
-                  size: 18,
-                  color: _captureMode == CameraCaptureMode.photo
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.75),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-          // Video mode button
-          GestureDetector(
-            onTap: () {
-              if (_isRecordingVideo || _isStoppingVideo) return;
-              HapticFeedback.selectionClick();
-              setState(() {
-                _captureMode = CameraCaptureMode.video;
-              });
-              // Proactively warm up the MediaRecorder when switching to video
-              // mode so the codec is ready before the user presses record.
-              final ctrl = _controller;
-              if (ctrl != null && ctrl.value.isInitialized) {
-                ctrl.prepareForVideoRecording().catchError((_) {});
-              }
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _captureMode == CameraCaptureMode.video
-                    ? activeColor
-                    : Colors.transparent,
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.videocam_rounded,
-                  size: 20,
-                  color: _captureMode == CameraCaptureMode.video
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.75),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  void _setCaptureMode(CameraCaptureMode mode) {
+    if (_isCapturing ||
+        _isRecordingVideo ||
+        _isStoppingVideo ||
+        mode == _captureMode) {
+      return;
+    }
+    HapticFeedback.selectionClick();
+    if (!mode.allowsPhotobooth) _photobooth.clear();
+    setState(() => _captureMode = mode);
+    if (mode == CameraCaptureMode.video) {
+      final controller = _controller;
+      if (controller != null && controller.value.isInitialized) {
+        unawaited(
+            controller.prepareForVideoRecording().catchError((Object error) {
+          debugPrint('Camera video preparation failed: ${error.runtimeType}');
+        }));
+      }
+    }
   }
 
   Widget _buildShutterButton(CameraThemeData theme) {
     final isEnabled = _isCameraReady && !_isCapturing && !_isStoppingVideo;
+    final isBusy =
+        (_isCapturing && _photobooth.frame == null) || _isStoppingVideo;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -1586,20 +1794,31 @@ class _CameraScreenState extends State<CameraScreen>
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Container(
-                width: 94,
-                height: 94,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: _isCameraReady
-                        ? theme.shutterAccent.withValues(alpha: 0.4)
-                        : const Color(0xFF3A4D43).withValues(alpha: 0.4),
-                    width: 5,
+              if (isBusy)
+                SizedBox(
+                  width: 94,
+                  height: 94,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 4.5,
+                    valueColor:
+                        AlwaysStoppedAnimation<Color>(theme.shutterAccent),
+                    backgroundColor: theme.shutterAccent.withValues(alpha: 0.2),
+                  ),
+                )
+              else
+                Container(
+                  width: 94,
+                  height: 94,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: _isCameraReady
+                          ? theme.shutterAccent.withValues(alpha: 0.4)
+                          : const Color(0xFF3A4D43).withValues(alpha: 0.4),
+                      width: 5,
+                    ),
                   ),
                 ),
-              ),
-
               AnimatedContainer(
                 duration: const Duration(milliseconds: 120),
                 curve: Curves.easeOut,
@@ -1607,13 +1826,11 @@ class _CameraScreenState extends State<CameraScreen>
                 height: (_isCapturing || _isRecordingVideo) ? 66 : 74,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: _isCameraReady
-                      ? Colors.white
-                      : const Color(0xFF7A8882),
+                  color:
+                      _isCameraReady ? Colors.white : const Color(0xFF7A8882),
                   border: Border.all(
-                    color: _isCameraReady
-                        ? Colors.white
-                        : const Color(0xFF5A6661),
+                    color:
+                        _isCameraReady ? Colors.white : const Color(0xFF5A6661),
                     width: 4,
                   ),
                   boxShadow: [
@@ -1657,15 +1874,17 @@ class _CameraScreenState extends State<CameraScreen>
     final maxPreviewHeight = screenHeight - (isShort ? 230 : 270);
     final previewSize = screenWidth.clamp(220.0, maxPreviewHeight);
 
-    final currentStreak = context.watch<HomeController>().profile?.currentStreak ??
-        context.watch<ProfileController>().user?.currentStreak ??
-        0;
+    final currentStreak =
+        context.watch<HomeController>().profile?.currentStreak ??
+            context.watch<ProfileController>().user?.currentStreak ??
+            0;
     final cameraThemeId = context.watch<ProfileController>().cameraTheme;
-    final effectiveThemeId = (currentStreak >= 3) ? cameraThemeId : 'classic_dark';
+    final effectiveThemeId =
+        (currentStreak >= 3) ? cameraThemeId : 'classic_dark';
     final theme = CameraThemes.fromId(effectiveThemeId);
 
-    final sideButtonSize = isSmall ? 54.0 : 62.0;
-    final sideIconSize = isSmall ? 24.0 : 28.0;
+    final sideButtonSize = isSmall ? 64.0 : 72.0;
+    final sideIconSize = isSmall ? 32.0 : 36.0;
 
     return Scaffold(
       backgroundColor: theme.backgroundColor,
@@ -1678,8 +1897,10 @@ class _CameraScreenState extends State<CameraScreen>
           child: Column(
             children: [
               Padding(
-                padding: EdgeInsets.fromLTRB(isSmall ? 12 : 16, 8, isSmall ? 12 : 16, 0),
+                padding: EdgeInsets.fromLTRB(
+                    isSmall ? 12 : 16, 8, isSmall ? 12 : 16, 0),
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     InkWell(
                       onTap: _closeCaptureFlow,
@@ -1700,39 +1921,70 @@ class _CameraScreenState extends State<CameraScreen>
                         ),
                       ),
                     ),
+
+                    // Grid toggle button
+                    InkWell(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() {
+                          _showGrid = !_showGrid;
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(AppSizes.radiusPill),
+                      child: Container(
+                        padding: EdgeInsets.all(isSmall ? 10 : 12),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _showGrid
+                              ? theme.shutterAccent.withValues(alpha: 0.25)
+                              : theme.surfaceColor.withValues(alpha: 0.7),
+                          border: Border.all(
+                            color: _showGrid
+                                ? theme.shutterAccent.withValues(alpha: 0.6)
+                                : theme.glassButtonBorder,
+                          ),
+                        ),
+                        child: Icon(
+                          _showGrid
+                              ? Icons.grid_on_rounded
+                              : Icons.grid_off_rounded,
+                          color: _showGrid ? theme.shutterAccent : Colors.white,
+                          size: isSmall ? 20 : 24,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
-
               Expanded(
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       _buildSquareCameraPreview(previewSize, theme),
-
                       SizedBox(height: isShort ? 16 : 24),
-
                       Padding(
-                        padding: EdgeInsets.symmetric(horizontal: isSmall ? 20 : 34),
+                        padding:
+                            EdgeInsets.symmetric(horizontal: isSmall ? 22 : 36),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            _circleGlassButton(
-                              onTap: _pickFromGallery,
-                              square: true,
-                              size: sideButtonSize,
-                              bgColor: theme.glassButtonBg,
-                              borderColor: theme.glassButtonBorder,
-                              child: Icon(
-                                Icons.photo_library_outlined,
-                                color: Colors.white,
-                                size: sideIconSize,
+                            if (!_captureMode.allowsGallery)
+                              SizedBox.square(dimension: sideButtonSize)
+                            else
+                              _circleGlassButton(
+                                onTap: _pickFromGallery,
+                                square: true,
+                                size: sideButtonSize,
+                                showBorder: false,
+                                bgColor: Colors.transparent,
+                                child: Icon(
+                                  CupertinoIcons.photo_on_rectangle,
+                                  color: Colors.white,
+                                  size: sideIconSize,
+                                ),
                               ),
-                            ),
-
                             _buildShutterButton(theme),
-
                             Opacity(
                               opacity: (_isCameraReady && _cameras.length >= 2)
                                   ? 1.0
@@ -1742,35 +1994,48 @@ class _CameraScreenState extends State<CameraScreen>
                                     ? _switchCamera
                                     : () {},
                                 size: sideButtonSize,
-                                bgColor: theme.glassButtonBg,
-                                borderColor: theme.glassButtonBorder,
-                                child: Icon(
-                                  Icons.sync_rounded,
-                                  color: Colors.white,
-                                  size: sideIconSize + 2,
+                                showBorder: false,
+                                bgColor: Colors.transparent,
+                                child: AnimatedRotation(
+                                  turns: _cameraFlipTurns,
+                                  duration: const Duration(milliseconds: 350),
+                                  curve: Curves.easeInOutCubic,
+                                  child: Icon(
+                                    CupertinoIcons.arrow_2_circlepath,
+                                    color: Colors.white,
+                                    size: sideIconSize + 2,
+                                  ),
                                 ),
                               ),
                             ),
                           ],
                         ),
                       ),
-
                       const SizedBox(height: 10),
-
-                      Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: TextButton(
-                          onPressed: _skipToPreview,
-                          child: Text(
-                            context.l10n.skipPhoto,
-                            style: AppTextStyles.bodySecondary(context).copyWith(
-                              color: Colors.white70,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                      if (_captureMode == CameraCaptureMode.bill)
+                        Padding(
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                                24, 16, 24, 0),
+                            child: Text(context.l10n.receiptBillHint,
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.bodySecondary(context)
+                                    .copyWith(color: Colors.white70)))
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: TextButton(
+                            onPressed: _skipToPreview,
+                            child: Text(
+                              context.l10n.skipPhoto,
+                              style:
+                                  AppTextStyles.bodySecondary(context).copyWith(
+                                color: Colors.white70,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),

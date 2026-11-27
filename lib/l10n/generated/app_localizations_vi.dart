@@ -2503,12 +2503,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String groupMembersCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count thành viên',
-    );
-    return '$_temp0';
+    return '$count thành viên';
   }
 
   @override
@@ -3304,4 +3299,384 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get cropFailed => 'Không thể cắt ảnh. Vui lòng thử lại!';
+
+  @override
+  String activeGroupsCount(int count) {
+    return '$count nhóm hoạt động';
+  }
+
+  @override
+  String get groupFundBalance => 'Số dư quỹ';
+
+  @override
+  String get groupFundSpent => 'Đã chi tiêu';
+
+  @override
+  String groupGoalWithAmount(String amount) {
+    return 'Mục tiêu: $amount';
+  }
+
+  @override
+  String groupFundGoalWithAmount(String amount) {
+    return 'Mục tiêu quỹ: $amount';
+  }
+
+  @override
+  String get newGroupDefaultName => 'Tên nhóm mới';
+
+  @override
+  String get noGoalSetYet => 'Chưa đặt mục tiêu';
+
+  @override
+  String get groupInfoTitle => 'Thông tin nhóm';
+
+  @override
+  String get groupOwnerYou => 'Bạn (Trưởng nhóm)';
+
+  @override
+  String groupYouAndFriends(int count) {
+    return 'Bạn + $count bạn bè';
+  }
+
+  @override
+  String get unsavedChangesLabel => 'Chưa lưu';
+
+  @override
+  String get cropAvatarTitle => 'Cắt ảnh đại diện';
+
+  @override
+  String get tapToChangePhoto => 'Chạm để đổi ảnh đại diện';
+
+  @override
+  String get changePhoto => 'Đổi ảnh';
+
+  @override
+  String get personalInfo => 'Thông tin cá nhân';
+
+  @override
+  String get displayNameLabel => 'Tên hiển thị';
+
+  @override
+  String get displayNameHint => 'Nhập tên hiển thị của bạn';
+
+  @override
+  String get displayNameHelper =>
+      'Tên này sẽ hiển thị với bạn bè và trong các nhóm chi tiêu.';
+
+  @override
+  String get usernameLabel => 'Tên người dùng';
+
+  @override
+  String get usernameReadOnlyHelper =>
+      'Tên người dùng định danh tài khoản của bạn.';
+
+  @override
+  String get emailLabel => 'Email đăng nhập';
+
+  @override
+  String get changeEmailAction => 'Đổi email';
+
+  @override
+  String get categoryPreviewTitle => 'Xem trước danh mục';
+
+  @override
+  String get categoryPreviewSubtitle =>
+      'Giao diện hiển thị thực tế trên ứng dụng';
+
+  @override
+  String totalCategoriesCount(int count) {
+    return '$count danh mục';
+  }
+
+  @override
+  String customCategoriesCount(int count) {
+    return '$count tuỳ chỉnh';
+  }
+
+  @override
+  String builtinCategoriesCount(int count) {
+    return '$count mặc định';
+  }
+
+  @override
+  String get createCategoryAction => 'Tạo danh mục';
+
+  @override
+  String get searchCategoriesHint => 'Tìm kiếm danh mục...';
+
+  @override
+  String get noMatchingCategories => 'Không tìm thấy danh mục phù hợp';
+
+  @override
+  String allCategoriesCount(int count) {
+    return '$count tổng cộng';
+  }
+
+  @override
+  String get streakFlameActiveToday => 'Đã thắp lửa hôm nay 🔥';
+
+  @override
+  String get streakFlamePendingToday => 'Chưa thắp lửa hôm nay';
+
+  @override
+  String get streakFlameKeepHint =>
+      'Ghi 1 giao dịch hoặc ảnh trước 23:59 để giữ lửa!';
+
+  @override
+  String get streakWeeklyTracker => 'Lịch chuỗi tuần này';
+
+  @override
+  String get streakLevelTitle => 'Cấp độ lửa';
+
+  @override
+  String get streakHowItWorksTitle => 'Bí kíp giữ chuỗi';
+
+  @override
+  String get streakRule1 =>
+      'Ghi nhận ít nhất 1 giao dịch hoặc khoảnh khắc ảnh mỗi ngày.';
+
+  @override
+  String get streakRule2 => 'Chuỗi tự động tăng lên sau mỗi ngày liên tiếp.';
+
+  @override
+  String get streakRule3 =>
+      'Mở khoá hàng loạt khung Avatar huyền thoại và chủ đề máy ảnh độc quyền!';
+
+  @override
+  String get equipFrameAction => 'Sử dụng khung này';
+
+  @override
+  String get equippedFrameStatus => 'Đang dùng';
+
+  @override
+  String lockedFrameStatus(int days) {
+    return 'Mở ở chuỗi $days ngày';
+  }
+
+  @override
+  String get tryOnFrameTitle => 'Thử khung Avatar';
+
+  @override
+  String streakDaysRemaining(int days) {
+    return 'Còn $days ngày nữa để mở khoá';
+  }
+
+  @override
+  String get streakConsecutiveSubtitle => 'Liên tục không ngắt quãng';
+
+  @override
+  String get dailyStreakHeader => 'CHUỖI NGÀY';
+
+  @override
+  String get completedTodayStatus => 'Đã hoàn thành hôm nay';
+
+  @override
+  String get pendingTodayStatus => 'Chưa hoàn thành hôm nay';
+
+  @override
+  String streakGoalLabel(int days) {
+    return 'Mục tiêu: $days ngày 🎯';
+  }
+
+  @override
+  String streakUnlockFrameGoal(int days) {
+    return 'Mở khung: $days ngày 🎯';
+  }
+
+  @override
+  String get todayDayLabel => 'H.Nay';
+
+  @override
+  String get streakDaysInARow => 'ngày liên tiếp 🔥';
+
+  @override
+  String get photobooth => 'Photobooth';
+
+  @override
+  String get photoboothAll => 'Tất cả';
+
+  @override
+  String get photoboothEmpty => 'Chưa có khung phù hợp.';
+
+  @override
+  String photoboothFrameCount(int count) {
+    return '$count khung';
+  }
+
+  @override
+  String get photoboothThemeFilm => 'Film & Vintage';
+
+  @override
+  String get photoboothThemeCute => 'Dễ thương & Pastel';
+
+  @override
+  String get photoboothThemeLove => 'Tình yêu & Bạn bè';
+
+  @override
+  String get photoboothThemeCelebration => 'Lễ hội & Sinh nhật';
+
+  @override
+  String get photoboothThemePersonality => 'Cá tính & Meme';
+
+  @override
+  String get photoboothThemeComments => 'Bình luận nổi bật';
+
+  @override
+  String get photoboothSubtitle =>
+      'Chọn khung, chụp từng ô và ghép thành khoảnh khắc của bạn.';
+
+  @override
+  String get photoboothOff => 'Không dùng khung';
+
+  @override
+  String photoboothGroup(int count) {
+    return '$count ảnh';
+  }
+
+  @override
+  String photoboothProgress(int captured, int total) {
+    return '$captured/$total';
+  }
+
+  @override
+  String get photoboothLoadError => 'Không tải được bộ khung. Chạm để thử lại.';
+
+  @override
+  String get photoboothCaptureError =>
+      'Chưa ghép được ảnh. Bạn thử chụp lại ô này nhé.';
+
+  @override
+  String get photoboothReset => 'Chụp lại từ đầu';
+
+  @override
+  String photoboothSlot(int index) {
+    return 'Ô ảnh $index';
+  }
+
+  @override
+  String get photoboothRetry => 'Thử lại';
+
+  @override
+  String get developmentTeam => 'Đội ngũ phát triển';
+
+  @override
+  String get developmentTeamIntro =>
+      'Những thành viên cùng nhau xây dựng Meme.';
+
+  @override
+  String get developerLeadRole => 'Người phát triển chính';
+
+  @override
+  String get developerLanguageAiRole =>
+      'Phát triển app, hỗ trợ đa ngôn ngữ và xây dựng AI';
+
+  @override
+  String get developerDesignAiTestingRole =>
+      'Thiết kế giao diện, xây dựng AI và kiểm thử';
+
+  @override
+  String get developerBillLogicRole =>
+      'Xây dựng hệ thống tự nhận diện hóa đơn và đóng góp logic cốt lõi của app';
+
+  @override
+  String get developerLinkError => 'Không mở được liên kết. Bạn thử lại nhé.';
+
+  @override
+  String get receiptPhotoMode => 'Ảnh';
+
+  @override
+  String get receiptBillMode => 'Bill';
+
+  @override
+  String get receiptVideoMode => 'Video';
+
+  @override
+  String get receiptBillHint =>
+      'Đặt trọn một hóa đơn trong khung rồi chụp nhé.';
+
+  @override
+  String get receiptReading => 'Đang quét hóa đơn…';
+
+  @override
+  String get receiptReadText => 'Văn bản đã đọc từ hóa đơn';
+
+  @override
+  String get receiptRestartRequired =>
+      'Tính năng quét chưa được nạp. Bạn dừng hẳn rồi chạy lại bản app mới nhé.';
+
+  @override
+  String get receiptReviewHint =>
+      'Bạn kiểm tra số tiền và danh mục trước khi đăng nhé.';
+
+  @override
+  String get receiptFailed =>
+      'Chưa đọc được hóa đơn. Bạn có thể nhập thông tin thủ công.';
+
+  @override
+  String get receiptNoText =>
+      'Chưa thấy chữ rõ trên hóa đơn. Bạn thử chụp rõ hơn hoặc nhập thủ công nhé.';
+
+  @override
+  String get receiptAmountUnknown =>
+      'Chưa xác định rõ tổng tiền. Bạn nhập số tiền cần trả nhé.';
+
+  @override
+  String get receiptCategoryUnknown => 'Chưa chắc danh mục. Bạn chọn giúp nhé.';
+
+  @override
+  String get receiptForeignCurrency =>
+      'Tự điền số tiền hiện hỗ trợ hóa đơn VND.';
+
+  @override
+  String get receiptCurrencyNotice =>
+      'Tổng trên hóa đơn là VND. Bạn kiểm tra quy đổi trước khi nhập bằng đơn vị khác nhé.';
+
+  @override
+  String get receiptRetry => 'Đọc lại';
+
+  @override
+  String get receiptRetake => 'Chụp lại hóa đơn';
+
+  @override
+  String receiptDetectedAmount(String amount) {
+    return 'Tổng trên hóa đơn: $amount';
+  }
+
+  @override
+  String receiptDetectedCategory(String category) {
+    return 'Danh mục gợi ý: $category';
+  }
+
+  @override
+  String get receiptCameraError => 'Chưa chụp được hóa đơn. Bạn thử lại nhé.';
+
+  @override
+  String get aboutMeme => 'Về Meme';
+
+  @override
+  String get memeThankYouTitle => 'Cảm ơn bạn đã chọn Meme!';
+
+  @override
+  String get memeThankYouMessage =>
+      'Những khoảnh khắc, khoản chi và phản hồi của bạn là động lực để tụi mình làm Meme tốt hơn mỗi ngày. Cảm ơn bạn đã là một phần trong hành trình này.';
+
+  @override
+  String get memeProject => 'Dự án Meme';
+
+  @override
+  String get memeReleases => 'Bản phát hành';
+
+  @override
+  String get memeReleasesDescription =>
+      'Khám phá các phiên bản của app và xem có gì mới.';
+
+  @override
+  String get memeStarRepo => 'Tặng Meme một ngôi sao';
+
+  @override
+  String get memeStarRepoDescription =>
+      'Ghé repo trên GitHub nhé. Nếu thích Meme, một ngôi sao của bạn sẽ là động lực lớn cho cả nhóm.';
+
+  @override
+  String get aiAnalyzing => 'Đang gợi ý…';
 }

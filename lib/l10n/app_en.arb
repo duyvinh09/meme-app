@@ -2033,5 +2033,210 @@
   "cropFlipVertical": "Flip V",
   "cropReset": "Reset",
   "cropDone": "Done",
-  "cropFailed": "Unable to crop image. Please try again!"
+  "cropFailed": "Unable to crop image. Please try again!",
+  "activeGroupsCount": "{count, plural, =1{1 active group} other{{count} active groups}}",
+  "@activeGroupsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupFundBalance": "Fund balance",
+  "groupFundSpent": "Spent",
+  "groupGoalWithAmount": "Goal: {amount}",
+  "@groupGoalWithAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "groupFundGoalWithAmount": "Fund goal: {amount}",
+  "@groupFundGoalWithAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "newGroupDefaultName": "New group name",
+  "noGoalSetYet": "No goal set",
+  "groupInfoTitle": "Group Information",
+  "groupOwnerYou": "You (Owner)",
+  "groupYouAndFriends": "You + {count} friends",
+  "@groupYouAndFriends": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupMembersCount": "{count, plural, =1{1 member} other{{count} members}}",
+  "@groupMembersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unsavedChangesLabel": "Unsaved",
+  "cropAvatarTitle": "Crop Avatar",
+  "tapToChangePhoto": "Tap to change avatar",
+  "changePhoto": "Change photo",
+  "personalInfo": "Personal Information",
+  "displayNameLabel": "Display Name",
+  "displayNameHint": "Enter your display name",
+  "displayNameHelper": "This name will be shown to your friends and group expenses.",
+  "usernameLabel": "Username",
+  "usernameReadOnlyHelper": "Username is your unique account handle.",
+  "emailLabel": "Login Email",
+  "changeEmailAction": "Change email",
+  "categoryPreviewTitle": "Category Preview",
+  "categoryPreviewSubtitle": "Real-time look and feel in the app",
+  "totalCategoriesCount": "{count, plural, =1{1 category} other{{count} categories}}",
+  "@totalCategoriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customCategoriesCount": "{count, plural, =1{1 custom} other{{count} custom}}",
+  "@customCategoriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "builtinCategoriesCount": "{count, plural, =1{1 built-in} other{{count} built-in}}",
+  "@builtinCategoriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "createCategoryAction": "New Category",
+  "searchCategoriesHint": "Search categories...",
+  "noMatchingCategories": "No matching categories found",
+  "allCategoriesCount": "{count, plural, =1{1 total} other{{count} total}}",
+  "@allCategoriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "streakFlameActiveToday": "Flame ignited today! 🔥",
+  "streakFlamePendingToday": "Flame pending today",
+  "streakFlameKeepHint": "Log 1 expense or moment before 23:59 to keep the flame!",
+  "streakWeeklyTracker": "This Week's Activity",
+  "streakLevelTitle": "Flame Tier",
+  "streakHowItWorksTitle": "How Streaks Work",
+  "streakRule1": "Log at least 1 expense or photo moment every single day.",
+  "streakRule2": "Streak levels up automatically with each consecutive day.",
+  "streakRule3": "Unlock legendary Avatar frames and exclusive camera themes!",
+  "equipFrameAction": "Equip This Frame",
+  "equippedFrameStatus": "Equipped",
+  "lockedFrameStatus": "Unlocks at {days} days",
+  "@lockedFrameStatus": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "tryOnFrameTitle": "Avatar Frame Chamber",
+  "streakDaysRemaining": "{days} days left to unlock",
+  "@streakDaysRemaining": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "streakConsecutiveSubtitle": "Consecutive active days",
+  "dailyStreakHeader": "STREAK",
+  "completedTodayStatus": "Completed today",
+  "pendingTodayStatus": "Pending today",
+  "streakGoalLabel": "Goal: {days} days 🎯",
+  "@streakGoalLabel": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "streakUnlockFrameGoal": "Unlock frame: {days} days 🎯",
+  "@streakUnlockFrameGoal": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todayDayLabel": "Today",
+  "streakDaysInARow": "days streak 🔥",
+  "photobooth": "Photobooth",
+  "photoboothAll": "All",
+  "photoboothEmpty": "No matching frames yet.",
+  "photoboothFrameCount": "{count, plural, one{1 frame} other{{count} frames}}",
+  "@photoboothFrameCount": {"placeholders": {"count": {"type": "int"}}},
+  "photoboothThemeFilm": "Film & Vintage",
+  "photoboothThemeCute": "Cute & Pastel",
+  "photoboothThemeLove": "Love & Friends",
+  "photoboothThemeCelebration": "Holidays & Birthdays",
+  "photoboothThemePersonality": "Personality & Memes",
+  "photoboothThemeComments": "Trending Comments",
+  "photoboothSubtitle": "Choose a frame, capture each slot, and make your moment.",
+  "photoboothOff": "No frame",
+  "photoboothGroup": "{count, plural, one{1 photo} other{{count} photos}}",
+  "photoboothProgress": "{captured}/{total}",
+  "photoboothLoadError": "Could not load frames. Tap to try again.",
+  "photoboothCaptureError": "Could not compose this photo. Please retry this slot.",
+  "photoboothReset": "Start over",
+  "photoboothSlot": "Photo slot {index}",
+  "photoboothRetry": "Try again",
+  "@photoboothGroup": {"placeholders": {"count": {"type": "int"}}},
+  "@photoboothProgress": {"placeholders": {"captured": {"type": "int"}, "total": {"type": "int"}}},
+  "@photoboothSlot": {"placeholders": {"index": {"type": "int"}}},
+  "developmentTeam": "Development team",
+  "developmentTeamIntro": "Meet the people building Meme together.",
+  "developerLeadRole": "Lead developer",
+  "developerLanguageAiRole": "App development, multilingual support and AI development",
+  "developerDesignAiTestingRole": "UI design, AI development and testing",
+  "developerBillLogicRole": "Bill recognition system and core app logic",
+  "developerLinkError": "Could not open this link. Please try again.",
+  "receiptPhotoMode": "Photo",
+  "receiptBillMode": "Bill",
+  "receiptVideoMode": "Video",
+  "receiptBillHint": "Fit one complete receipt in the frame, then take a photo.",
+  "receiptReading": "Scanning receipt…",
+  "receiptReadText": "Text read from the receipt",
+  "receiptRestartRequired": "Receipt scanning is not loaded in this running build. Fully restart the updated app.",
+  "receiptReviewHint": "Check the amount and category before posting.",
+  "receiptFailed": "Could not read this receipt. You can enter the details manually.",
+  "receiptNoText": "No readable text found. Try a clearer photo or enter the details manually.",
+  "receiptAmountUnknown": "Final amount is unclear. Please enter the amount due.",
+  "receiptCategoryUnknown": "Category is uncertain. Please choose a category.",
+  "receiptForeignCurrency": "Automatic amount entry currently supports VND receipts only.",
+  "receiptCurrencyNotice": "The receipt total is in VND. Check the conversion before entering an amount in another currency.",
+  "receiptRetry": "Read again",
+  "receiptRetake": "Retake receipt",
+  "receiptDetectedAmount": "Receipt total: {amount}",
+  "@receiptDetectedAmount": {"placeholders": {"amount": {"type": "String"}}},
+  "receiptDetectedCategory": "Suggested category: {category}",
+  "@receiptDetectedCategory": {"placeholders": {"category": {"type": "String"}}},
+  "receiptCameraError": "Could not capture the receipt. Please try again.",
+  "aboutMeme": "About Meme",
+  "memeThankYouTitle": "Thanks for choosing Meme!",
+  "memeThankYouMessage": "Your moments, everyday spending and feedback inspire us to make Meme better every day. Thank you for being part of our story.",
+  "memeProject": "The Meme project",
+  "memeReleases": "View releases",
+  "memeReleasesDescription": "Explore app releases and see what is new.",
+  "memeStarRepo": "Give Meme a star",
+  "memeStarRepoDescription": "Visit our GitHub repository. If you enjoy Meme, a star means a lot to the team.",
+  "aiAnalyzing": "Finding a category…"
 }
