@@ -21,8 +21,10 @@ import '../../../core/services/post_publishing_service.dart';
 import '../../../core/services/tflite_service.dart';
 import '../../../core/utils/app_toast.dart';
 import '../../../core/utils/budget_name_localizer.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../data/repositories/user_repository.dart';
+import '../../../services/genz_caption_service.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../budget/controllers/budget_controller.dart';
 import '../../budget/services/budget_cycle_helper.dart';
@@ -102,6 +104,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
   bool _photoboothCategoryStarted = false;
   final amountController = TextEditingController();
   final captionController = TextEditingController();
+  String _lastCaptionText = '';
+  bool _captionEdited = false;
+  bool _captionSuggested = false;
   final ValueNotifier<bool> _hasAmountNotifier = ValueNotifier<bool>(false);
 
   static const int kMaxAmountDigits = 12;
@@ -370,6 +375,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   @override
   void initState() {
     super.initState();
+    captionController.addListener(_onCaptionChanged);
     if (widget.initialType != null) {
       type = widget.initialType!;
     }
@@ -532,7 +538,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
           manualEdit: _receiptCategoryRevision != 0,
           isBill: widget.scanReceipt || widget.receiptSnapshot != null,
           isContribution: isContribution);
-      if (suggested != null) setState(() => category = suggested);
+      if (suggested != null) setState(() => _setCategory(suggested));
     } catch (error) {
       // Optional suggestion: manual category selection remains available.
       debugPrint('Image category unavailable (${error.runtimeType})');
@@ -616,6 +622,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
     _closeFriendsSub?.cancel();
     _groupsSub?.cancel();
     amountController.dispose();
+    captionController.removeListener(_onCaptionChanged);
     captionController.dispose();
     _videoController?.dispose();
     super.dispose();
@@ -831,6 +838,70 @@ class _PreviewScreenState extends State<PreviewScreen> {
     });
   }
 
+  String get _captionCategory =>
+      isContribution ? 'Quỹ nhóm' : _toCanonicalCategory(category);
+
+  String get _captionLanguage => Localizations.localeOf(context).languageCode;
+
+  void _onCaptionChanged() {
+    if (_lastCaptionText == captionController.text) return;
+    _lastCaptionText = captionController.text;
+    _captionEdited = true;
+    _captionSuggested = false;
+  }
+
+  String _setCaption(String text, {required bool suggested}) {
+    final caption = text
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim()
+        .characters
+        .take(kMaxCaptionLength)
+        .toString()
+        .trimRight();
+    _lastCaptionText = caption;
+    _captionSuggested = suggested;
+    captionController.value = TextEditingValue(
+      text: caption,
+      selection: TextSelection.collapsed(offset: caption.length),
+    );
+    return caption;
+  }
+
+  String _suggestCaption() => _setCaption(
+        GenZCaptionService.instance
+            .getDefaultCaption(_captionCategory, _captionLanguage),
+        suggested: true,
+      );
+
+  void _onCaptionWandPressed() {
+    _closeCalculatorKeypad();
+    final text = captionController.text;
+    if (text.trim().isEmpty) {
+      _suggestCaption();
+      return;
+    }
+    _setCaption(
+      GenZCaptionService.instance
+          .transformToGenZ(text, _captionCategory, _captionLanguage),
+      suggested: _captionSuggested,
+    );
+  }
+
+  void _setCategory(String value) {
+    if (value == category) return;
+    category = value;
+    if (_captionSuggested) _suggestCaption();
+  }
+
+  void _fillCaptionFromReceipt(String recognizedText) {
+    if (_captionEdited || captionController.text.trim().isNotEmpty) return;
+    if (recognizedText.trim().isEmpty) {
+      _suggestCaption();
+    } else {
+      _setCaption(recognizedText, suggested: false);
+    }
+  }
+
   void _startReceiptScan() {
     // OCR must read exactly the saved image displayed in the preview.
     final file = _currentImageFile;
@@ -884,9 +955,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
       if (suggested != null &&
           policy.canFillCategory(
               currentRevision: _receiptCategoryRevision, isExpense: expense)) {
-        category = suggested.category;
+        _setCategory(suggested.category);
       }
     });
+    if (expense) _fillCaptionFromReceipt(result.recognizedText);
   }
 
   void _onAmountChanged(String value) {
@@ -1175,9 +1247,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
       effectiveCloseFriends = _selectedFriendUids.toList();
     }
 
-    final currentCaption = captionController.text.trim();
-    final canonicalCategory =
-        isContribution ? 'Quỹ nhóm' : _toCanonicalCategory(category);
+    final enteredCaption = captionController.text.trim();
+    final currentCaption =
+        enteredCaption.isEmpty ? _suggestCaption() : enteredCaption;
+    final canonicalCategory = _captionCategory;
     final mediaFile = _currentImageFile ?? widget.videoFile;
 
     // Create draft failed post in local persistent storage so it persists if offline/error
@@ -1348,8 +1421,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
                         setState(() {
                           _receiptCategoryRevision++;
                           final isBudget = item['isCustomBudget'] == true;
-                          category =
-                              isBudget ? label : _toCanonicalCategory(label);
+                          _setCategory(
+                              isBudget ? label : _toCanonicalCategory(label));
                           categoryOpen = false;
                         });
                       },
@@ -1556,11 +1629,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
         _receiptCategoryRevision++;
         type = 'expense';
         final currentCanonical = _toCanonicalCategory(category);
-        category = categories.any(
+        _setCategory(categories.any(
           (item) => _toCanonicalCategory(item) == currentCanonical,
         )
             ? currentCanonical
-            : _toCanonicalCategory(categories.first);
+            : _toCanonicalCategory(categories.first));
         categoryOpen = false;
       });
 
@@ -1577,11 +1650,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
         _receiptCategoryRevision++;
         type = 'income';
         final currentCanonical = _toCanonicalCategory(category);
-        category = categories.any(
+        _setCategory(categories.any(
           (item) => _toCanonicalCategory(item) == currentCanonical,
         )
             ? currentCanonical
-            : _toCanonicalCategory(categories.first);
+            : _toCanonicalCategory(categories.first));
         categoryOpen = false;
       });
 
@@ -1843,6 +1916,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     currency: 'đ',
                     onTapAmount: _openCalculatorKeypad,
                     onTapCaption: _closeCalculatorKeypad,
+                    onSuggestCaption: _onCaptionWandPressed,
                     onAmountChanged: _onAmountChanged,
                     onMaxDigitsExceeded: _showMaxDigitsWarning,
                     myUid: context.read<AuthController>().user?.uid ?? '',
@@ -2214,7 +2288,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                   _selectedGroupMemberIds = [];
                                   if (category == 'Quỹ nhóm' ||
                                       category == 'Group Fund') {
-                                    category = 'Ăn uống';
+                                    _setCategory('Ăn uống');
                                   }
                                 });
                                 _notifyPrivacyTagAdjustmentIfNeeded('private');
@@ -2228,7 +2302,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                   _selectedGroupMemberIds = [];
                                   if (category == 'Quỹ nhóm' ||
                                       category == 'Group Fund') {
-                                    category = 'Ăn uống';
+                                    _setCategory('Ăn uống');
                                   }
                                 });
                                 _notifyPrivacyTagAdjustmentIfNeeded('friends');
@@ -2243,7 +2317,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                   _selectedFriendUids.addAll(_closeFriendUids);
                                   if (category == 'Quỹ nhóm' ||
                                       category == 'Group Fund') {
-                                    category = 'Ăn uống';
+                                    _setCategory('Ăn uống');
                                   }
                                 });
                                 _notifyPrivacyTagAdjustmentIfNeeded(
@@ -2288,7 +2362,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
                                   if (category == 'Quỹ nhóm' ||
                                       category == 'Group Fund') {
-                                    category = 'Ăn uống';
+                                    _setCategory('Ăn uống');
                                   }
                                 });
                                 _notifyPrivacyTagAdjustmentIfNeeded(privacy);
@@ -2316,7 +2390,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                       Navigator.pushReplacement(
                                         context,
                                         MaterialPageRoute(
-                                          builder: (_) => const CameraScreen(),
+                                          builder: (context) =>
+                                              AppTheme.photoTheme(context,
+                                                  const CameraScreen()),
                                         ),
                                       );
                                     }
@@ -2711,6 +2787,7 @@ class _InputOverlayCard extends StatefulWidget {
   final String currency;
   final VoidCallback onTapAmount;
   final VoidCallback? onTapCaption;
+  final VoidCallback onSuggestCaption;
   final ValueChanged<String> onAmountChanged;
   final VoidCallback onMaxDigitsExceeded;
   final String myUid;
@@ -2727,6 +2804,7 @@ class _InputOverlayCard extends StatefulWidget {
     required this.currency,
     required this.onTapAmount,
     this.onTapCaption,
+    required this.onSuggestCaption,
     required this.onAmountChanged,
     required this.onMaxDigitsExceeded,
     required this.myUid,
@@ -3084,6 +3162,16 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                       decoration: InputDecoration(
                         isDense: true,
                         hintText: context.l10n.addDetails,
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.auto_fix_high_rounded,
+                              color: Colors.white),
+                          tooltip:
+                              Localizations.localeOf(context).languageCode ==
+                                      'en'
+                                  ? 'Suggest or rewrite caption'
+                                  : 'Gợi ý hoặc viết lại caption',
+                          onPressed: widget.onSuggestCaption,
+                        ),
                         hintStyle: TextStyle(
                           color: Colors.white.withValues(alpha: 0.50),
                           fontWeight: FontWeight.w600,
@@ -3097,10 +3185,7 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                         disabledBorder: InputBorder.none,
                         errorBorder: InputBorder.none,
                         focusedErrorBorder: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 42,
-                          vertical: 8,
-                        ),
+                        contentPadding: const EdgeInsets.fromLTRB(48, 8, 0, 8),
                       ),
                     ),
                   ],

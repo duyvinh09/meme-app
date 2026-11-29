@@ -453,7 +453,6 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen>
                     HapticFeedback.lightImpact();
                     Navigator.pop(context);
                   },
-                  onAdd: _showAddSheet,
                 ),
               ),
               const SizedBox(height: 14),
@@ -602,13 +601,11 @@ class _CategoriesHeader extends StatelessWidget {
   final String title;
   final int totalCount;
   final VoidCallback onBack;
-  final VoidCallback onAdd;
 
   const _CategoriesHeader({
     required this.title,
     required this.totalCount,
     required this.onBack,
-    required this.onAdd,
   });
 
   @override
@@ -644,42 +641,6 @@ class _CategoriesHeader extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
-        InkWell(
-          onTap: () {
-            HapticFeedback.lightImpact();
-            onAdd();
-          },
-          borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: AppColors.card(context),
-              borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-              border: Border.all(
-                color: AppColors.border(context),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.add_rounded,
-                  size: 18,
-                  color: AppColors.primaryBlue,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  context.l10n.addCustomCategory,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.primaryBlue,
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ],
@@ -1086,64 +1047,68 @@ class _CategoryListPane extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: filteredBuiltins.map((i) {
-              final label = builtinLabels[i];
-              final icon = builtinIcons[i];
-              final color = builtinColors[i];
+          LayoutBuilder(
+              builder: (context, constraints) => Wrap(
+                    spacing: 6,
+                    runSpacing: 8,
+                    children: filteredBuiltins.map((i) {
+                      final label = builtinLabels[i];
+                      final icon = builtinIcons[i];
+                      final color = builtinColors[i];
 
-              return Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.card(context),
-                  borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-                  border: Border.all(
-                    color: AppColors.border(context),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: AppColors.isDark(context) ? 0.12 : 0.03,
-                      ),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: color.withValues(alpha: 0.15),
-                      ),
-                      child: Icon(
-                        icon,
-                        size: 15,
-                        color: color,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      label,
-                      style: AppTextStyles.caption(context).copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
-          ),
+                      return Container(
+                        width: (constraints.maxWidth - 12) / 3,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.card(context),
+                          borderRadius:
+                              BorderRadius.circular(AppSizes.radiusPill),
+                          border: Border.all(
+                            color: AppColors.border(context),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(
+                                alpha: AppColors.isDark(context) ? 0.12 : 0.03,
+                              ),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: color.withValues(alpha: 0.15),
+                              ),
+                              child: Icon(
+                                icon,
+                                size: 15,
+                                color: color,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                                child: Text(
+                              label,
+                              style: AppTextStyles.caption(context).copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            )),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  )),
           const SizedBox(height: 20),
         ],
 

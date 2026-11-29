@@ -59,6 +59,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get user => 'Người dùng';
 
   @override
+  String get dateJoinedLabel => 'Ngày tham gia';
+
+  @override
   String joined(String date) {
     return 'Tham gia: $date';
   }
@@ -282,11 +285,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get usedAmount => 'Đã dùng';
 
   @override
-  String get deleteBudgetQuestion => 'Xoá ngân sách?';
+  String get deleteBudgetQuestion => 'Xóa ngân sách?';
 
   @override
   String deleteBudgetWarning(String name) {
-    return 'Bạn có chắc muốn xoá chủ đề \"$name\" không? Các giao dịch đã tạo trước đó vẫn giữ nguyên, chỉ xoá mục tiêu ngân sách này.';
+    return 'Xóa ngân sách «$name»? Giao dịch vẫn được giữ.';
   }
 
   @override
@@ -1550,7 +1553,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chưa có danh mục thu nhập tùy chỉnh. Chạm + để thêm.';
 
   @override
-  String get builtinCategoriesHeading => 'Danh mục mặc định (không chỉnh sửa)';
+  String get builtinCategoriesHeading => 'Danh mục mặc định';
 
   @override
   String get yourCategoriesHeading => 'Danh mục của bạn';
@@ -2907,7 +2910,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chữ hiển thị trực tiếp đè lên ảnh khoảnh khắc (hỗ trợ @tag)';
 
   @override
-  String get aiAnalyzing => 'Đang phân tích...';
+  String get aiAnalyzing => 'Đang gợi ý…';
 
   @override
   String get expenseNote => 'Ghi chú thu chi';
@@ -3676,7 +3679,4 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get memeStarRepoDescription =>
       'Ghé repo trên GitHub nhé. Nếu thích Meme, một ngôi sao của bạn sẽ là động lực lớn cho cả nhóm.';
-
-  @override
-  String get aiAnalyzing => 'Đang gợi ý…';
 }

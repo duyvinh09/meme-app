@@ -75,16 +75,23 @@ class _BalanceCardState extends State<BalanceCard> {
 
     final isDark = AppColors.isDark(context);
     final cardBg = AppColors.card(context);
-    final toggleBg = isDark ? const Color(0xFF171A26) : const Color(0xFFE9ECF2);
+    final frameBorder = Color.lerp(
+      AppColors.border(context),
+      AppColors.textSecondary(context),
+      isDark ? 0.22 : 0.18,
+    )!;
+    final toggleBg =
+        isDark ? AppColors.darkSelectedSurface : const Color(0xFFE9ECF2);
     final activeTabBg = isDark ? const Color(0xFF282D3D) : Colors.white;
-    final actionBtnBg = isDark ? const Color(0xFF171A26) : const Color(0xFFE9ECF2);
-    final actionIconColor = isDark ? const Color(0xFF79AFFF) : const Color(0xFF2563EB);
+    final actionBtnBg =
+        isDark ? AppColors.darkSelectedSurface : const Color(0xFFE9ECF2);
+    final actionIconColor =
+        isDark ? const Color(0xFF79AFFF) : const Color(0xFF2563EB);
 
     final activeBadgeBg = const Color(0xFF388AF6);
     final inactiveBadgeBg =
         isDark ? const Color(0xFF383D50) : const Color(0xFFD4D8E3);
-    final inactiveBadgeText =
-        isDark ? Colors.white : const Color(0xFF333745);
+    final inactiveBadgeText = isDark ? Colors.white : const Color(0xFF333745);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,6 +102,10 @@ class _BalanceCardState extends State<BalanceCard> {
             Container(
               height: 40,
               padding: const EdgeInsets.all(3),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppSizes.radiusPill),
+                border: Border.all(color: frameBorder, width: 0.8),
+              ),
               decoration: BoxDecoration(
                 color: toggleBg,
                 borderRadius: BorderRadius.circular(AppSizes.radiusPill),
@@ -187,7 +198,7 @@ class _BalanceCardState extends State<BalanceCard> {
                 amountText: formatDisplay(expense, _hideExpenseAmount),
                 icon: Icons.north_east_rounded,
                 badgeColor: const Color(0xFFFF5C5C),
-                borderColor: AppColors.border(context),
+                borderColor: frameBorder,
                 backgroundColor: cardBg,
                 isAmountHidden: _hideExpenseAmount,
                 onToggleHide: () {
@@ -205,7 +216,7 @@ class _BalanceCardState extends State<BalanceCard> {
                 amountText: formatDisplay(income, _hideIncomeAmount),
                 icon: Icons.south_west_rounded,
                 badgeColor: const Color(0xFF34C759),
-                borderColor: AppColors.border(context),
+                borderColor: frameBorder,
                 backgroundColor: cardBg,
                 isAmountHidden: _hideIncomeAmount,
                 onToggleHide: () {
@@ -252,6 +263,15 @@ class _PeriodTabItem extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppSizes.radiusPill),
+          border: Border.all(
+            color: isSelected
+                ? AppColors.primaryBlue.withValues(alpha: 0.28)
+                : Colors.transparent,
+            width: 0.8,
+          ),
+        ),
         decoration: BoxDecoration(
           color: isSelected ? activeBackground : Colors.transparent,
           borderRadius: BorderRadius.circular(AppSizes.radiusPill),

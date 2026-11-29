@@ -580,9 +580,7 @@ Widget _buildDayVisualMarker({
           : AppColors.income)
       : AppColors.expense;
 
-  final markerColor = isBirthday
-      ? const Color(0xFFFF4081)
-      : fallbackDataColor;
+  final markerColor = isBirthday ? const Color(0xFFFF4081) : fallbackDataColor;
 
   Widget topWidget;
 
@@ -653,7 +651,7 @@ Widget _buildDayVisualMarker({
                   color: const Color(0xFF388AF6),
                   borderRadius: BorderRadius.circular(9),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF141722) : Colors.white,
+                    color: isDark ? AppColors.darkCard : Colors.white,
                     width: 1.3,
                   ),
                   boxShadow: [
@@ -697,7 +695,7 @@ Widget _buildDayVisualMarker({
               color: const Color(0xFFFF4081),
               shape: BoxShape.circle,
               border: Border.all(
-                color: isDark ? const Color(0xFF141722) : Colors.white,
+                color: isDark ? AppColors.darkCard : Colors.white,
                 width: 1.3,
               ),
               boxShadow: [

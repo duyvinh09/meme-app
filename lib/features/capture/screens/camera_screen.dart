@@ -16,6 +16,7 @@ import '../../../core/extensions/localization_extension.dart';
 import '../../../core/routes/route_names.dart';
 import '../../../core/routes/app_routes.dart';
 import '../../../core/services/location_service.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/camera_theme.dart';
 import '../../home/controllers/home_controller.dart';
 import '../../profile/controllers/profile_controller.dart';
@@ -825,9 +826,11 @@ class _CameraScreenState extends State<CameraScreen>
         ? PageRouteBuilder<dynamic>(
             transitionDuration: Duration.zero,
             reverseTransitionDuration: Duration.zero,
-            pageBuilder: (_, animation, secondaryAnimation) => previewScreen,
+            pageBuilder: (context, animation, secondaryAnimation) =>
+                AppTheme.photoTheme(context, previewScreen),
           )
-        : MaterialPageRoute<dynamic>(builder: (_) => previewScreen);
+        : MaterialPageRoute<dynamic>(
+            builder: (context) => AppTheme.photoTheme(context, previewScreen));
     final navigation = Navigator.push(context, route);
     final result = await navigation;
     _handlePreviewResult(result);
@@ -862,15 +865,17 @@ class _CameraScreenState extends State<CameraScreen>
               final result = await Navigator.pushReplacement(
                 innerContext,
                 MaterialPageRoute(
-                  builder: (_) => _buildPreviewScreen(
-                    imageFile: croppedFile,
-                    originalImageFile: originalFile,
-                    initialCropState: state,
-                    isFromGallery: true,
-                    videoFile: null,
-                    mediaType: 'image',
-                    durationMs: null,
-                  ),
+                  builder: (context) => AppTheme.photoTheme(
+                      context,
+                      _buildPreviewScreen(
+                        imageFile: croppedFile,
+                        originalImageFile: originalFile,
+                        initialCropState: state,
+                        isFromGallery: true,
+                        videoFile: null,
+                        mediaType: 'image',
+                        durationMs: null,
+                      )),
                 ),
               );
               _handlePreviewResult(result);

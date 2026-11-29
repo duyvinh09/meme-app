@@ -9,6 +9,7 @@ import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_text_styles.dart';
 import '../../../core/extensions/localization_extension.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/budget_name_localizer.dart';
 import '../../../data/models/transaction_model.dart';
@@ -288,16 +289,18 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         onAddContribution: () => Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => CameraScreen(
-                              initialType: 'expense',
-                              initialPrivacy: 'group',
-                              initialGroupId: groupId,
-                              initialGroupName: groupName,
-                              initialGroupMemberIds: memberIds,
-                              lockType: true,
-                              lockPrivacy: true,
-                              isGroupContribution: true,
-                            ),
+                            builder: (context) => AppTheme.photoTheme(
+                                context,
+                                CameraScreen(
+                                  initialType: 'expense',
+                                  initialPrivacy: 'group',
+                                  initialGroupId: groupId,
+                                  initialGroupName: groupName,
+                                  initialGroupMemberIds: memberIds,
+                                  lockType: true,
+                                  lockPrivacy: true,
+                                  isGroupContribution: true,
+                                )),
                           ),
                         ),
                       ),

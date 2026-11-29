@@ -172,6 +172,9 @@ class _EditProfileScreenBodyState extends State<_EditProfileScreenBody> {
     final currentAvatar = user?.avatarUrl ?? '';
     final username = user?.username ?? '';
     final email = user?.email ?? '';
+    final joinedAt =
+        context.read<AuthController>().user?.metadata.creationTime ??
+            user?.createdAt;
     final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final hasChanges = _hasProfileDraftChanges();
 
@@ -498,61 +501,12 @@ class _EditProfileScreenBodyState extends State<_EditProfileScreenBody> {
                           ),
                           const SizedBox(height: 14),
 
-                          // Username Tile
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.surface(context),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: AppColors.innerBorder(context),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.alternate_email_rounded,
-                                  color: AppColors.textSecondary(context),
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        l10n.usernameLabel,
-                                        style: AppTextStyles.caption(context)
-                                            .copyWith(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        username.isNotEmpty
-                                            ? '@$username'
-                                            : l10n.notSet,
-                                        style: AppTextStyles.body(context)
-                                            .copyWith(
-                                          fontSize: 14.5,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.lock_outline_rounded,
-                                  color: AppColors.textSecondary(context),
-                                  size: 18,
-                                ),
-                              ],
-                            ),
+                          _ReadOnlyProfileField(
+                            icon: Icons.alternate_email_rounded,
+                            label: l10n.usernameLabel,
+                            value: username.isNotEmpty
+                                ? '@$username'
+                                : l10n.notSet,
                           ),
                           const SizedBox(height: 10),
 
@@ -637,6 +591,15 @@ class _EditProfileScreenBodyState extends State<_EditProfileScreenBody> {
                               ],
                             ),
                           ),
+                          const SizedBox(height: 10),
+                          _ReadOnlyProfileField(
+                            icon: Icons.calendar_month_rounded,
+                            label: l10n.dateJoinedLabel,
+                            value: joinedAt == null
+                                ? l10n.notSet
+                                : MaterialLocalizations.of(context)
+                                    .formatCompactDate(joinedAt.toLocal()),
+                          ),
                         ],
                       ),
                     ),
@@ -692,6 +655,67 @@ class _EditProfileScreenBodyState extends State<_EditProfileScreenBody> {
             ),
     );
   }
+}
+
+class _ReadOnlyProfileField extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _ReadOnlyProfileField(
+      {required this.icon, required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.surface(context),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: AppColors.innerBorder(context),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              color: AppColors.textSecondary(context),
+              size: 20,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: AppTextStyles.caption(context).copyWith(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    value,
+                    style: AppTextStyles.body(context).copyWith(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.lock_outline_rounded,
+              color: AppColors.textSecondary(context),
+              size: 18,
+            ),
+          ],
+        ),
+      );
 }
 
 class _SectionCard extends StatelessWidget {

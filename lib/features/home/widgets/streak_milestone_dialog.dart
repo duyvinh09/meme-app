@@ -225,10 +225,12 @@ class _StreakMilestoneDialogState extends State<StreakMilestoneDialog>
             final ambientValue = _ambientController.value;
 
             // Compute count-up for number
-            final startCount = (milestone.days * 0.85).floor().clamp(1, milestone.days);
+            final startCount =
+                (milestone.days * 0.85).floor().clamp(1, milestone.days);
             final countRange = milestone.days - startCount;
             final countProgress = (_numberScaleAnimation.value).clamp(0.0, 1.0);
-            final currentDisplayedDays = (startCount + (countRange * countProgress)).round();
+            final currentDisplayedDays =
+                (startCount + (countRange * countProgress)).round();
 
             return ScaleTransition(
               scale: _cardScaleAnimation,
@@ -236,7 +238,7 @@ class _StreakMilestoneDialogState extends State<StreakMilestoneDialog>
                 width: MediaQuery.of(context).size.width * 0.88,
                 constraints: const BoxConstraints(maxWidth: 380),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF141722) : Colors.white,
+                  color: isDark ? AppColors.darkCard : Colors.white,
                   borderRadius: BorderRadius.circular(32),
                   border: Border.all(
                     color: primary.withValues(alpha: isDark ? 0.35 : 0.25),
@@ -250,7 +252,8 @@ class _StreakMilestoneDialogState extends State<StreakMilestoneDialog>
                       offset: const Offset(0, 8),
                     ),
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.15),
+                      color:
+                          Colors.black.withValues(alpha: isDark ? 0.5 : 0.15),
                       blurRadius: 24,
                       offset: const Offset(0, 12),
                     ),
@@ -287,7 +290,8 @@ class _StreakMilestoneDialogState extends State<StreakMilestoneDialog>
                           children: [
                             // Top Tag: "Mở khóa cột mốc mới!"
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 5),
                               decoration: BoxDecoration(
                                 color: primary.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(20),
@@ -349,13 +353,19 @@ class _StreakMilestoneDialogState extends State<StreakMilestoneDialog>
                                     builder: (context) {
                                       final flameBreathing = 1.0 +
                                           math.sin(ambientValue * 2 * math.pi) *
-                                              (0.04 + milestone.tier.index * 0.025);
+                                              (0.04 +
+                                                  milestone.tier.index * 0.025);
                                       final angle = ambientValue * 2 * math.pi;
-                                      final gradAlignA = Alignment(math.cos(angle) * 0.7, math.sin(angle) * 0.7);
-                                      final gradAlignB = Alignment(-math.cos(angle) * 0.7, -math.sin(angle) * 0.7);
+                                      final gradAlignA = Alignment(
+                                          math.cos(angle) * 0.7,
+                                          math.sin(angle) * 0.7);
+                                      final gradAlignB = Alignment(
+                                          -math.cos(angle) * 0.7,
+                                          -math.sin(angle) * 0.7);
 
                                       return Transform.scale(
-                                        scale: _iconScaleAnimation.value * flameBreathing,
+                                        scale: _iconScaleAnimation.value *
+                                            flameBreathing,
                                         child: Container(
                                           width: 84,
                                           height: 84,
@@ -367,7 +377,8 @@ class _StreakMilestoneDialogState extends State<StreakMilestoneDialog>
                                               colors: [
                                                 primary,
                                                 secondary,
-                                                if (milestone.tier == MilestoneTier.tier4)
+                                                if (milestone.tier ==
+                                                    MilestoneTier.tier4)
                                                   const Color(0xFFFFE57F),
                                               ],
                                             ),
@@ -375,25 +386,33 @@ class _StreakMilestoneDialogState extends State<StreakMilestoneDialog>
                                               // Inner intense fire glow
                                               BoxShadow(
                                                 color: primary.withValues(
-                                                  alpha: 0.65 * _iconGlowAnimation.value,
+                                                  alpha: 0.65 *
+                                                      _iconGlowAnimation.value,
                                                 ),
-                                                blurRadius: 18 + milestone.tier.index * 6,
-                                                spreadRadius: 2 + milestone.tier.index * 1.5,
+                                                blurRadius: 18 +
+                                                    milestone.tier.index * 6,
+                                                spreadRadius: 2 +
+                                                    milestone.tier.index * 1.5,
                                               ),
                                               // Outer expansive blazing aura
                                               BoxShadow(
                                                 color: glow.withValues(
-                                                  alpha: (0.40 + milestone.tier.index * 0.08) *
+                                                  alpha: (0.40 +
+                                                          milestone.tier.index *
+                                                              0.08) *
                                                       _iconGlowAnimation.value,
                                                 ),
-                                                blurRadius: 36 + milestone.tier.index * 10,
-                                                spreadRadius: 4 + milestone.tier.index * 2.5,
+                                                blurRadius: 36 +
+                                                    milestone.tier.index * 10,
+                                                spreadRadius: 4 +
+                                                    milestone.tier.index * 2.5,
                                               ),
                                             ],
                                           ),
                                           child: Center(
                                             child: Icon(
-                                              Icons.local_fire_department_rounded,
+                                              Icons
+                                                  .local_fire_department_rounded,
                                               color: Colors.white,
                                               size: switch (milestone.tier) {
                                                 MilestoneTier.tier1 => 46,
@@ -421,11 +440,13 @@ class _StreakMilestoneDialogState extends State<StreakMilestoneDialog>
                                 child: Column(
                                   children: [
                                     ShaderMask(
-                                      shaderCallback: (bounds) => LinearGradient(
+                                      shaderCallback: (bounds) =>
+                                          LinearGradient(
                                         colors: [
                                           primary,
                                           secondary,
-                                          if (milestone.tier == MilestoneTier.tier4)
+                                          if (milestone.tier ==
+                                              MilestoneTier.tier4)
                                             const Color(0xFFFFFFFF),
                                         ],
                                       ).createShader(bounds),
@@ -476,13 +497,16 @@ class _StreakMilestoneDialogState extends State<StreakMilestoneDialog>
                                       ),
                                       decoration: BoxDecoration(
                                         color: isDark
-                                            ? const Color(0xFF1E2232).withValues(alpha: 0.8)
+                                            ? const Color(0xFF1E2232)
+                                                .withValues(alpha: 0.8)
                                             : const Color(0xFFF3F4F6),
                                         borderRadius: BorderRadius.circular(18),
                                         border: Border.all(
                                           color: isDark
-                                              ? Colors.white.withValues(alpha: 0.08)
-                                              : Colors.black.withValues(alpha: 0.06),
+                                              ? Colors.white
+                                                  .withValues(alpha: 0.08)
+                                              : Colors.black
+                                                  .withValues(alpha: 0.06),
                                         ),
                                       ),
                                       child: Text(
@@ -509,10 +533,12 @@ class _StreakMilestoneDialogState extends State<StreakMilestoneDialog>
                                         vertical: 9,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: primary.withValues(alpha: isDark ? 0.12 : 0.08),
+                                        color: primary.withValues(
+                                            alpha: isDark ? 0.12 : 0.08),
                                         borderRadius: BorderRadius.circular(14),
                                         border: Border.all(
-                                          color: primary.withValues(alpha: 0.25),
+                                          color:
+                                              primary.withValues(alpha: 0.25),
                                           width: 0.9,
                                         ),
                                       ),
@@ -523,14 +549,18 @@ class _StreakMilestoneDialogState extends State<StreakMilestoneDialog>
                                             height: 30,
                                             decoration: BoxDecoration(
                                               shape: BoxShape.circle,
-                                              color: primary.withValues(alpha: 0.18),
+                                              color: primary.withValues(
+                                                  alpha: 0.18),
                                             ),
                                             child: Icon(
                                               milestone.days == 1
-                                                  ? Icons.local_fire_department_rounded
+                                                  ? Icons
+                                                      .local_fire_department_rounded
                                                   : (milestone.days == 3
-                                                      ? Icons.photo_camera_rounded
-                                                      : Icons.workspace_premium_rounded),
+                                                      ? Icons
+                                                          .photo_camera_rounded
+                                                      : Icons
+                                                          .workspace_premium_rounded),
                                               size: 16,
                                               color: primary,
                                             ),
@@ -539,10 +569,13 @@ class _StreakMilestoneDialogState extends State<StreakMilestoneDialog>
                                           Expanded(
                                             child: Text(
                                               milestone.days == 1
-                                                  ? context.l10n.streakRewardDay1Hint
+                                                  ? context
+                                                      .l10n.streakRewardDay1Hint
                                                   : (milestone.days == 3
-                                                      ? context.l10n.streakRewardCameraThemeHint
-                                                      : context.l10n.streakRewardAvatarFrameHint),
+                                                      ? context.l10n
+                                                          .streakRewardCameraThemeHint
+                                                      : context.l10n
+                                                          .streakRewardAvatarFrameHint),
                                               style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
@@ -595,7 +628,8 @@ class _StreakMilestoneDialogState extends State<StreakMilestoneDialog>
                                         borderRadius: BorderRadius.circular(16),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: primary.withValues(alpha: 0.35),
+                                            color:
+                                                primary.withValues(alpha: 0.35),
                                             blurRadius: 16,
                                             offset: const Offset(0, 4),
                                           ),

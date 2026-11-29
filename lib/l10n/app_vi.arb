@@ -22,6 +22,7 @@
   "update": "Cập nhật",
   "profile": "Cá nhân",
   "user": "Người dùng",
+  "dateJoinedLabel": "Ngày tham gia",
   "joined": "Tham gia: {date}",
   "@joined": {
     "placeholders": {
@@ -147,8 +148,8 @@
   },
   "budgetGoal": "Mục tiêu",
   "usedAmount": "Đã dùng",
-  "deleteBudgetQuestion": "Xoá ngân sách?",
-  "deleteBudgetWarning": "Bạn có chắc muốn xoá chủ đề \"{name}\" không? Các giao dịch đã tạo trước đó vẫn giữ nguyên, chỉ xoá mục tiêu ngân sách này.",
+  "deleteBudgetQuestion": "Xóa ngân sách?",
+  "deleteBudgetWarning": "Xóa ngân sách «{name}»? Giao dịch vẫn được giữ.",
   "@deleteBudgetWarning": {
     "placeholders": {
       "name": {
@@ -947,7 +948,7 @@
   "categoryDeleteFailed": "Không thể xoá danh mục",
   "categoriesExpenseEmpty": "Chưa có danh mục chi tiêu tùy chỉnh. Chạm + để thêm.",
   "categoriesIncomeEmpty": "Chưa có danh mục thu nhập tùy chỉnh. Chạm + để thêm.",
-  "builtinCategoriesHeading": "Danh mục mặc định (không chỉnh sửa)",
+  "builtinCategoriesHeading": "Danh mục mặc định",
   "yourCategoriesHeading": "Danh mục của bạn",
   "editCustomCategory": "Sửa danh mục",
   "categoryUpdated": "Đã cập nhật danh mục",

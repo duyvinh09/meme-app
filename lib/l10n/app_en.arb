@@ -22,6 +22,7 @@
   "update": "Update",
   "profile": "Profile",
   "user": "User",
+  "dateJoinedLabel": "Date joined",
   "joined": "Joined: {date}",
   "@joined": {
     "placeholders": {
@@ -148,7 +149,7 @@
   "budgetGoal": "Goal",
   "usedAmount": "Used",
   "deleteBudgetQuestion": "Delete budget?",
-  "deleteBudgetWarning": "Are you sure you want to delete the theme \"{name}\"? Previously created transactions will remain, only this budget goal will be deleted.",
+  "deleteBudgetWarning": "Delete the budget “{name}”? Transactions will be kept.",
   "@deleteBudgetWarning": {
     "placeholders": {
       "name": {
@@ -948,7 +949,7 @@
   "categoryDeleteFailed": "Could not delete category",
   "categoriesExpenseEmpty": "No custom expense categories yet. Tap + to add one.",
   "categoriesIncomeEmpty": "No custom income categories yet. Tap + to add one.",
-  "builtinCategoriesHeading": "App defaults (read-only)",
+  "builtinCategoriesHeading": "Default categories",
   "yourCategoriesHeading": "Your categories",
   "editCustomCategory": "Edit category",
   "categoryUpdated": "Category updated",

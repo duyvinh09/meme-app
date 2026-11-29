@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../constants/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../constants/app_sizes.dart';
 import '../constants/app_text_styles.dart';
 import '../extensions/localization_extension.dart';
@@ -111,7 +112,8 @@ class AppRoutes {
 
       case RouteNames.addTransaction:
         return MaterialPageRoute(
-          builder: (_) => const CameraScreen(),
+          builder: (context) =>
+              AppTheme.photoTheme(context, const CameraScreen()),
         );
 
       case RouteNames.settings:
@@ -192,7 +194,8 @@ class AppRoutes {
 
       case RouteNames.cameraTheme:
         return MaterialPageRoute(
-          builder: (_) => const CameraThemePickerScreen(),
+          builder: (context) =>
+              AppTheme.photoTheme(context, const CameraThemePickerScreen()),
         );
 
       case RouteNames.homeWidgets:
@@ -665,7 +668,7 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
-    return Scaffold(
+    final scaffold = Scaffold(
       extendBody: true,
       resizeToAvoidBottomInset: false,
       body: Stack(
@@ -810,6 +813,17 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
         ],
       ),
     );
+
+    return isDark
+        ? AnnotatedRegion<SystemUiOverlayStyle>(
+            value: const SystemUiOverlayStyle(
+              systemNavigationBarColor: AppColors.darkBackground,
+              systemNavigationBarIconBrightness: Brightness.light,
+              systemNavigationBarContrastEnforced: false,
+            ),
+            child: scaffold,
+          )
+        : scaffold;
   }
 }
 
@@ -972,11 +986,12 @@ class _GenZExpandableFabState extends State<_GenZExpandableFab>
                       width: borderWidth,
                     ),
                     boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primaryBlue.withValues(alpha: 0.35),
-                        blurRadius: 12,
-                        offset: const Offset(0, 3),
-                      ),
+                      if (!isDark)
+                        BoxShadow(
+                          color: AppColors.primaryBlue.withValues(alpha: 0.35),
+                          blurRadius: 12,
+                          offset: const Offset(0, 3),
+                        ),
                     ],
                   ),
                   child: Icon(
@@ -1193,13 +1208,14 @@ class _GenZExpandableFabState extends State<_GenZExpandableFab>
                   width: borderWidth + 0.3,
                 ),
                 boxShadow: [
-                  BoxShadow(
-                    color:
-                        (widget.isOpen ? Colors.black : AppColors.primaryBlue)
-                            .withValues(alpha: 0.35),
-                    blurRadius: 14,
-                    offset: const Offset(0, 3),
-                  ),
+                  if (!isDark)
+                    BoxShadow(
+                      color:
+                          (widget.isOpen ? Colors.black : AppColors.primaryBlue)
+                              .withValues(alpha: 0.35),
+                      blurRadius: 14,
+                      offset: const Offset(0, 3),
+                    ),
                 ],
               ),
               child: AnimatedBuilder(
@@ -1298,9 +1314,13 @@ class _FloatingGlassNavbar extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-            color: AppColors.glassBackground(context),
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : AppColors.glassBackground(context),
             border: Border.all(
-              color: AppColors.glassBorder(context),
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.14)
+                  : AppColors.glassBorder(context),
               width: 1.5,
             ),
             boxShadow: [

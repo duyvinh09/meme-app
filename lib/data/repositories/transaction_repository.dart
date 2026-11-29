@@ -484,6 +484,69 @@ class TransactionRepository {
     }
   }
 
+  /// Resolve the shared ID against the owner's current post. A group copy can
+  /// outlive a deleted post, so use it only to locate the owner.
+  Future<TransactionModel?> fetchSharedMoment({
+    required String postId,
+    required String viewerId,
+    required String groupId,
+    String? ownerId,
+  }) async {
+    const live = GetOptions(source: Source.server);
+    var owner = ownerId?.trim();
+    if (owner == null || owner.isEmpty) {
+      final copy = await _db
+          .collection('groups')
+          .doc(groupId)
+          .collection('transactions')
+          .doc(postId)
+          .get(live);
+      owner = copy.data()?['userId'] as String?;
+      if (owner == null || owner.isEmpty) {
+        final matches = await _db
+            .collectionGroup('transactions')
+            .where('id', isEqualTo: postId)
+            .limit(1)
+            .get(live);
+        if (matches.docs.isEmpty) return null;
+        owner = matches.docs.first.data()['userId'] as String?;
+      }
+    }
+    if (owner == null || owner.isEmpty || owner.contains('/')) return null;
+    final author = _db.collection('users').doc(owner);
+    final snapshot =
+        await author.collection('transactions').doc(postId).get(live);
+    final data = snapshot.data();
+    if (data == null || data['userId'] != owner) return null;
+    final tx = TransactionModel.fromMap({...data, 'id': postId});
+    if (owner == viewerId) return tx;
+    if (!tx.sharedToFeed) return null;
+    switch (tx.privacy) {
+      case 'group':
+        if (tx.groupId == null || tx.groupId!.isEmpty) return null;
+        final membership = await _db
+            .collection('users')
+            .doc(viewerId)
+            .collection('groups')
+            .doc(tx.groupId)
+            .get(live);
+        return membership.exists ? tx : null;
+      case 'friends':
+        final friendship =
+            await author.collection('friends').doc(viewerId).get(live);
+        return friendship.exists ? tx : null;
+      case 'close_friends':
+        if (tx.closeFriendUids.isNotEmpty) {
+          return tx.closeFriendUids.contains(viewerId) ? tx : null;
+        }
+        final friend =
+            await author.collection('friends').doc(viewerId).get(live);
+        return friend.data()?['isCloseFriend'] == true ? tx : null;
+      default:
+        return null;
+    }
+  }
+
   Future<TransactionModel?> fetchTransactionById(
     String transactionId, {
     String? groupId,

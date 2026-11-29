@@ -194,6 +194,12 @@ abstract class AppLocalizations {
   /// **'Người dùng'**
   String get user;
 
+  /// No description provided for @dateJoinedLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày tham gia'**
+  String get dateJoinedLabel;
+
   /// No description provided for @joined.
   ///
   /// In vi, this message translates to:
@@ -593,13 +599,13 @@ abstract class AppLocalizations {
   /// No description provided for @deleteBudgetQuestion.
   ///
   /// In vi, this message translates to:
-  /// **'Xoá ngân sách?'**
+  /// **'Xóa ngân sách?'**
   String get deleteBudgetQuestion;
 
   /// No description provided for @deleteBudgetWarning.
   ///
   /// In vi, this message translates to:
-  /// **'Bạn có chắc muốn xoá chủ đề \"{name}\" không? Các giao dịch đã tạo trước đó vẫn giữ nguyên, chỉ xoá mục tiêu ngân sách này.'**
+  /// **'Xóa ngân sách «{name}»? Giao dịch vẫn được giữ.'**
   String deleteBudgetWarning(String name);
 
   /// No description provided for @delete.
@@ -2832,7 +2838,7 @@ abstract class AppLocalizations {
   /// No description provided for @builtinCategoriesHeading.
   ///
   /// In vi, this message translates to:
-  /// **'Danh mục mặc định (không chỉnh sửa)'**
+  /// **'Danh mục mặc định'**
   String get builtinCategoriesHeading;
 
   /// No description provided for @yourCategoriesHeading.
@@ -5112,7 +5118,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAnalyzing.
   ///
   /// In vi, this message translates to:
-  /// **'Đang phân tích...'**
+  /// **'Đang gợi ý…'**
   String get aiAnalyzing;
 
   /// No description provided for @expenseNote.
@@ -6446,12 +6452,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Ghé repo trên GitHub nhé. Nếu thích Meme, một ngôi sao của bạn sẽ là động lực lớn cho cả nhóm.'**
   String get memeStarRepoDescription;
-
-  /// No description provided for @aiAnalyzing.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đang gợi ý…'**
-  String get aiAnalyzing;
 }
 
 class _AppLocalizationsDelegate

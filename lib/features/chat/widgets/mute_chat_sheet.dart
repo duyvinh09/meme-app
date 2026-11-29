@@ -104,7 +104,7 @@ class _MuteChatBottomSheet extends StatelessWidget {
     final isEn = Localizations.localeOf(context).languageCode == 'en';
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
-    final sheetBg = isDark ? const Color(0xFF1E212B) : Colors.white;
+    final sheetBg = isDark ? AppColors.darkCard : Colors.white;
     final dividerColor = isDark
         ? Colors.white.withValues(alpha: 0.08)
         : Colors.black.withValues(alpha: 0.07);

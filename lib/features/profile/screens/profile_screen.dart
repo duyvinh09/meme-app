@@ -707,11 +707,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 .getCachedUserProfile(auth.user!.uid)
             : null);
 
-    final createdAt = user?.createdAt;
-    final createdAtText = createdAt != null
-        ? DateFormat('MM/yyyy').format(createdAt)
-        : DateFormat('MM/yyyy').format(DateTime.now());
-
     final displayName = (user?.name.trim().isNotEmpty ?? false)
         ? user!.name.trim()
         : context.l10n.user;
@@ -720,6 +715,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ? user!.username.trim()
         : 'username';
 
+    final isDark = AppColors.isDark(context);
     final avatarUrl = user?.avatarUrl ?? '';
 
     return Scaffold(
@@ -785,16 +781,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(24),
                                     border: Border.all(
-                                      color: const Color(0xFFA8D4FF),
+                                      color: isDark
+                                          ? AppColors.darkBorder
+                                          : const Color(0xFFA8D4FF),
                                       width: 1.2,
                                     ),
-                                    gradient: const LinearGradient(
+                                    gradient: LinearGradient(
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
-                                      colors: [
-                                        Color(0xFFE2F0FD),
-                                        Color(0xFFC0E2FF),
-                                      ],
+                                      colors: isDark
+                                          ? const [
+                                              Color(0xFFB8CADB),
+                                              Color(0xFF9FBED8)
+                                            ]
+                                          : const [
+                                              Color(0xFFE2F0FD),
+                                              Color(0xFFC0E2FF)
+                                            ],
                                     ),
                                   ),
                                   child: ClipRRect(
@@ -905,12 +908,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 color: AppColors.textSecondary(context),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          // Joined Date pill below username
-                          _InfoPill(
-                            icon: Icons.calendar_month_rounded,
-                            text: context.l10n.joined(createdAtText),
                           ),
                           const SizedBox(height: 16),
                           // Gamification & Streak Stats Card (Replaces likes / posts / views)
@@ -1483,60 +1480,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       width: 1,
       height: 36,
       color: AppColors.border(context).withValues(alpha: 0.25),
-    );
-  }
-}
-
-class _InfoPill extends StatelessWidget {
-  final IconData icon;
-  final String text;
-
-  const _InfoPill({
-    required this.icon,
-    required this.text,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = AppColors.isDark(context);
-
-    return Container(
-      constraints: const BoxConstraints(minHeight: 32),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 6,
-      ),
-      decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : Colors.black.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : AppColors.border(context),
-          width: 0.8,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 15,
-            color: AppColors.textSecondary(context),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            text,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.caption(context).copyWith(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

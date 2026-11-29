@@ -1803,14 +1803,17 @@ class _FeedPostPage extends StatelessWidget {
               width: double.infinity,
               height: double.infinity,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    palette.topGradient,
-                    palette.bottomGradient,
-                  ],
-                ),
+                color: AppColors.isDark(context) ? palette.background : null,
+                gradient: AppColors.isDark(context)
+                    ? null
+                    : LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          palette.topGradient,
+                          palette.bottomGradient,
+                        ],
+                      ),
               ),
               child: Padding(
                 padding: EdgeInsets.only(bottom: bottomPadding),
@@ -2983,7 +2986,7 @@ class _MainSquarePost extends StatelessWidget {
 
     final result = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: isDark ? const Color(0xFF1E212B) : Colors.white,
+      backgroundColor: AppColors.card(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -3451,7 +3454,7 @@ class _MentionedUserProfileSheetState
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E212B) : Colors.white,
+          color: AppColors.card(context),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
           border: Border.all(
             color: isDark

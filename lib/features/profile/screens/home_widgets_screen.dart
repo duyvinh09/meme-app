@@ -355,7 +355,7 @@ class _HomeWidgetsScreenState extends State<HomeWidgetsScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF171A26) : Colors.white,
+        color: isDark ? AppColors.darkSelectedSurface : Colors.white,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: isDark

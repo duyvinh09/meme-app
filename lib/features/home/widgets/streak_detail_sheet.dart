@@ -127,7 +127,7 @@ class _StreakDetailSheetState extends State<StreakDetailSheet> {
     final quoteIndex = currentStreak % quotesList.length;
     final genZQuote = quotesList[quoteIndex];
 
-    final sheetBg = isDark ? const Color(0xFF141722) : AppColors.card(context);
+    final sheetBg = isDark ? AppColors.darkCard : AppColors.card(context);
     final textPrimary = AppColors.textPrimary(context);
     final textSecondary = AppColors.textSecondary(context);
 

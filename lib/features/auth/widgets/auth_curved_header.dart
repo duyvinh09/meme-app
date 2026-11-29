@@ -30,16 +30,19 @@ class AuthCurvedHeader extends StatelessWidget {
             child: ClipPath(
               clipper: const CurvedHeaderClipper(),
               child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFF3273D6),
-                      AppColors.primaryBlueDark, // 0xFF4A90E2
-                      Color(0xFF6EA8FE),
-                    ],
-                  ),
+                decoration: BoxDecoration(
+                  color: AppColors.isDark(context) ? AppColors.darkCard : null,
+                  gradient: AppColors.isDark(context)
+                      ? null
+                      : const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFF3273D6),
+                            AppColors.primaryBlueDark, // 0xFF4A90E2
+                            Color(0xFF6EA8FE),
+                          ],
+                        ),
                 ),
               ),
             ),

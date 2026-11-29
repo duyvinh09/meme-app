@@ -59,6 +59,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get user => 'User';
 
   @override
+  String get dateJoinedLabel => 'Date joined';
+
+  @override
   String joined(String date) {
     return 'Joined: $date';
   }
@@ -286,7 +289,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deleteBudgetWarning(String name) {
-    return 'Are you sure you want to delete the theme \"$name\"? Previously created transactions will remain, only this budget goal will be deleted.';
+    return 'Delete the budget “$name”? Transactions will be kept.';
   }
 
   @override
@@ -1550,7 +1553,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'No custom income categories yet. Tap + to add one.';
 
   @override
-  String get builtinCategoriesHeading => 'App defaults (read-only)';
+  String get builtinCategoriesHeading => 'Default categories';
 
   @override
   String get yourCategoriesHeading => 'Your categories';
@@ -2911,7 +2914,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Text sticker displayed on moment photo (supports @tag)';
 
   @override
-  String get aiAnalyzing => 'Analyzing...';
+  String get aiAnalyzing => 'Finding a category…';
 
   @override
   String get expenseNote => 'Transaction note';
@@ -3730,7 +3733,4 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get memeStarRepoDescription =>
       'Visit our GitHub repository. If you enjoy Meme, a star means a lot to the team.';
-
-  @override
-  String get aiAnalyzing => 'Finding a category…';
 }
