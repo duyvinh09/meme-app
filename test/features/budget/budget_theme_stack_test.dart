@@ -181,6 +181,34 @@ void main() {
     expect(budgets.deletedIds, ['Tuition']);
   });
 
+  testWidgets('topic bars replay on tab entry and survive unrelated rebuilds',
+      (tester) async {
+    final active = ValueNotifier(false);
+    addTearDown(active.dispose);
+    await _mountBudget(tester, _Budgets(), active: active);
+    double progress() => tester
+        .widget<LinearProgressIndicator>(
+            find.byType(LinearProgressIndicator).first)
+        .value!;
+    active.value = true;
+    await tester.pump();
+    expect(progress(), 0);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 140));
+    expect(progress(), allOf(greaterThan(0), lessThan(.25)));
+    await tester.pumpAndSettle();
+    expect(progress(), .25);
+    await tester.pump();
+    expect(progress(), .25);
+    active.value = false;
+    await tester.pump();
+    active.value = true;
+    await tester.pump();
+    expect(progress(), 0);
+    await tester.pumpAndSettle();
+    expect(progress(), .25);
+  });
+
   for (final (limit, spent, label, fill) in [
     (0.0, 20.0, '0%', 0.0),
     (100.0, 6.0, '6%', .06),
@@ -204,13 +232,16 @@ void main() {
       expect(
           tester.getTopLeft(below).dy - startY, closeTo(partial.height, .01));
       final percent = find.descendant(of: sheet, matching: find.text(label));
-      final partialLabelY = tester.getTopLeft(percent).dy;
+      final heading =
+          find.descendant(of: sheet, matching: find.text('Budget Overview'));
+      final partialLabelY = tester.getTopLeft(heading).dy;
+      if (spent > 0 && limit > 0) expect(percent, findsNothing);
       await tester.pumpAndSettle();
       final fullHeight = tester.getSize(sheet).height;
       expect(fullHeight, greaterThan(partial.height));
       final title =
           find.descendant(of: sheet, matching: find.text('Budget Overview'));
-      expect(tester.getTopLeft(percent).dy, greaterThan(partialLabelY));
+      expect(tester.getTopLeft(title).dy, greaterThan(partialLabelY));
       expect(tester.getTopRight(percent).dx,
           lessThan(tester.getTopLeft(title).dx));
       expect(
@@ -234,7 +265,7 @@ void main() {
 }
 
 Future<void> _mountBudget(WidgetTester tester, _Budgets budgets,
-    {User? user}) async {
+    {User? user, ValueNotifier<bool>? active}) async {
   await tester.binding.setSurfaceSize(const Size(360, 900));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(MultiProvider(
@@ -248,7 +279,12 @@ Future<void> _mountBudget(WidgetTester tester, _Budgets budgets,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('en'),
-      home: const BudgetScreen(),
+      home: active == null
+          ? const BudgetScreen()
+          : ValueListenableBuilder<bool>(
+              valueListenable: active,
+              builder: (_, visible, __) => BudgetScreen(isActive: visible),
+            ),
     ),
   ));
   await tester.pumpAndSettle();

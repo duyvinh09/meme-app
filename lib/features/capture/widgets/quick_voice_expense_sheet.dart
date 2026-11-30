@@ -24,7 +24,8 @@ import '../controllers/capture_controller.dart';
 
 class VoiceExpenseEditResult {
   final ParsedExpenseResult parsed;
-  final String audience; // 'private', 'friends', 'close_friends', 'group', or 'friends_custom'
+  final String
+      audience; // 'private', 'friends', 'close_friends', 'group', or 'friends_custom'
   final Set<String> selectedFriendUids;
   final String? selectedGroupId;
   final String? selectedGroupName;
@@ -71,7 +72,8 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
   bool _isSaving = false;
 
   // Audience & Privacy State
-  String _selectedAudience = 'friends'; // 'private', 'friends', 'close_friends', 'group', 'friends_custom'
+  String _selectedAudience =
+      'friends'; // 'private', 'friends', 'close_friends', 'group', 'friends_custom'
   final Set<String> _selectedFriendUids = {};
   String? _selectedGroupId;
   String? _selectedGroupName;
@@ -108,19 +110,34 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
       if (!mounted) return;
       if (_voiceStatus == VoiceInputStatus.listening) {
         final decay = _targetSoundLevel > _smoothedSoundLevel ? 0.45 : 0.18;
-        _smoothedSoundLevel += (_targetSoundLevel - _smoothedSoundLevel) * decay;
+        _smoothedSoundLevel +=
+            (_targetSoundLevel - _smoothedSoundLevel) * decay;
 
         setState(() {
           final t = _waveController.value;
           final s = _smoothedSoundLevel;
 
-          _barHeights[0] = (5.0 + 14.0 * s + 5.0 * math.sin(t * 2 * math.pi + 0.0).abs()).clamp(5.0, 30.0);
-          _barHeights[1] = (7.0 + 18.0 * s + 7.0 * math.sin(t * 2 * math.pi + 1.1).abs()).clamp(5.0, 30.0);
-          _barHeights[2] = (9.0 + 22.0 * s + 9.0 * math.sin(t * 2 * math.pi + 2.2).abs()).clamp(5.0, 32.0);
-          _barHeights[3] = (11.0 + 26.0 * s + 11.0 * math.sin(t * 2 * math.pi + 3.3).abs()).clamp(6.0, 34.0);
-          _barHeights[4] = (9.0 + 22.0 * s + 9.0 * math.sin(t * 2 * math.pi + 4.4).abs()).clamp(5.0, 32.0);
-          _barHeights[5] = (7.0 + 18.0 * s + 7.0 * math.sin(t * 2 * math.pi + 5.5).abs()).clamp(5.0, 30.0);
-          _barHeights[6] = (5.0 + 14.0 * s + 5.0 * math.sin(t * 2 * math.pi + 6.6).abs()).clamp(5.0, 30.0);
+          _barHeights[0] =
+              (5.0 + 14.0 * s + 5.0 * math.sin(t * 2 * math.pi + 0.0).abs())
+                  .clamp(5.0, 30.0);
+          _barHeights[1] =
+              (7.0 + 18.0 * s + 7.0 * math.sin(t * 2 * math.pi + 1.1).abs())
+                  .clamp(5.0, 30.0);
+          _barHeights[2] =
+              (9.0 + 22.0 * s + 9.0 * math.sin(t * 2 * math.pi + 2.2).abs())
+                  .clamp(5.0, 32.0);
+          _barHeights[3] =
+              (11.0 + 26.0 * s + 11.0 * math.sin(t * 2 * math.pi + 3.3).abs())
+                  .clamp(6.0, 34.0);
+          _barHeights[4] =
+              (9.0 + 22.0 * s + 9.0 * math.sin(t * 2 * math.pi + 4.4).abs())
+                  .clamp(5.0, 32.0);
+          _barHeights[5] =
+              (7.0 + 18.0 * s + 7.0 * math.sin(t * 2 * math.pi + 5.5).abs())
+                  .clamp(5.0, 30.0);
+          _barHeights[6] =
+              (5.0 + 14.0 * s + 5.0 * math.sin(t * 2 * math.pi + 6.6).abs())
+                  .clamp(5.0, 30.0);
         });
       } else {
         if (_smoothedSoundLevel > 0.01) {
@@ -160,7 +177,8 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
       if (mounted) {
         setState(() {
           _closeFriendUids = ids;
-          if (_closeFriendUids.isEmpty && _selectedAudience == 'close_friends') {
+          if (_closeFriendUids.isEmpty &&
+              _selectedAudience == 'close_friends') {
             _selectedAudience = 'friends';
           }
         });
@@ -284,9 +302,12 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
 
   String _formatDisplayMoney(double amount, String currency) {
     if (currency == 'USD') {
-      final formattedUsd = '\$${amount.toStringAsFixed(amount.truncateToDouble() == amount ? 0 : 2)}';
-      final convertedVnd = AppCurrencyFormatter.toVnd(inputAmount: amount, currency: 'USD');
-      final vndStr = AppCurrencyFormatter.formatFromVnd(amountVnd: convertedVnd, currency: 'VND');
+      final formattedUsd =
+          '\$${amount.toStringAsFixed(amount.truncateToDouble() == amount ? 0 : 2)}';
+      final convertedVnd =
+          AppCurrencyFormatter.toVnd(inputAmount: amount, currency: 'USD');
+      final vndStr = AppCurrencyFormatter.formatFromVnd(
+          amountVnd: convertedVnd, currency: 'VND');
       return '$formattedUsd (≈ $vndStr)';
     }
     return AppCurrencyFormatter.formatFromVnd(
@@ -387,10 +408,12 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
       final capture = context.read<CaptureController>();
       final catColor = _colorForCategory(parsed.category);
       final catIcon = _iconForCategory(parsed.category);
-      final catHex = '#${catColor.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
+      final catHex =
+          '#${catColor.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
 
       final double effectiveVndAmount = parsed.currency == 'USD'
-          ? AppCurrencyFormatter.toVnd(inputAmount: parsed.amount, currency: 'USD')
+          ? AppCurrencyFormatter.toVnd(
+              inputAmount: parsed.amount, currency: 'USD')
           : parsed.amount;
 
       capture.clearMedia();
@@ -418,7 +441,8 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
         effectiveGroupId = _selectedGroupId;
         effectiveGroupName = _selectedGroupName;
         effectiveGroupMemberIds = _selectedGroupMemberIds;
-      } else if (_selectedAudience == 'friends_custom' || _selectedFriendUids.isNotEmpty) {
+      } else if (_selectedAudience == 'friends_custom' ||
+          _selectedFriendUids.isNotEmpty) {
         effectivePrivacy = 'close_friends';
         sharedToFeed = true;
         effectiveCloseFriends = _selectedFriendUids.toList();
@@ -447,11 +471,16 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
         final isEnUI = context.read<ProfileController>().languageCode == 'en';
         AppToast.show(
           context,
-          isEnUI ? 'Expense saved successfully!' : 'Đã lưu chi tiêu thành công!',
+          isEnUI
+              ? 'Expense saved successfully!'
+              : 'Đã lưu chi tiêu thành công!',
         );
 
         unawaited(AppWidgetService.instance.updateWidgets(
-          transactions: [savedTx, ...AppWidgetService.instance.cachedTransactions],
+          transactions: [
+            savedTx,
+            ...AppWidgetService.instance.cachedTransactions
+          ],
         ));
 
         final unlockedMilestone = capture.consumeLastUnlockedMilestone();
@@ -477,7 +506,8 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
       debugPrint('Voice expense save error: $e');
       if (mounted) {
         final isEnUI = context.read<ProfileController>().languageCode == 'en';
-        AppToast.show(context, isEnUI ? 'Save error: $e' : 'Lỗi lưu chi tiêu: $e');
+        AppToast.show(
+            context, isEnUI ? 'Save error: $e' : 'Lỗi lưu chi tiêu: $e');
       }
     } finally {
       if (mounted) {
@@ -574,113 +604,120 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Header with Title & Language Switcher
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        isEnUI ? 'Voice Expense Input' : 'Nhập chi tiêu bằng giọng nói',
+                Row(children: [
+                  Expanded(
+                      child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                        isEnUI
+                            ? 'Voice Expense Input'
+                            : 'Nhập chi tiêu bằng giọng nói',
+                        maxLines: 1,
+                        softWrap: false,
                         style: TextStyle(
-                          fontSize: 18.5,
-                          fontWeight: FontWeight.w800,
-                          color: textPrimary,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
+                            fontSize: 18.5,
+                            fontWeight: FontWeight.w800,
+                            color: textPrimary,
+                            letterSpacing: -0.3)),
+                  )),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip:
+                        MaterialLocalizations.of(context).closeButtonTooltip,
+                    onPressed: () => Navigator.of(context).pop(),
+                    constraints:
+                        const BoxConstraints.tightFor(width: 48, height: 48),
+                    padding: EdgeInsets.zero,
+                    icon: CircleAvatar(
+                        radius: 17,
+                        backgroundColor: isDark
+                            ? Colors.white.withValues(alpha: 0.1)
+                            : const Color(0xFFEEF2F8),
+                        child: Icon(Icons.close_rounded,
+                            size: 19, color: textSecondary)),
+                  ),
+                ]),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  // Speech Language Switcher Pill: [ 🇻🇳 VN ] | [ 🇺🇸 EN ]
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF272B37)
+                          : const Color(0xFFEEF2F8),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-
-                    // Speech Language Switcher Pill: [ 🇻🇳 VN ] | [ 🇺🇸 EN ]
-                    Container(
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF272B37) : const Color(0xFFEEF2F8),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.all(2.5),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          GestureDetector(
-                            onTap: () => _switchSpeechLanguage('vi'),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: _selectedSpeechLanguage == 'vi' ? primaryColor : Colors.transparent,
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Text('🇻🇳', style: TextStyle(fontSize: 12)),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    'VN',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: _selectedSpeechLanguage == 'vi'
-                                          ? Colors.white
-                                          : textSecondary,
-                                    ),
+                    padding: const EdgeInsets.all(2.5),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        GestureDetector(
+                          onTap: () => _switchSpeechLanguage('vi'),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: _selectedSpeechLanguage == 'vi'
+                                  ? primaryColor
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text('🇻🇳',
+                                    style: TextStyle(fontSize: 12)),
+                                const SizedBox(width: 3),
+                                Text(
+                                  'VN',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: _selectedSpeechLanguage == 'vi'
+                                        ? Colors.white
+                                        : textSecondary,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
-                          GestureDetector(
-                            onTap: () => _switchSpeechLanguage('en'),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: _selectedSpeechLanguage == 'en' ? primaryColor : Colors.transparent,
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Text('🇺🇸', style: TextStyle(fontSize: 12)),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    'EN',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: _selectedSpeechLanguage == 'en'
-                                          ? Colors.white
-                                          : textSecondary,
-                                    ),
+                        ),
+                        GestureDetector(
+                          onTap: () => _switchSpeechLanguage('en'),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: _selectedSpeechLanguage == 'en'
+                                  ? primaryColor
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text('🇺🇸',
+                                    style: TextStyle(fontSize: 12)),
+                                const SizedBox(width: 3),
+                                Text(
+                                  'EN',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: _selectedSpeechLanguage == 'en'
+                                        ? Colors.white
+                                        : textSecondary,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(width: 8),
-
-                    GestureDetector(
-                      onTap: () => Navigator.of(context).pop(),
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.1)
-                              : const Color(0xFFEEF2F8),
                         ),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 19,
-                          color: textSecondary,
-                        ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-
                 const SizedBox(height: 14),
 
                 // FIXED HEIGHT CONTAINER: Mic + Pulse + Waveform + Status text
@@ -703,15 +740,20 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                                 builder: (context, child) {
                                   final pulse = _pulseController.value;
                                   final voiceBloom = _smoothedSoundLevel * 26.0;
-                                  final size = 74.0 + voiceBloom + (pulse * 10.0);
-                                  final opacity = (0.12 + (_smoothedSoundLevel * 0.22) * (1 - pulse * 0.4)).clamp(0.06, 0.40);
+                                  final size =
+                                      74.0 + voiceBloom + (pulse * 10.0);
+                                  final opacity = (0.12 +
+                                          (_smoothedSoundLevel * 0.22) *
+                                              (1 - pulse * 0.4))
+                                      .clamp(0.06, 0.40);
 
                                   return Container(
                                     width: size,
                                     height: size,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: primaryColor.withValues(alpha: opacity),
+                                      color: primaryColor.withValues(
+                                          alpha: opacity),
                                     ),
                                   );
                                 },
@@ -723,15 +765,20 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                                 builder: (context, child) {
                                   final pulse = _pulseController.value;
                                   final voiceBloom = _smoothedSoundLevel * 16.0;
-                                  final size = 68.0 + voiceBloom + (pulse * 6.0);
-                                  final opacity = (0.22 + (_smoothedSoundLevel * 0.28) * (1 - pulse * 0.3)).clamp(0.12, 0.55);
+                                  final size =
+                                      68.0 + voiceBloom + (pulse * 6.0);
+                                  final opacity = (0.22 +
+                                          (_smoothedSoundLevel * 0.28) *
+                                              (1 - pulse * 0.3))
+                                      .clamp(0.12, 0.55);
 
                                   return Container(
                                     width: size,
                                     height: size,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: primaryColor.withValues(alpha: opacity),
+                                      color: primaryColor.withValues(
+                                          alpha: opacity),
                                     ),
                                   );
                                 },
@@ -740,7 +787,10 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
 
                             // Central Mic Button with subtle micro-scale bump when speaking
                             Transform.scale(
-                              scale: isListening ? (1.0 + (_smoothedSoundLevel * 0.07)).clamp(1.0, 1.08) : 1.0,
+                              scale: isListening
+                                  ? (1.0 + (_smoothedSoundLevel * 0.07))
+                                      .clamp(1.0, 1.08)
+                                  : 1.0,
                               child: GestureDetector(
                                 onTap: _toggleListening,
                                 child: AnimatedContainer(
@@ -751,31 +801,51 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                                     shape: BoxShape.circle,
                                     color: isListening
                                         ? primaryColor
-                                        : (isDark ? const Color(0xFF262B38) : const Color(0xFFEDF0F5)),
+                                        : (isDark
+                                            ? const Color(0xFF262B38)
+                                            : const Color(0xFFEDF0F5)),
                                     border: Border.all(
                                       color: isListening
-                                          ? Colors.white.withValues(alpha: (0.45 + (_smoothedSoundLevel * 0.35)).clamp(0.45, 0.95))
-                                          : (isDark ? const Color(0xFF3B4154) : const Color(0xFFD8DCE4)),
+                                          ? Colors.white.withValues(
+                                              alpha: (0.45 +
+                                                      (_smoothedSoundLevel *
+                                                          0.35))
+                                                  .clamp(0.45, 0.95))
+                                          : (isDark
+                                              ? const Color(0xFF3B4154)
+                                              : const Color(0xFFD8DCE4)),
                                       width: 3.2,
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: (isListening ? primaryColor : Colors.black).withValues(
+                                        color: (isListening
+                                                ? primaryColor
+                                                : Colors.black)
+                                            .withValues(
                                           alpha: isListening
-                                              ? (0.35 + (_smoothedSoundLevel * 0.30)).clamp(0.35, 0.70)
+                                              ? (0.35 +
+                                                      (_smoothedSoundLevel *
+                                                          0.30))
+                                                  .clamp(0.35, 0.70)
                                               : (isDark ? 0.30 : 0.08),
                                         ),
-                                        blurRadius: isListening ? (16 + (_smoothedSoundLevel * 14)) : 14,
+                                        blurRadius: isListening
+                                            ? (16 + (_smoothedSoundLevel * 14))
+                                            : 14,
                                         offset: const Offset(0, 4),
                                       ),
                                     ],
                                   ),
                                   child: Center(
                                     child: Icon(
-                                      isListening ? Icons.mic_rounded : Icons.mic_off_rounded,
+                                      isListening
+                                          ? Icons.mic_rounded
+                                          : Icons.mic_off_rounded,
                                       color: isListening
                                           ? Colors.white
-                                          : (isDark ? const Color(0xFF8E95A5) : const Color(0xFF757D8E)),
+                                          : (isDark
+                                              ? const Color(0xFF8E95A5)
+                                              : const Color(0xFF757D8E)),
                                       size: 30,
                                     ),
                                   ),
@@ -799,11 +869,14 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                               final h = isListening ? _barHeights[i] : 6.0;
                               return AnimatedContainer(
                                 duration: const Duration(milliseconds: 100),
-                                margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                                margin:
+                                    const EdgeInsets.symmetric(horizontal: 2.5),
                                 width: 4,
                                 height: h,
                                 decoration: BoxDecoration(
-                                  color: isListening ? primaryColor : textSecondary.withValues(alpha: 0.25),
+                                  color: isListening
+                                      ? primaryColor
+                                      : textSecondary.withValues(alpha: 0.25),
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                               );
@@ -820,19 +893,27 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                         child: Center(
                           child: Text(
                             isListening
-                                ? (_selectedSpeechLanguage == 'en' ? 'Listening in English...' : 'Đang lắng nghe... bạn hãy nói')
+                                ? (_selectedSpeechLanguage == 'en'
+                                    ? 'Listening in English...'
+                                    : 'Đang lắng nghe... bạn hãy nói')
                                 : (_errorMessage != null
                                     ? _errorMessage!
                                     : (_transcript.isNotEmpty
-                                        ? (isEnUI ? 'Recognized! Tap mic to speak again' : 'Đã ghi nhận! Chạm mic để nói lại')
-                                        : (isEnUI ? 'Tap mic to start speaking' : 'Chạm vào mic để bắt đầu nói'))),
+                                        ? (isEnUI
+                                            ? 'Recognized! Tap mic to speak again'
+                                            : 'Đã ghi nhận! Chạm mic để nói lại')
+                                        : (isEnUI
+                                            ? 'Tap mic to start speaking'
+                                            : 'Chạm vào mic để bắt đầu nói'))),
                             textAlign: TextAlign.center,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: _errorMessage != null ? Colors.redAccent : textSecondary,
+                              color: _errorMessage != null
+                                  ? Colors.redAccent
+                                  : textSecondary,
                             ),
                           ),
                         ),
@@ -845,7 +926,8 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
 
                 // Realtime Speech Bubble / Transcript
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
                     color: cardBg,
                     borderRadius: BorderRadius.circular(20),
@@ -889,9 +971,15 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 14.5,
-                          fontStyle: _transcript.isEmpty ? FontStyle.italic : FontStyle.normal,
-                          fontWeight: _transcript.isNotEmpty ? FontWeight.w600 : FontWeight.normal,
-                          color: _transcript.isNotEmpty ? textPrimary : textSecondary.withValues(alpha: 0.7),
+                          fontStyle: _transcript.isEmpty
+                              ? FontStyle.italic
+                              : FontStyle.normal,
+                          fontWeight: _transcript.isNotEmpty
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                          color: _transcript.isNotEmpty
+                              ? textPrimary
+                              : textSecondary.withValues(alpha: 0.7),
                           height: 1.3,
                         ),
                       ),
@@ -902,7 +990,8 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                 // Live Parsed Preview & Confidence Card
                 if (_parsedResult != null && _transcript.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  _buildParsedPreviewCard(context, _parsedResult!, isDark, isEnUI),
+                  _buildParsedPreviewCard(
+                      context, _parsedResult!, isDark, isEnUI),
                 ],
 
                 const SizedBox(height: 16),
@@ -922,8 +1011,10 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                       _selectedGroupId = null;
                       _selectedGroupName = null;
                       _selectedGroupMemberIds = [];
-                      if (_parsedResult != null && _parsedResult!.category == 'Quỹ nhóm') {
-                        _parsedResult = _parsedResult!.copyWith(category: 'Ăn uống', categoryKey: 'food');
+                      if (_parsedResult != null &&
+                          _parsedResult!.category == 'Quỹ nhóm') {
+                        _parsedResult = _parsedResult!
+                            .copyWith(category: 'Ăn uống', categoryKey: 'food');
                       }
                     });
                   },
@@ -934,8 +1025,10 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                       _selectedGroupId = null;
                       _selectedGroupName = null;
                       _selectedGroupMemberIds = [];
-                      if (_parsedResult != null && _parsedResult!.category == 'Quỹ nhóm') {
-                        _parsedResult = _parsedResult!.copyWith(category: 'Ăn uống', categoryKey: 'food');
+                      if (_parsedResult != null &&
+                          _parsedResult!.category == 'Quỹ nhóm') {
+                        _parsedResult = _parsedResult!
+                            .copyWith(category: 'Ăn uống', categoryKey: 'food');
                       }
                     });
                   },
@@ -947,13 +1040,16 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                       _selectedGroupMemberIds = [];
                       _selectedFriendUids.clear();
                       _selectedFriendUids.addAll(_closeFriendUids);
-                      if (_parsedResult != null && _parsedResult!.category == 'Quỹ nhóm') {
-                        _parsedResult = _parsedResult!.copyWith(category: 'Ăn uống', categoryKey: 'food');
+                      if (_parsedResult != null &&
+                          _parsedResult!.category == 'Quỹ nhóm') {
+                        _parsedResult = _parsedResult!
+                            .copyWith(category: 'Ăn uống', categoryKey: 'food');
                       }
                     });
                   },
                   onGroupSelected: (group) {
-                    final gId = (group['id'] ?? group['groupId'] ?? '').toString();
+                    final gId =
+                        (group['id'] ?? group['groupId'] ?? '').toString();
                     final gName = (group['name'] ?? 'Nhóm').toString();
                     final gMembers = (group['memberIds'] as List<dynamic>?)
                             ?.map((e) => e.toString())
@@ -984,8 +1080,10 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                         _selectedAudience = 'friends_custom';
                       }
 
-                      if (_parsedResult != null && _parsedResult!.category == 'Quỹ nhóm') {
-                        _parsedResult = _parsedResult!.copyWith(category: 'Ăn uống', categoryKey: 'food');
+                      if (_parsedResult != null &&
+                          _parsedResult!.category == 'Quỹ nhóm') {
+                        _parsedResult = _parsedResult!
+                            .copyWith(category: 'Ăn uống', categoryKey: 'food');
                       }
                     });
                   },
@@ -1115,7 +1213,8 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
               GestureDetector(
                 onTap: () => _openEditDialog(),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
                     color: catColor.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(10),
@@ -1149,7 +1248,8 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                 GestureDetector(
                   onTap: () => _openEditDialog(),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                     decoration: BoxDecoration(
                       color: Colors.amber.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(8),
@@ -1177,7 +1277,8 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                 )
               else if (parsed.isHighConfidence)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
                     color: AppColors.income.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
@@ -1206,7 +1307,8 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                 GestureDetector(
                   onTap: () => _openEditDialog(),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                     decoration: BoxDecoration(
                       color: Colors.amber.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
@@ -1260,14 +1362,16 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                   style: TextStyle(
                     fontSize: 16.5,
                     fontWeight: FontWeight.w900,
-                    color: parsed.type == 'income' ? AppColors.income : catColor,
+                    color:
+                        parsed.type == 'income' ? AppColors.income : catColor,
                   ),
                 )
               else
                 GestureDetector(
                   onTap: () => _openEditDialog(promptForAmount: true),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: Colors.redAccent.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
@@ -1278,7 +1382,8 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.add_circle_outline, size: 13, color: Colors.redAccent),
+                        const Icon(Icons.add_circle_outline,
+                            size: 13, color: Colors.redAccent),
                         const SizedBox(width: 4),
                         Text(
                           isEnUI ? 'Enter amount' : 'Nhập số tiền',
@@ -1329,7 +1434,8 @@ class _VoiceExpenseEditorSheet extends StatefulWidget {
   });
 
   @override
-  State<_VoiceExpenseEditorSheet> createState() => _VoiceExpenseEditorSheetState();
+  State<_VoiceExpenseEditorSheet> createState() =>
+      _VoiceExpenseEditorSheetState();
 }
 
 class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
@@ -1368,10 +1474,10 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
   }
 
   List<String> get _incomeCategories => const [
-    'Lương',
-    'Quà tặng',
-    'Khác',
-  ];
+        'Lương',
+        'Quà tặng',
+        'Khác',
+      ];
 
   @override
   void initState() {
@@ -1405,7 +1511,9 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
     if (widget.initial.amount > 0) {
       if (_selectedCurrency == 'USD') {
         initialAmountStr = widget.initial.amount.toStringAsFixed(
-            widget.initial.amount.truncateToDouble() == widget.initial.amount ? 0 : 2);
+            widget.initial.amount.truncateToDouble() == widget.initial.amount
+                ? 0
+                : 2);
       } else {
         final intVnd = widget.initial.amount.round();
         initialAmountStr = NumberFormat.decimalPattern('vi_VN').format(intVnd);
@@ -1466,24 +1574,20 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
     final currentText = _amountController.text.trim();
     double currentVal = 0;
     if (_selectedCurrency == 'USD') {
-      currentVal = double.tryParse(currentText.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
+      currentVal =
+          double.tryParse(currentText.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
       final newVal = currentVal + delta;
       _amountController.text = newVal.truncateToDouble() == newVal
           ? newVal.toStringAsFixed(0)
           : newVal.toStringAsFixed(2);
     } else {
-      currentVal = double.tryParse(currentText.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
+      currentVal =
+          double.tryParse(currentText.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
       final newVal = (currentVal + delta).round();
-      _amountController.text = NumberFormat.decimalPattern('vi_VN').format(newVal);
+      _amountController.text =
+          NumberFormat.decimalPattern('vi_VN').format(newVal);
     }
     setState(() {});
-  }
-
-  void _clearAmount() {
-    HapticFeedback.lightImpact();
-    setState(() {
-      _amountController.clear();
-    });
   }
 
   @override
@@ -1640,7 +1744,8 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
               bottom: !isKeyboardOpen,
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1652,7 +1757,8 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                         height: 4.5,
                         margin: const EdgeInsets.only(bottom: 12),
                         decoration: BoxDecoration(
-                          color: isDark ? Colors.white24 : const Color(0xFFD1D5DB),
+                          color:
+                              isDark ? Colors.white24 : const Color(0xFFD1D5DB),
                           borderRadius: BorderRadius.circular(99),
                         ),
                       ),
@@ -1663,7 +1769,9 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          isEnUI ? 'Edit Expense Details' : 'Chỉnh sửa thông tin chi tiêu',
+                          isEnUI
+                              ? 'Edit Expense Details'
+                              : 'Chỉnh sửa thông tin chi tiêu',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
@@ -1700,7 +1808,8 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                         color: cardBg,
                         borderRadius: BorderRadius.circular(22),
                         border: Border.all(
-                          color: typeThemeColor.withValues(alpha: isDark ? 0.35 : 0.25),
+                          color: typeThemeColor.withValues(
+                              alpha: isDark ? 0.35 : 0.25),
                           width: 1.5,
                         ),
                       ),
@@ -1750,11 +1859,16 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                                     return GestureDetector(
                                       onTap: () => _onCurrencyChanged(cur),
                                       child: AnimatedContainer(
-                                        duration: const Duration(milliseconds: 150),
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                        duration:
+                                            const Duration(milliseconds: 150),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 5),
                                         decoration: BoxDecoration(
-                                          color: isSelected ? primaryColor : Colors.transparent,
-                                          borderRadius: BorderRadius.circular(9),
+                                          color: isSelected
+                                              ? primaryColor
+                                              : Colors.transparent,
+                                          borderRadius:
+                                              BorderRadius.circular(9),
                                         ),
                                         child: Text(
                                           cur,
@@ -1781,7 +1895,8 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                             controller: _amountController,
                             autofocus: widget.autoFocusAmount,
                             textAlign: TextAlign.center,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
                             inputFormatters: [
                               if (_selectedCurrency == 'VND') ...[
                                 FilteringTextInputFormatter.digitsOnly,
@@ -1795,13 +1910,15 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                               letterSpacing: -0.5,
                             ),
                             decoration: InputDecoration(
-                              hintText: _selectedCurrency == 'USD' ? '0.00' : '0',
+                              hintText:
+                                  _selectedCurrency == 'USD' ? '0.00' : '0',
                               hintStyle: TextStyle(
                                 color: textSecondary.withValues(alpha: 0.35),
                                 fontSize: 32,
                                 fontWeight: FontWeight.w900,
                               ),
-                              suffixText: _selectedCurrency == 'USD' ? r'$' : '₫',
+                              suffixText:
+                                  _selectedCurrency == 'USD' ? r'$' : '₫',
                               suffixStyle: TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.w800,
@@ -1821,19 +1938,26 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                             alignment: WrapAlignment.center,
                             children: _selectedCurrency == 'USD'
                                 ? [
-                                    _buildQuickChip(r'+$5', () => _addQuickAmount(5), isDark),
-                                    _buildQuickChip(r'+$10', () => _addQuickAmount(10), isDark),
-                                    _buildQuickChip(r'+$20', () => _addQuickAmount(20), isDark),
-                                    _buildQuickChip(r'+$50', () => _addQuickAmount(50), isDark),
-                                    _buildQuickChip(isEnUI ? 'Clear' : 'Xoá', _clearAmount, isDark, isClear: true),
+                                    _buildQuickChip(r'+$5',
+                                        () => _addQuickAmount(5), isDark),
+                                    _buildQuickChip(r'+$10',
+                                        () => _addQuickAmount(10), isDark),
+                                    _buildQuickChip(r'+$20',
+                                        () => _addQuickAmount(20), isDark),
+                                    _buildQuickChip(r'+$50',
+                                        () => _addQuickAmount(50), isDark),
                                   ]
                                 : [
-                                    _buildQuickChip('+10k', () => _addQuickAmount(10000), isDark),
-                                    _buildQuickChip('+20k', () => _addQuickAmount(20000), isDark),
-                                    _buildQuickChip('+50k', () => _addQuickAmount(50000), isDark),
-                                    _buildQuickChip('+100k', () => _addQuickAmount(100000), isDark),
-                                    _buildQuickChip('+500k', () => _addQuickAmount(500000), isDark),
-                                    _buildQuickChip(isEnUI ? 'Clear' : 'Xoá', _clearAmount, isDark, isClear: true),
+                                    _buildQuickChip('+10k',
+                                        () => _addQuickAmount(10000), isDark),
+                                    _buildQuickChip('+20k',
+                                        () => _addQuickAmount(20000), isDark),
+                                    _buildQuickChip('+50k',
+                                        () => _addQuickAmount(50000), isDark),
+                                    _buildQuickChip('+100k',
+                                        () => _addQuickAmount(100000), isDark),
+                                    _buildQuickChip('+500k',
+                                        () => _addQuickAmount(500000), isDark),
                                   ],
                           ),
                         ],
@@ -1848,7 +1972,8 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white70 : const Color(0xFF4B5563),
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF4B5563),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -1861,7 +1986,9 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                       ),
                       decoration: InputDecoration(
                         isDense: true,
-                        hintText: isEnUI ? 'e.g. Lunch with team' : 'Ví dụ: Ăn trưa phở bò',
+                        hintText: isEnUI
+                            ? 'e.g. Lunch with team'
+                            : 'Ví dụ: Ăn trưa phở bò',
                         hintStyle: TextStyle(
                           color: textSecondary.withValues(alpha: 0.6),
                           fontWeight: FontWeight.w400,
@@ -1896,7 +2023,8 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                         ),
                         filled: true,
                         fillColor: inputBg,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide: BorderSide.none,
@@ -1922,7 +2050,9 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white70 : const Color(0xFF4B5563),
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF4B5563),
                           ),
                         ),
                         Text(
@@ -1940,7 +2070,10 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: (_selectedType == 'income' ? _incomeCategories : _expenseCategories).map((cat) {
+                      children: (_selectedType == 'income'
+                              ? _incomeCategories
+                              : _expenseCategories)
+                          .map((cat) {
                         final isSelected = cat == _selectedCategory;
                         final catColor = _colorForCategory(cat);
                         final catIcon = _iconForCategory(cat);
@@ -1954,14 +2087,19 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                           },
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 150),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? catColor.withValues(alpha: isDark ? 0.30 : 0.18)
-                                  : (isDark ? const Color(0xFF272B37) : const Color(0xFFEEF2F8)),
+                                  ? catColor.withValues(
+                                      alpha: isDark ? 0.30 : 0.18)
+                                  : (isDark
+                                      ? const Color(0xFF272B37)
+                                      : const Color(0xFFEEF2F8)),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: isSelected ? catColor : Colors.transparent,
+                                color:
+                                    isSelected ? catColor : Colors.transparent,
                                 width: 1.5,
                               ),
                               boxShadow: isSelected
@@ -1987,8 +2125,12 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                                   _localizedCategoryName(context, cat),
                                   style: TextStyle(
                                     fontSize: 13,
-                                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                    color: isSelected ? (isDark ? Colors.white : catColor) : textSecondary,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    color: isSelected
+                                        ? (isDark ? Colors.white : catColor)
+                                        : textSecondary,
                                   ),
                                 ),
                                 if (isSelected) ...[
@@ -2014,7 +2156,8 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white70 : const Color(0xFF4B5563),
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF4B5563),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -2063,7 +2206,8 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
                         });
                       },
                       onGroupSelected: (group) {
-                        final gId = (group['id'] ?? group['groupId'] ?? '').toString();
+                        final gId =
+                            (group['id'] ?? group['groupId'] ?? '').toString();
                         final gName = (group['name'] ?? 'Nhóm').toString();
                         final gMembers = (group['memberIds'] as List<dynamic>?)
                                 ?.map((e) => e.toString())
@@ -2152,11 +2296,13 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
         setState(() {
           _selectedType = type;
           if (type == 'expense') {
-            if (_selectedCategory != 'Khác' && !_expenseCategories.contains(_selectedCategory)) {
+            if (_selectedCategory != 'Khác' &&
+                !_expenseCategories.contains(_selectedCategory)) {
               _selectedCategory = _expenseCategories.first;
             }
           } else {
-            if (_selectedCategory != 'Khác' && !_incomeCategories.contains(_selectedCategory)) {
+            if (_selectedCategory != 'Khác' &&
+                !_incomeCategories.contains(_selectedCategory)) {
               _selectedCategory = _incomeCategories.first;
             }
           }
@@ -2183,20 +2329,18 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
     );
   }
 
-  Widget _buildQuickChip(String label, VoidCallback onTap, bool isDark, {bool isClear = false}) {
+  Widget _buildQuickChip(String label, VoidCallback onTap, bool isDark) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: isClear
-              ? Colors.redAccent.withValues(alpha: 0.12)
-              : (isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0)),
+          color: (isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : const Color(0xFFE2E8F0)),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: isClear
-                ? Colors.redAccent.withValues(alpha: 0.3)
-                : Colors.transparent,
+            color: Colors.transparent,
             width: 1,
           ),
         ),
@@ -2205,9 +2349,7 @@ class _VoiceExpenseEditorSheetState extends State<_VoiceExpenseEditorSheet> {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: isClear
-                ? Colors.redAccent
-                : (isDark ? Colors.white70 : const Color(0xFF475569)),
+            color: (isDark ? Colors.white70 : const Color(0xFF475569)),
           ),
         ),
       ),
@@ -2261,7 +2403,9 @@ class _AudienceSelectorRow extends StatelessWidget {
     final primaryColor = AppColors.primaryBlue;
 
     final isPrivateSelected = selectedAudience == 'private';
-    final isAllSelected = selectedAudience == 'friends' && selectedFriendUids.isEmpty && selectedGroupId == null;
+    final isAllSelected = selectedAudience == 'friends' &&
+        selectedFriendUids.isEmpty &&
+        selectedGroupId == null;
     final isCloseFriendsSelected = selectedAudience == 'close_friends';
 
     final displayedFriends = friends;
@@ -2283,7 +2427,9 @@ class _AudienceSelectorRow extends StatelessWidget {
               size: 24,
               color: isPrivateSelected
                   ? (isDark ? Colors.white : primaryColor)
-                  : (isDark ? const Color(0xFF8E95A5) : const Color(0xFF6B7280)),
+                  : (isDark
+                      ? const Color(0xFF8E95A5)
+                      : const Color(0xFF6B7280)),
             ),
             isDark: isDark,
             primaryColor: primaryColor,
@@ -2300,7 +2446,9 @@ class _AudienceSelectorRow extends StatelessWidget {
               size: 26,
               color: isAllSelected
                   ? (isDark ? Colors.white : primaryColor)
-                  : (isDark ? const Color(0xFF8E95A5) : const Color(0xFF6B7280)),
+                  : (isDark
+                      ? const Color(0xFF8E95A5)
+                      : const Color(0xFF6B7280)),
             ),
             isDark: isDark,
             primaryColor: primaryColor,
@@ -2329,7 +2477,8 @@ class _AudienceSelectorRow extends StatelessWidget {
             _buildGroupItem(
               group: group,
               isSelected: selectedAudience == 'group' &&
-                  (group['id'] ?? group['groupId'] ?? '').toString() == selectedGroupId,
+                  (group['id'] ?? group['groupId'] ?? '').toString() ==
+                      selectedGroupId,
               onTap: () => onGroupSelected(group),
               isDark: isDark,
               primaryColor: primaryColor,
@@ -2341,8 +2490,10 @@ class _AudienceSelectorRow extends StatelessWidget {
             const SizedBox(width: 14),
             _buildFriendItem(
               friend: friend,
-              isCloseFriend: closeFriendUids.contains((friend['uid'] ?? '').toString()),
-              isSelected: selectedFriendUids.contains((friend['uid'] ?? '').toString()),
+              isCloseFriend:
+                  closeFriendUids.contains((friend['uid'] ?? '').toString()),
+              isSelected:
+                  selectedFriendUids.contains((friend['uid'] ?? '').toString()),
               onTap: () => onFriendToggled(friend),
               isDark: isDark,
               primaryColor: primaryColor,
@@ -2378,8 +2529,12 @@ class _AudienceSelectorRow extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: isSelected
-                  ? (isDark ? primaryColor.withValues(alpha: 0.22) : primaryColor.withValues(alpha: 0.12))
-                  : (isDark ? const Color(0xFF262B38) : const Color(0xFFE9ECF2)),
+                  ? (isDark
+                      ? primaryColor.withValues(alpha: 0.22)
+                      : primaryColor.withValues(alpha: 0.12))
+                  : (isDark
+                      ? const Color(0xFF262B38)
+                      : const Color(0xFFE9ECF2)),
               border: Border.all(
                 color: isSelected ? primaryColor : Colors.transparent,
                 width: 2.8,
@@ -2427,7 +2582,8 @@ class _AudienceSelectorRow extends StatelessWidget {
     required Color primaryColor,
   }) {
     final groupName = (group['name'] ?? 'Nhóm').toString();
-    final groupColor = _parseHexColor(group['color'] as String? ?? group['colorHex'] as String?);
+    final groupColor = _parseHexColor(
+        group['color'] as String? ?? group['colorHex'] as String?);
     final textSecondary = isDark ? Colors.white60 : const Color(0xFF6B7280);
 
     return GestureDetector(
@@ -2501,7 +2657,8 @@ class _AudienceSelectorRow extends StatelessWidget {
     final name = (friend['name'] ?? '').toString().trim();
     final username = (friend['username'] ?? '').toString().trim();
     final avatarUrl = (friend['avatarUrl'] ?? '').toString().trim();
-    final displayName = name.isNotEmpty ? name : (username.isNotEmpty ? username : 'User');
+    final displayName =
+        name.isNotEmpty ? name : (username.isNotEmpty ? username : 'User');
     final textSecondary = isDark ? Colors.white60 : const Color(0xFF6B7280);
 
     final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : '?';
@@ -2546,7 +2703,8 @@ class _AudienceSelectorRow extends StatelessWidget {
                           width: 46,
                           height: 46,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _buildFallbackInitial(initial, isDark),
+                          errorBuilder: (_, __, ___) =>
+                              _buildFallbackInitial(initial, isDark),
                         )
                       : _buildFallbackInitial(initial, isDark),
                 ),

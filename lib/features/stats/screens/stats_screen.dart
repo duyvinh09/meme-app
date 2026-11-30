@@ -16,6 +16,7 @@ import '../widgets/transaction_map_panel.dart';
 import '../widgets/monthly_comparison_card.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
+import '../../../core/constants/app_text_styles.dart';
 import '../../../core/extensions/localization_extension.dart';
 import '../../../core/utils/budget_name_localizer.dart';
 
@@ -881,24 +882,9 @@ class _StatsScreenState extends State<StatsScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(bottom: 18),
-                    child: Row(
-                      children: [
-                        _TopCircleButton(
-                          icon: Icons.bar_chart_rounded,
-                          palette: palette,
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Text(
-                            context.l10n.statsTitle,
-                            style: TextStyle(
-                              color: palette.textPrimary,
-                              fontSize: 28,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      context.l10n.statsTitle,
+                      style: AppTextStyles.pageTitle(context),
                     ),
                   ),
                   _RowSegment(
@@ -3162,34 +3148,6 @@ class _DetailCategoryTile extends StatelessWidget {
   }
 }
 
-class _TopCircleButton extends StatelessWidget {
-  final IconData icon;
-  final _StatsPalette palette;
-
-  const _TopCircleButton({
-    required this.icon,
-    required this.palette,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: palette.topButtonBg,
-        border: Border.all(color: palette.topButtonBorder),
-      ),
-      child: Icon(
-        icon,
-        color: palette.textPrimary,
-        size: 22,
-      ),
-    );
-  }
-}
-
 class _StatsPalette {
   final Color background;
   final Color cardBackground;
@@ -3198,8 +3156,6 @@ class _StatsPalette {
   final Color innerTileBorder;
   final Color textPrimary;
   final Color textSecondary;
-  final Color topButtonBg;
-  final Color topButtonBorder;
 
   const _StatsPalette({
     required this.background,
@@ -3209,8 +3165,6 @@ class _StatsPalette {
     required this.innerTileBorder,
     required this.textPrimary,
     required this.textSecondary,
-    required this.topButtonBg,
-    required this.topButtonBorder,
   });
 
   factory _StatsPalette.of(BuildContext context) {
@@ -3222,8 +3176,6 @@ class _StatsPalette {
       innerTileBorder: AppColors.innerBorder(context),
       textPrimary: AppColors.textPrimary(context),
       textSecondary: AppColors.textSecondary(context),
-      topButtonBg: AppColors.card(context),
-      topButtonBorder: AppColors.border(context),
     );
   }
 }

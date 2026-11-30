@@ -36,6 +36,9 @@ class FakeProfile extends ChangeNotifier implements ProfileController {
 
 class FakeCamera extends CameraPlatform {
   int created = 0;
+  int preparations = 0;
+  int videoStarts = 0;
+  Completer<void>? videoStartGate;
   final disposed = <int>[];
   Completer<void>? initializationGate;
   final initialized = StreamController<CameraInitializedEvent>.broadcast();
@@ -76,6 +79,21 @@ class FakeCamera extends CameraPlatform {
   Future<void> setZoomLevel(int cameraId, double zoom) async {}
   @override
   Future<void> setFlashMode(int cameraId, FlashMode mode) async {}
+  @override
+  Future<void> prepareForVideoRecording() async {
+    preparations++;
+  }
+
+  @override
+  Future<void> startVideoCapturing(VideoCaptureOptions options) async {
+    videoStarts++;
+    await videoStartGate?.future;
+  }
+
+  @override
+  Future<XFile> stopVideoRecording(int cameraId) async =>
+      XFile('recording.mp4');
+
   @override
   Future<void> dispose(int cameraId) async {
     disposed.add(cameraId);
@@ -127,6 +145,33 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
+
+  testWidgets('Video reuses preparation and clears the busy state at start',
+      (tester) async {
+    await mount(tester);
+    unawaited(navigator.currentState!
+        .push(MaterialPageRoute<void>(builder: (_) => const CameraScreen())));
+    await flush(tester);
+    await tester.tap(find.bySemanticsLabel('Video'));
+    await tester.pump();
+    expect(camera.preparations, 1);
+    camera.videoStartGate = Completer<void>();
+    final shutter = find.byKey(const ValueKey('camera-shutter'));
+    tester.widget<GestureDetector>(shutter).onTapDown!(TapDownDetails());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(camera.videoStarts, 1);
+    expect(camera.preparations, 1);
+    expect(find.bySemanticsLabel('Preparing to record'), findsOneWidget);
+    camera.videoStartGate!.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(find.bySemanticsLabel('Preparing to record'), findsNothing);
+    navigator.currentState!.pop();
+    await flush(tester);
+    expect(camera.created, 1);
+    expect(tester.takeException(), isNull);
+  }, semanticsEnabled: true);
 
   testWidgets('Camera opens only on capture, releases on preview and home',
       (tester) async {

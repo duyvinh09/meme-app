@@ -26,6 +26,16 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.duyvinh09.memeapp/maps")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "isConfigured") {
+                    val metadata = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData
+                    result.success(!metadata?.getString("com.google.android.geo.API_KEY").isNullOrBlank())
+                } else {
+                    result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ICON_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getCurrentIcon" -> {

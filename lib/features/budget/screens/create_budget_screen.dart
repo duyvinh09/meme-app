@@ -661,7 +661,14 @@ class _CreateBudgetTopBar extends StatelessWidget {
         children: [
           SizedBox(
             width: backButtonWidth,
-            child: IconButton(
+            child: Center(
+                child: IconButton(
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(backButtonWidth),
+                backgroundColor: AppColors.card(context),
+                shape: CircleBorder(
+                    side: BorderSide(color: AppColors.border(context))),
+              ),
               tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               icon: Icon(
                 Icons.arrow_back_ios_new_rounded,
@@ -672,7 +679,7 @@ class _CreateBudgetTopBar extends StatelessWidget {
                 HapticFeedback.lightImpact();
                 onCancel();
               },
-            ),
+            )),
           ),
           Expanded(
               child: Text(

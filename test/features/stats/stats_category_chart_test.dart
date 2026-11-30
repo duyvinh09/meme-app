@@ -23,6 +23,31 @@ const _expenses = {
 };
 
 void main() {
+  testWidgets(
+      'Map distinguishes invalid coordinates from missing Android setup',
+      (tester) async {
+    const channel = MethodChannel('com.duyvinh09.memeapp/maps');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (_) async => false,
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+    final stats = _Stats([
+      _expense('Food', 100, DateTime.now())
+          .copyWith(latitude: 91, longitude: 10),
+    ]);
+    await _ChartRobot.mount(tester,
+        width: 360, textScale: 1, controller: stats);
+    await tester.tap(find.text('Map'));
+    await tester.pumpAndSettle();
+    expect(find.text('No map data yet'), findsOneWidget);
+    stats.replaceTransactions([
+      stats.transactions.single.copyWith(latitude: 10.77, longitude: 106.7),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Map setup is missing'), findsOneWidget);
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
     await (FontLoader('ProximaSoft')
@@ -211,15 +236,18 @@ class _ChartRobot {
     required double textScale,
     Map<String, double> expenses = _expenses,
     ThemeData? theme,
+    _Stats? controller,
   }) async {
     await tester.binding.setSurfaceSize(Size(width, 1700));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final now = DateTime.now();
-    final stats = _Stats([
-      for (final entry in expenses.entries)
-        _expense(entry.key, entry.value, now),
-      _expense('Previous month only', 80, DateTime(now.year, now.month - 1)),
-    ]);
+    final stats = controller ??
+        _Stats([
+          for (final entry in expenses.entries)
+            _expense(entry.key, entry.value, now),
+          _expense(
+              'Previous month only', 80, DateTime(now.year, now.month - 1)),
+        ]);
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -299,6 +327,9 @@ class _Auth extends ChangeNotifier implements AuthController {
 
 class _Profile extends ChangeNotifier implements ProfileController {
   @override
+  ThemeMode get themeMode => ThemeMode.system;
+
+  @override
   String get currency => 'VND';
 
   @override
@@ -310,6 +341,11 @@ class _Stats extends ChangeNotifier implements StatsController {
 
   @override
   List<TransactionModel> transactions;
+
+  void replaceTransactions(List<TransactionModel> value) {
+    transactions = value;
+    notifyListeners();
+  }
 
   @override
   bool get isLoading => false;

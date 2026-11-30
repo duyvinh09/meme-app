@@ -24,11 +24,11 @@ class ReceiptReveal extends StatelessWidget {
       overlap: 6,
       child: Container(
         width: double.infinity,
-        margin: const EdgeInsets.symmetric(horizontal: 14),
+        margin: const EdgeInsets.symmetric(horizontal: 9),
         padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
         decoration: BoxDecoration(
           color: background,
-          border: Border.all(color: border),
+          border: Border.all(color: border, width: 1.25),
           borderRadius: const BorderRadius.vertical(
             top: Radius.circular(8),
             bottom: Radius.circular(18),

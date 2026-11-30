@@ -1,8 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meme_app/core/theme/app_theme.dart';
+import 'package:meme_app/features/home/widgets/balance_card.dart';
 import 'package:meme_app/features/home/widgets/home_header_backdrop.dart';
+import 'package:meme_app/features/profile/controllers/profile_controller.dart';
+import 'package:meme_app/l10n/generated/app_localizations.dart';
+import 'package:provider/provider.dart';
 
 void main() {
+  for (final brightness in Brightness.values) {
+    testWidgets('Home action borders are visible in ${brightness.name} mode',
+        (tester) async {
+      await tester.pumpWidget(ChangeNotifierProvider<ProfileController>(
+        create: (_) => _BalanceProfile(),
+        child: MaterialApp(
+          theme: brightness == Brightness.dark
+              ? AppTheme.darkTheme
+              : ThemeData.light(),
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const Scaffold(body: BalanceCard(transactions: [])),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final search = find.byIcon(Icons.search_rounded);
+      final button = find
+          .ancestor(
+              of: search,
+              matching: find.byWidgetPredicate((widget) =>
+                  widget is Container &&
+                  (widget.decoration as BoxDecoration?)?.shape ==
+                      BoxShape.circle))
+          .first;
+      final decoration =
+          tester.widget<Container>(button).decoration! as BoxDecoration;
+      final border = decoration.border! as Border;
+      expect(tester.getSize(button), const Size.square(38));
+      expect(border.top.width, 1);
+      expect(border.top.color, isNot(decoration.color));
+    });
+  }
   testWidgets('Header tint follows scroll distance in both directions',
       (tester) async {
     final scroll = ScrollController();
@@ -39,4 +77,12 @@ void main() {
     expect(await tintAt(50), greaterThan(midpoint));
     expect(await tintAt(0), 0);
   });
+}
+
+class _BalanceProfile extends ChangeNotifier implements ProfileController {
+  @override
+  String get currency => 'VND';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -25,13 +25,47 @@ import '../widgets/budget_progress_row.dart';
 import 'budget_history_screen.dart';
 
 class BudgetScreen extends StatefulWidget {
-  const BudgetScreen({super.key});
+  const BudgetScreen({super.key, this.isActive = true});
+  final bool isActive;
 
   @override
   State<BudgetScreen> createState() => _BudgetScreenState();
 }
 
-class _BudgetScreenState extends State<BudgetScreen> {
+class _BudgetScreenState extends State<BudgetScreen>
+    with TickerProviderStateMixin {
+  static const _fillDuration = Duration(milliseconds: 420);
+  late final _topicFill =
+      AnimationController(vsync: this, duration: _fillDuration);
+  late final _overviewFill =
+      AnimationController(vsync: this, duration: _fillDuration);
+  bool _entryPending = true;
+
+  @override
+  void didUpdateWidget(BudgetScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      _entryPending = true;
+      _topicFill.reset();
+      _overviewFill.reset();
+    }
+  }
+
+  void _playFill(AnimationController fill) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      fill.value = 1;
+    } else {
+      fill.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _topicFill.dispose();
+    _overviewFill.dispose();
+    super.dispose();
+  }
+
   bool loaded = false;
   bool isOverviewExpanded = false;
   bool _themesExpanded = true;
@@ -70,6 +104,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _topicFill.value = 1;
+      _overviewFill.value = 1;
+    }
 
     if (!loaded) {
       final uid = context.read<AuthController>().user?.uid;
@@ -645,6 +683,17 @@ class _BudgetScreenState extends State<BudgetScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final budget = context.watch<BudgetController>();
+    if (_entryPending &&
+        widget.isActive &&
+        !budget.isLoading &&
+        budget.budgets.isNotEmpty) {
+      _entryPending = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !widget.isActive) return;
+        _playFill(_topicFill);
+        if (isOverviewExpanded) _playFill(_overviewFill);
+      });
+    }
     final currency = context.watch<ProfileController>().currency;
     final uid = context.read<AuthController>().user?.uid;
 
@@ -694,6 +743,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   const SizedBox(height: 16),
                   _BudgetOverviewTheme(
                       child: _BudgetOverviewCard(
+                    fill: _overviewFill,
                     userName: context.watch<ProfileController>().user?.name,
                     dateOfBirth:
                         context.watch<ProfileController>().user?.dateOfBirth,
@@ -717,6 +767,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     onToggleExpanded: () {
                       setState(() {
                         isOverviewExpanded = !isOverviewExpanded;
+                        if (isOverviewExpanded) _playFill(_overviewFill);
                       });
                     },
                     items: topBudgetItems.take(2).map((item) {
@@ -800,6 +851,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           _themesExpanded || _openThemeId == item.id;
                       final isLast = item.id == budget.budgets.last.id;
                       Widget buildCard(bool joined) => _BudgetItemCard(
+                            fill: _topicFill,
                             key: ValueKey(item.id),
                             expanded: expanded,
                             joined: joined,
@@ -979,6 +1031,7 @@ class _BudgetOverviewTheme extends StatelessWidget {
 }
 
 class _BudgetOverviewCard extends StatelessWidget {
+  final Animation<double> fill;
   final String? userName;
   final DateTime? dateOfBirth;
   final String totalSpentText;
@@ -993,6 +1046,7 @@ class _BudgetOverviewCard extends StatelessWidget {
   final List<_BudgetOverviewItemData> items;
 
   const _BudgetOverviewCard({
+    required this.fill,
     this.userName,
     this.dateOfBirth,
     required this.totalSpentText,
@@ -1011,7 +1065,6 @@ class _BudgetOverviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final isEnglish = Localizations.localeOf(context).languageCode == 'en';
-    final percentText = '${(percent * 100).round()}%';
     final now = DateTime.now();
     final validThru =
         '${now.month.toString().padLeft(2, '0')}/${(now.year % 100).toString().padLeft(2, '0')}';
@@ -1026,125 +1079,136 @@ class _BudgetOverviewCard extends StatelessWidget {
         ReceiptReveal(
           expanded: isExpanded,
           background: AppColors.card(context),
-          border: AppColors.innerBorder(context),
-          child: Column(
-            children: [
-              SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      Text(
-                        percentText,
-                        style: TextStyle(
-                          color: percent >= 1.0
+          border: Color.lerp(AppColors.border(context),
+              AppColors.textSecondary(context), 0.26)!,
+          child: AnimatedBuilder(
+              animation: fill,
+              builder: (context, _) {
+                final fraction = Curves.easeOutCubic.transform(fill.value);
+                final shown = percent * fraction;
+                return Column(
+                  children: [
+                    SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            Text(
+                              '${(shown * 100).round()}%',
+                              style: TextStyle(
+                                color: percent >= 1.0
+                                    ? AppColors.expense
+                                    : AppColors.primaryBlue,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              l10n.budgetOverview,
+                              textAlign: TextAlign.end,
+                              style: AppTextStyles.cardTitle(context).copyWith(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        )),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: shown.clamp(0.0, 1.0).toDouble(),
+                        minHeight: 6,
+                        backgroundColor: AppColors.surface(context),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          percent >= 1
                               ? AppColors.expense
                               : AppColors.primaryBlue,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      Text(
-                        l10n.budgetOverview,
-                        textAlign: TextAlign.end,
-                        style: AppTextStyles.cardTitle(context).copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  )),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: LinearProgressIndicator(
-                  value: percent.clamp(0.0, 1.0).toDouble(),
-                  minHeight: 6,
-                  backgroundColor: AppColors.surface(context),
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    percent >= 1 ? AppColors.expense : AppColors.primaryBlue,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _OverviewMiniInfo(
-                      icon: Icons.north_east_rounded,
-                      text: totalLimitText,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _OverviewMiniInfo(
-                      icon: Icons.spa_rounded,
-                      text: totalRemainingText,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: (overBudgetCount > 0
-                              ? AppColors.expense
-                              : AppColors.income)
-                          .withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-                    ),
-                    child: Row(
+                    const SizedBox(height: 12),
+                    Row(
                       children: [
-                        Icon(
-                          overBudgetCount > 0
-                              ? Icons.warning_amber_rounded
-                              : Icons.check_circle_rounded,
-                          color: overBudgetCount > 0
-                              ? AppColors.expense
-                              : AppColors.income,
-                          size: 15,
+                        Expanded(
+                          child: _OverviewMiniInfo(
+                            icon: Icons.north_east_rounded,
+                            text: totalLimitText,
+                          ),
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          overBudgetCount > 0
-                              ? '$overBudgetCount'
-                              : '$safeBudgetCount',
-                          style: TextStyle(
-                            color: overBudgetCount > 0
-                                ? AppColors.expense
-                                : AppColors.income,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _OverviewMiniInfo(
+                            icon: Icons.spa_rounded,
+                            text: totalRemainingText,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (overBudgetCount > 0
+                                    ? AppColors.expense
+                                    : AppColors.income)
+                                .withValues(alpha: 0.12),
+                            borderRadius:
+                                BorderRadius.circular(AppSizes.radiusPill),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                overBudgetCount > 0
+                                    ? Icons.warning_amber_rounded
+                                    : Icons.check_circle_rounded,
+                                color: overBudgetCount > 0
+                                    ? AppColors.expense
+                                    : AppColors.income,
+                                size: 15,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                overBudgetCount > 0
+                                    ? '$overBudgetCount'
+                                    : '$safeBudgetCount',
+                                style: TextStyle(
+                                  color: overBudgetCount > 0
+                                      ? AppColors.expense
+                                      : AppColors.income,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-              if (items.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Divider(
-                  color: AppColors.innerBorder(context),
-                  height: 1,
-                ),
-                const SizedBox(height: 12),
-                Column(
-                  children: items.map((item) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _BudgetOverviewMiniItem(item: item),
-                    );
-                  }).toList(),
-                ),
-              ],
-            ],
-          ),
+                    if (items.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Divider(
+                        color: AppColors.innerBorder(context),
+                        height: 1,
+                      ),
+                      const SizedBox(height: 12),
+                      Column(
+                        children: items.map((item) {
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _BudgetOverviewMiniItem(
+                                item: item, fraction: fraction),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ],
+                );
+              }),
         ),
         Stack(
           clipBehavior: Clip.none,
@@ -1306,13 +1370,10 @@ class _BudgetOverviewCard extends StatelessWidget {
                           ? AppColors.darkBorder
                           : const Color(0xFF162B44),
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.22),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      border: Border.all(
+                        color: AppColors.textSecondary(context),
+                        width: 1.5,
+                      ),
                     ),
                     child: AnimatedRotation(
                       turns: isExpanded ? 0.125 : 0,
@@ -1596,9 +1657,11 @@ class _BudgetTopicIcon extends StatelessWidget {
 }
 
 class _BudgetOverviewMiniItem extends StatelessWidget {
+  final double fraction;
   final _BudgetOverviewItemData item;
 
   const _BudgetOverviewMiniItem({
+    required this.fraction,
     required this.item,
   });
 
@@ -1656,7 +1719,7 @@ class _BudgetOverviewMiniItem extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(999),
                 child: LinearProgressIndicator(
-                  value: item.percent,
+                  value: item.percent * fraction,
                   minHeight: 4,
                   backgroundColor: AppColors.surface(context),
                   valueColor: AlwaysStoppedAnimation<Color>(progressColor),
@@ -1687,7 +1750,7 @@ class _BudgetOverviewMiniItem extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                '${item.limitText} • ${(item.percent * 100).round()}%',
+                '${item.limitText} • ${(item.percent * fraction * 100).round()}%',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.right,
@@ -1707,6 +1770,7 @@ class _BudgetOverviewMiniItem extends StatelessWidget {
 }
 
 class _BudgetItemCard extends StatelessWidget {
+  final Animation<double> fill;
   final bool expanded;
   final bool joined;
   final VoidCallback? onHeaderTap;
@@ -1724,6 +1788,7 @@ class _BudgetItemCard extends StatelessWidget {
   final VoidCallback? onEdit;
 
   const _BudgetItemCard({
+    required this.fill,
     super.key,
     required this.expanded,
     required this.joined,
@@ -1771,13 +1836,7 @@ class _BudgetItemCard extends StatelessWidget {
       curve: Curves.easeOutCubic,
       padding: EdgeInsets.only(bottom: expanded || isLast ? 10 : 0),
       child: Stack(clipBehavior: Clip.none, children: [
-        AnimatedPositioned(
-          duration: duration,
-          curve: Curves.easeOutCubic,
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: expanded || isLast ? 0 : -20,
+        Positioned.fill(
           child: DecoratedBox(
               decoration: BoxDecoration(
             color: AppColors.card(context),
@@ -1789,7 +1848,6 @@ class _BudgetItemCard extends StatelessWidget {
                 0.2,
               )!,
               width: 1.25,
-              strokeAlign: BorderSide.strokeAlignCenter,
             ),
           )),
         ),
@@ -1867,8 +1925,13 @@ class _BudgetItemCard extends StatelessWidget {
                       children: [
                         Padding(
                             padding: const EdgeInsets.only(right: 10),
-                            child: BudgetProgressRow(
-                                ratio: percent, color: color)),
+                            child: AnimatedBuilder(
+                                animation: fill,
+                                builder: (_, __) => BudgetProgressRow(
+                                    ratio: percent *
+                                        Curves.easeOutCubic
+                                            .transform(fill.value),
+                                    color: color))),
                         Row(
                           children: [
                             Expanded(

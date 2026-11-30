@@ -448,7 +448,6 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen>
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
                 child: _CategoriesHeader(
                   title: context.l10n.manageCategories,
-                  totalCount: currentTotalCount,
                   onBack: () {
                     HapticFeedback.lightImpact();
                     Navigator.pop(context);
@@ -599,12 +598,10 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen>
 
 class _CategoriesHeader extends StatelessWidget {
   final String title;
-  final int totalCount;
   final VoidCallback onBack;
 
   const _CategoriesHeader({
     required this.title,
-    required this.totalCount,
     required this.onBack,
   });
 
@@ -618,29 +615,15 @@ class _CategoriesHeader extends StatelessWidget {
         ),
         const SizedBox(width: 14),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.pageTitle(context).copyWith(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                context.l10n.totalCategoriesCount(totalCount),
-                style: AppTextStyles.caption(context).copyWith(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary(context),
-                ),
-              ),
-            ],
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.pageTitle(context).copyWith(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.3,
+            ),
           ),
         ),
       ],

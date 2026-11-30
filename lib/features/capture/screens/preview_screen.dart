@@ -512,7 +512,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
     }
     final request = ++_imageCategoryRequest;
     final originalType = type;
-    setState(() => _isAiClassifying = true);
+    setState(() {
+      categoryOpen = false;
+      _isAiClassifying = true;
+    });
     try {
       final AiCategoryResult result;
       if (photobooth != null) {
@@ -868,23 +871,14 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   String _suggestCaption() => _setCaption(
-        GenZCaptionService.instance
-            .getDefaultCaption(_captionCategory, _captionLanguage),
+        GenZCaptionService.instance.getDefaultCaption(
+            _captionCategory, _captionLanguage, captionController.text),
         suggested: true,
       );
 
   void _onCaptionWandPressed() {
     _closeCalculatorKeypad();
-    final text = captionController.text;
-    if (text.trim().isEmpty) {
-      _suggestCaption();
-      return;
-    }
-    _setCaption(
-      GenZCaptionService.instance
-          .transformToGenZ(text, _captionCategory, _captionLanguage),
-      suggested: _captionSuggested,
-    );
+    _suggestCaption();
   }
 
   void _setCategory(String value) {
@@ -1945,12 +1939,14 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       GestureDetector(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          setState(() {
-                            categoryOpen = !categoryOpen;
-                          });
-                        },
+                        onTap: _isAiClassifying
+                            ? null
+                            : () {
+                                HapticFeedback.selectionClick();
+                                setState(() {
+                                  categoryOpen = !categoryOpen;
+                                });
+                              },
                         child: ClipRRect(
                           borderRadius:
                               BorderRadius.circular(AppSizes.radiusPill),
@@ -1979,44 +1975,54 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                   ),
                                 ],
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    currentCategoryIcon,
-                                    color: currentCategoryColor,
-                                    size: 16,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      maxWidth: previewSize * 0.52,
-                                    ),
-                                    child: Text(
-                                      _isAiClassifying
-                                          ? context.l10n.aiAnalyzing
-                                          : _localizedCategoryLabel(category),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  AnimatedRotation(
-                                    turns: categoryOpen ? 0.5 : 0.0,
-                                    duration: const Duration(milliseconds: 180),
-                                    curve: Curves.easeOut,
-                                    child: const Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ),
+                              child: PreviewCategoryScanSlot(
+                                request: _imageCategoryRequest,
+                                entries: [
+                                  if (_isAiClassifying)
+                                    for (final entry in categoryMeta.entries)
+                                      if (entry.key != 'Quỹ nhóm')
+                                        (
+                                          entry.value['icon'] as IconData,
+                                          _localizedCategoryLabel(entry.key)
+                                        ),
                                 ],
+                                selection: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        currentCategoryIcon,
+                                        color: currentCategoryColor,
+                                        size: 16,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxWidth: previewSize * 0.52,
+                                        ),
+                                        child: Text(
+                                          _localizedCategoryLabel(category),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      AnimatedRotation(
+                                        turns: categoryOpen ? 0.5 : 0.0,
+                                        duration:
+                                            const Duration(milliseconds: 180),
+                                        curve: Curves.easeOut,
+                                        child: const Icon(
+                                          Icons.keyboard_arrow_down_rounded,
+                                          color: Colors.white,
+                                          size: 20,
+                                        ),
+                                      ),
+                                    ]),
                               ),
                             ),
                           ),
@@ -3168,8 +3174,8 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                           tooltip:
                               Localizations.localeOf(context).languageCode ==
                                       'en'
-                                  ? 'Suggest or rewrite caption'
-                                  : 'Gợi ý hoặc viết lại caption',
+                                  ? 'Suggest a caption'
+                                  : 'Gợi ý caption',
                           onPressed: widget.onSuggestCaption,
                         ),
                         hintStyle: TextStyle(
@@ -3195,6 +3201,94 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class PreviewCategoryScanSlot extends StatelessWidget {
+  const PreviewCategoryScanSlot(
+      {super.key,
+      required this.request,
+      required this.entries,
+      required this.selection});
+  final int request;
+  final List<(IconData, String)> entries;
+  final Widget selection;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(alignment: Alignment.center, children: [
+      // The manual selector sets the pill dimensions, even during inference.
+      Visibility(
+          visible: entries.isEmpty,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: selection),
+      if (entries.isNotEmpty)
+        Positioned.fill(
+            child: _CategoryScanIndicator(
+                key: ValueKey(request), entries: entries)),
+    ]);
+  }
+}
+
+class _CategoryScanIndicator extends StatefulWidget {
+  const _CategoryScanIndicator({super.key, required this.entries});
+  final List<(IconData, String)> entries;
+
+  @override
+  State<_CategoryScanIndicator> createState() => _CategoryScanIndicatorState();
+}
+
+class _CategoryScanIndicatorState extends State<_CategoryScanIndicator> {
+  int _index = 0;
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 430), (_) {
+      setState(() => _index = (_index + 1) % widget.entries.length);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, label) = widget.entries[_index];
+    return Semantics(
+      label: context.l10n.aiAnalyzing,
+      liveRegion: true,
+      child: ExcludeSemantics(
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey(label),
+          tween: Tween(begin: 0.55, end: 1),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 120),
+          builder: (_, opacity, child) =>
+              Opacity(opacity: opacity, child: child),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 16, color: Colors.white70),
+              const SizedBox(width: 8),
+              Text(label,
+                  maxLines: 1,
+                  style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white70)),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

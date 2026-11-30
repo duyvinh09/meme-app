@@ -682,6 +682,7 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 }
 
                 final metrics = notification.metrics;
+                if (metrics.axis != Axis.vertical) return false;
                 final isAtTop = metrics.pixels <= metrics.minScrollExtent ||
                     metrics.extentBefore <= 0;
 
@@ -707,6 +708,12 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     }
                   }
                 }
+                if (isNavbarCollapsed &&
+                    notification is ScrollUpdateNotification) {
+                  // The banner travels 80 logical pixels between its two docks.
+                  PostPublishingService.instance.bannerDockProgress.value =
+                      (metrics.extentBefore / 80).clamp(0.0, 1.0);
+                }
                 return false;
               },
               child: IndexedStack(
@@ -715,7 +722,7 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   HomeScreen(isActive: index == 0),
                   const StatsScreen(),
                   FeedScreen(isActive: index == 2),
-                  const BudgetScreen(),
+                  BudgetScreen(isActive: index == 3),
                   const ProfileScreen(),
                 ],
               ),

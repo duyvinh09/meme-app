@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:camera/camera.dart';
@@ -245,6 +246,9 @@ class _CameraScreenState extends State<CameraScreen>
   bool _billScanning = false;
 
   bool _isRecordingVideo = false;
+  Future<void>? _startingVideo;
+  CameraController? _preparedController;
+  Future<void>? _videoPreparation;
   bool _isStoppingVideo = false;
 
   Timer? _recordTimer;
@@ -317,6 +321,7 @@ class _CameraScreenState extends State<CameraScreen>
       setState(() {
         _isCameraReady = false;
         _isRecordingVideo = false;
+        _startingVideo = null;
         _isStoppingVideo = false;
         _recordStartedAt = null;
         _recordProgress = 0;
@@ -667,6 +672,7 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _switchCamera() async {
     if (_cameras.length < 2 ||
         _isCapturing ||
+        _startingVideo != null ||
         _isRecordingVideo ||
         _isStoppingVideo ||
         _isInitializingCamera) {
@@ -734,6 +740,8 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _disposeCameraController() async {
     final controller = _controller;
     _controller = null;
+    _preparedController = null;
+    _videoPreparation = null;
 
     // Don't flash loading UI when we're closing the screen
     if (mounted && !_isClosing) {
@@ -1061,37 +1069,36 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Future<void> _startVideoRecording() async {
-    if (_controller == null ||
-        !_controller!.value.isInitialized ||
-        _controller!.value.isRecordingVideo ||
+    final controller = _controller;
+    final generation = _cameraGeneration;
+    bool isCurrent() =>
+        mounted &&
+        !_isDisposed &&
+        generation == _cameraGeneration &&
+        identical(_controller, controller);
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        controller.value.isRecordingVideo ||
         _isCapturing ||
         _isStoppingVideo) {
       return;
     }
 
+    final trace = developer.TimelineTask()..start('Camera.startVideoRecording');
     try {
       HapticFeedback.heavyImpact();
-      // Pre-warm the MediaRecorder so the first video keyframe arrives immediately.
-      // Without this, Android buffers audio while waiting for the first keyframe,
-      // which can cause the first ~0.5s of video to be silently dropped.
-      try {
-        await _controller!.prepareForVideoRecording();
-      } catch (_) {}
+      await _prepareVideo(controller);
+      if (!isCurrent()) return;
 
-      if (_isFlashOn && _controller != null) {
+      if (_isFlashOn) {
         try {
-          await _controller!.setFlashMode(FlashMode.torch);
+          await controller.setFlashMode(FlashMode.torch);
         } catch (_) {}
       }
 
-      await _controller!.startVideoRecording();
-
-      // Android's MediaRecorder needs ~300–400ms after start() to emit the
-      // first IDR keyframe and begin muxing. Delaying _recordStartedAt syncs
-      // the progress timer with the actual video content start so the recorded
-      // video and the displayed progress are aligned.
-      await Future.delayed(const Duration(milliseconds: 350));
-      if (_isDisposed || !mounted) return;
+      if (!isCurrent()) return;
+      await controller.startVideoRecording();
+      if (!isCurrent()) return;
 
       _recordStartedAt = DateTime.now();
 
@@ -1124,13 +1131,14 @@ class _CameraScreenState extends State<CameraScreen>
     } catch (e) {
       debugPrint('Start video error: $e');
 
-      if (_controller != null) {
+      if (!isCurrent()) return;
+      if (controller.value.isInitialized) {
         try {
-          await _controller!.setFlashMode(FlashMode.off);
+          await controller.setFlashMode(FlashMode.off);
         } catch (_) {}
       }
 
-      if (mounted) {
+      if (isCurrent()) {
         setState(() {
           _isRecordingVideo = false;
           _isStoppingVideo = false;
@@ -1138,6 +1146,8 @@ class _CameraScreenState extends State<CameraScreen>
           _recordProgress = 0.0;
         });
       }
+    } finally {
+      trace.finish();
     }
   }
 
@@ -1237,16 +1247,26 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   void _handleShutterDown() {
-    if (_isCapturing || _isStoppingVideo) return;
+    if (_isCapturing || _isStoppingVideo || _startingVideo != null) return;
 
     if (_captureMode == CameraCaptureMode.video) {
-      _startVideoRecording();
+      final start = _startVideoRecording();
+      setState(() {
+        _startingVideo = start;
+      });
+      unawaited(start.whenComplete(() {
+        if (mounted && identical(_startingVideo, start)) {
+          setState(() => _startingVideo = null);
+        }
+      }));
     }
   }
 
   Future<void> _handleShutterUp() async {
     if (_captureMode == CameraCaptureMode.video) {
-      if (_isRecordingVideo) {
+      final generation = _cameraGeneration;
+      await _startingVideo;
+      if (generation == _cameraGeneration && _isRecordingVideo) {
         final startedAt = _recordStartedAt;
         if (startedAt != null) {
           final elapsedMs = DateTime.now().difference(startedAt).inMilliseconds;
@@ -1254,7 +1274,7 @@ class _CameraScreenState extends State<CameraScreen>
             await Future.delayed(Duration(milliseconds: 300 - elapsedMs));
           }
         }
-        await _stopVideoRecording();
+        if (generation == _cameraGeneration) await _stopVideoRecording();
       }
       return;
     }
@@ -1264,13 +1284,21 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Future<void> _handleShutterCancel() async {
-    if (_captureMode == CameraCaptureMode.video && _isRecordingVideo) {
+    if (_captureMode != CameraCaptureMode.video) return;
+    final generation = _cameraGeneration;
+    await _startingVideo;
+    if (generation == _cameraGeneration && _isRecordingVideo) {
       await _stopVideoRecording();
     }
   }
 
   Future<void> _skipToPreview() async {
-    if (_isCapturing || _isRecordingVideo || _isStoppingVideo) return;
+    if (_isCapturing ||
+        _startingVideo != null ||
+        _isRecordingVideo ||
+        _isStoppingVideo) {
+      return;
+    }
 
     HapticFeedback.lightImpact();
     await _navigateToPreview(
@@ -1653,7 +1681,10 @@ class _CameraScreenState extends State<CameraScreen>
         mode: _captureMode,
         accent: theme.shutterAccent,
         border: theme.glassButtonBorder,
-        enabled: !_isCapturing && !_isRecordingVideo && !_isStoppingVideo,
+        enabled: !_isCapturing &&
+            _startingVideo == null &&
+            !_isRecordingVideo &&
+            !_isStoppingVideo,
         allowBill: ReceiptScanService.isSupported &&
             !widget.isGroupContribution &&
             !(widget.lockType && widget.initialType == 'income'),
@@ -1662,6 +1693,7 @@ class _CameraScreenState extends State<CameraScreen>
 
   void _setCaptureMode(CameraCaptureMode mode) {
     if (_isCapturing ||
+        _startingVideo != null ||
         _isRecordingVideo ||
         _isStoppingVideo ||
         mode == _captureMode) {
@@ -1673,20 +1705,35 @@ class _CameraScreenState extends State<CameraScreen>
     if (mode == CameraCaptureMode.video) {
       final controller = _controller;
       if (controller != null && controller.value.isInitialized) {
-        unawaited(
-            controller.prepareForVideoRecording().catchError((Object error) {
-          debugPrint('Camera video preparation failed: ${error.runtimeType}');
-        }));
+        unawaited(_prepareVideo(controller));
       }
     }
   }
 
+  Future<void> _prepareVideo(CameraController controller) {
+    if (identical(_preparedController, controller) &&
+        _videoPreparation != null) {
+      return _videoPreparation!;
+    }
+    _preparedController = controller;
+    return _videoPreparation = controller.prepareForVideoRecording().catchError(
+      (Object error) {
+        if (identical(_preparedController, controller)) {
+          _videoPreparation = null;
+        }
+        debugPrint('Camera video preparation failed: ${error.runtimeType}');
+      },
+    );
+  }
+
   Widget _buildShutterButton(CameraThemeData theme) {
     final isEnabled = _isCameraReady && !_isCapturing && !_isStoppingVideo;
-    final isBusy =
-        (_isCapturing && _photobooth.frame == null) || _isStoppingVideo;
+    final isBusy = (_isCapturing && _photobooth.frame == null) ||
+        _isStoppingVideo ||
+        _startingVideo != null;
 
     return GestureDetector(
+      key: const ValueKey('camera-shutter'),
       behavior: HitTestBehavior.opaque,
       onTapDown: isEnabled ? (_) => _handleShutterDown() : null,
       onTapUp: isEnabled ? (_) => _handleShutterUp() : null,
@@ -1709,6 +1756,11 @@ class _CameraScreenState extends State<CameraScreen>
                   width: 94,
                   height: 94,
                   child: CircularProgressIndicator(
+                    semanticsLabel: _startingVideo == null
+                        ? null
+                        : (Localizations.localeOf(context).languageCode == 'vi'
+                            ? 'Đang chuẩn bị quay'
+                            : 'Preparing to record'),
                     strokeWidth: 4.5,
                     valueColor:
                         AlwaysStoppedAnimation<Color>(theme.shutterAccent),

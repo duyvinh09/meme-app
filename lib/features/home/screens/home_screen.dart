@@ -51,11 +51,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _greetingKey = GlobalKey();
   final _inHeader = ValueNotifier(false);
 
-  void _syncGreeting() {
+  double? _greetingThreshold;
+
+  void _measureGreeting() {
     final box = _greetingKey.currentContext?.findRenderObject();
     if (!_scroll.hasClients || box is! RenderBox || !box.hasSize) return;
     final top = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset;
-    _inHeader.value = _scroll.offset >= top - _headerHeight;
+    _greetingThreshold = top - _headerHeight;
+    _syncGreeting();
+  }
+
+  void _syncGreeting() {
+    final threshold = _greetingThreshold;
+    if (threshold != null && _scroll.hasClients) {
+      _inHeader.value = _scroll.offset >= threshold;
+    }
   }
 
   bool loaded = false;
@@ -455,7 +465,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     final greeting = '${momentData.greetingIcon}  ${momentData.greetingText}';
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _syncGreeting();
+      if (mounted) _measureGreeting();
     });
     final background = AppColors.background(context);
     return Scaffold(

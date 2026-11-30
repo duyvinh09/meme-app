@@ -1,4 +1,5 @@
 import 'dart:math';
+
 class GenZCaptionService {
   GenZCaptionService._();
 
@@ -7,6 +8,8 @@ class GenZCaptionService {
   factory GenZCaptionService() => instance;
 
   final Random _random = Random();
+  final _remaining = <(String, String), List<String>>{};
+  final _previous = <(String, String), String>{};
 
   static const Map<String, List<String>> _categoryDefaultCaptionsVi = {
     'Ăn uống': [
@@ -93,7 +96,6 @@ class GenZCaptionService {
     ],
   };
 
-
   static const Map<String, List<String>> _categoryDefaultCaptionsEn = {
     'Ăn uống': [
       'Fixing my mood with food 🍚',
@@ -179,7 +181,6 @@ class GenZCaptionService {
     ],
   };
 
-
   String _normalizeCategory(String? category) {
     if (category == null || category.trim().isEmpty) return 'Khác';
     final trimmed = category.trim().toLowerCase();
@@ -244,21 +245,31 @@ class GenZCaptionService {
   /// Tập từ vựng và cụm từ tiếng Anh phổ biến để nhận diện văn bản tiếng Anh
   static const Set<String> _englishVocabulary = {
     // Đại từ, giới từ, liên từ, trợ động từ thông dụng
-    'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'with', 'of',
-    'by', 'from', 'as', 'is', 'are', 'was', 'were', 'be', 'been', 'being', 'have',
-    'has', 'had', 'do', 'does', 'did', 'i', 'you', 'he', 'she', 'it', 'we', 'they',
-    'my', 'your', 'his', 'her', 'its', 'our', 'their', 'this', 'that', 'these', 'those',
-    'what', 'which', 'who', 'when', 'where', 'why', 'how', 'some', 'any', 'all', 'just',
+    'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'with',
+    'of',
+    'by', 'from', 'as', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
+    'have',
+    'has', 'had', 'do', 'does', 'did', 'i', 'you', 'he', 'she', 'it', 'we',
+    'they',
+    'my', 'your', 'his', 'her', 'its', 'our', 'their', 'this', 'that', 'these',
+    'those',
+    'what', 'which', 'who', 'when', 'where', 'why', 'how', 'some', 'any', 'all',
+    'just',
     'not', 'so', 'very', 'here', 'there',
     // Hoạt động chi tiêu & đời sống hàng ngày
-    'food', 'eat', 'ate', 'eating', 'drink', 'drank', 'drinking', 'coffee', 'tea',
-    'boba', 'matcha', 'beer', 'wine', 'water', 'juice', 'rice', 'noodle', 'noodles',
+    'food', 'eat', 'ate', 'eating', 'drink', 'drank', 'drinking', 'coffee',
+    'tea',
+    'boba', 'matcha', 'beer', 'wine', 'water', 'juice', 'rice', 'noodle',
+    'noodles',
     'bread', 'pizza', 'burger', 'snack', 'lunch', 'dinner', 'breakfast', 'meal',
-    'buy', 'bought', 'buying', 'shop', 'shopping', 'store', 'cart', 'order', 'ordered',
+    'buy', 'bought', 'buying', 'shop', 'shopping', 'store', 'cart', 'order',
+    'ordered',
     'shirt', 'pants', 'shoes', 'dress', 'bag', 'jacket', 'hoodie', 'clothes',
-    'go', 'went', 'going', 'ride', 'taxi', 'uber', 'grab', 'bus', 'train', 'gas',
+    'go', 'went', 'going', 'ride', 'taxi', 'uber', 'grab', 'bus', 'train',
+    'gas',
     'fuel', 'petrol', 'flight', 'ticket', 'trip', 'travel',
-    'movie', 'film', 'cinema', 'game', 'gaming', 'play', 'chill', 'party', 'fun',
+    'movie', 'film', 'cinema', 'game', 'gaming', 'play', 'chill', 'party',
+    'fun',
     'study', 'learn', 'book', 'books', 'course', 'class', 'school',
     'pay', 'paid', 'salary', 'income', 'money', 'cash', 'card', 'bill', 'fee',
     'cost', 'spend', 'spent', 'rent', 'tip', 'wallet', 'bonus', 'payday',
@@ -267,11 +278,56 @@ class GenZCaptionService {
 
   /// Từ vựng đặc trưng của tiếng Việt không dấu (để tránh nhầm sang tiếng Anh)
   static const Set<String> _unaccentedVietnameseStopwords = {
-    'va', 'voi', 'cho', 'cua', 'trong', 'tren', 'duoi', 'khong', 'chua', 'duoc',
-    'nhung', 'ma', 'la', 'thi', 'se', 'da', 'dang', 'roi', 'nay', 'kia', 'do',
-    'toi', 'tao', 'minh', 'ban', 'chung', 'anh', 'em', 'chi', 'bac',
-    'an', 'uong', 'di', 'mua', 'tra', 'tien', 'luong', 've', 'com', 'pho', 'bun',
-    'xang', 'xe', 'quan', 'ao', 'giay', 'dep', 'hop', 'gia', 'tot',
+    'va',
+    'voi',
+    'cho',
+    'cua',
+    'trong',
+    'tren',
+    'duoi',
+    'khong',
+    'chua',
+    'duoc',
+    'nhung',
+    'ma',
+    'la',
+    'thi',
+    'se',
+    'da',
+    'dang',
+    'roi',
+    'nay',
+    'kia',
+    'do',
+    'toi',
+    'tao',
+    'minh',
+    'ban',
+    'chung',
+    'anh',
+    'em',
+    'chi',
+    'bac',
+    'an',
+    'uong',
+    'di',
+    'mua',
+    'tra',
+    'tien',
+    'luong',
+    've',
+    'com',
+    'pho',
+    'bun',
+    'xang',
+    'xe',
+    'quan',
+    'ao',
+    'giay',
+    'dep',
+    'hop',
+    'gia',
+    'tot',
   };
 
   /// Nhận diện ngôn ngữ văn bản:
@@ -321,12 +377,26 @@ class GenZCaptionService {
   /// 1. Lấy ngẫu nhiên một caption mặc định phù hợp với Category và ngôn ngữ giao diện (uiLanguage).
   /// Luôn tạo caption theo uiLanguage, không dùng nội dung ô nhập để quyết định ngôn ngữ của caption mặc định.
   /// Hoạt động offline, tức thì, có nhóm dự phòng chung nếu category lạ.
-  String getDefaultCaption(String category, [String uiLanguage = 'vi']) {
+  String getDefaultCaption(String category,
+      [String uiLanguage = 'vi', String displayed = '']) {
     final lang = _normalizeLanguageCode(uiLanguage);
     final canonicalCategory = _normalizeCategory(category);
-    final pool = lang == 'en' ? _categoryDefaultCaptionsEn : _categoryDefaultCaptionsVi;
+    final pool =
+        lang == 'en' ? _categoryDefaultCaptionsEn : _categoryDefaultCaptionsVi;
     final list = pool[canonicalCategory] ?? pool['Khác']!;
-    return list[_random.nextInt(list.length)];
+    final key = (lang, canonicalCategory);
+    final remaining = _remaining.putIfAbsent(key, () => []);
+    final avoid = displayed.trim().isEmpty ? _previous[key] : displayed.trim();
+    if (remaining.isEmpty ||
+        (remaining.length == 1 && remaining.last == avoid)) {
+      remaining.clear();
+      remaining.addAll(list.toSet());
+      remaining.shuffle(_random);
+    }
+    if (remaining.length > 1 && remaining.last == avoid) {
+      remaining.insert(0, remaining.removeLast());
+    }
+    return _previous[key] = remaining.removeLast();
   }
 
   /// 2. Biến đổi caption hiện tại sang phong cách Gen Z ngắn gọn, hài hước, tự nhiên.
@@ -365,8 +435,12 @@ class GenZCaptionService {
     // Loại bỏ các tiền tố hành chính, trang trọng hoặc khô khan
     if (effectiveLang == 'en') {
       final prefixesToRemoveEn = [
-        RegExp(r'^(i\s+)?(have\s+)?(just\s+)?(paid\s+for|paid|bought|purchased|spent\s+on|spent|ordered)\s+', caseSensitive: false),
-        RegExp(r'^(i\s+)?(have\s+)?(just\s+)?(ate|eaten|drank|went\s+to|had)\s+', caseSensitive: false),
+        RegExp(
+            r'^(i\s+)?(have\s+)?(just\s+)?(paid\s+for|paid|bought|purchased|spent\s+on|spent|ordered)\s+',
+            caseSensitive: false),
+        RegExp(
+            r'^(i\s+)?(have\s+)?(just\s+)?(ate|eaten|drank|went\s+to|had)\s+',
+            caseSensitive: false),
       ];
       for (final pattern in prefixesToRemoveEn) {
         if (pattern.hasMatch(coreText)) {
@@ -376,10 +450,15 @@ class GenZCaptionService {
       }
     } else {
       final prefixesToRemoveVi = [
-        RegExp(r'^(tôi\s+)?(đã\s+)?(vừa\s+)?(thanh\s+toán|trả\s+tiền|chuyển\s+khoản)\s+', caseSensitive: false),
-        RegExp(r'^(tôi\s+)?(đã\s+)?(vừa\s+)?(mua\s+được|mua|sắm)\s+', caseSensitive: false),
-        RegExp(r'^(tôi\s+)?(đã\s+)?(vừa\s+)?(ăn|uống|đi\s+ăn|đi\s+uống)\s+', caseSensitive: false),
-        RegExp(r'^(tôi\s+)?(đã\s+)?(vừa\s+)?(đi\s+xe|đi)\s+', caseSensitive: false),
+        RegExp(
+            r'^(tôi\s+)?(đã\s+)?(vừa\s+)?(thanh\s+toán|trả\s+tiền|chuyển\s+khoản)\s+',
+            caseSensitive: false),
+        RegExp(r'^(tôi\s+)?(đã\s+)?(vừa\s+)?(mua\s+được|mua|sắm)\s+',
+            caseSensitive: false),
+        RegExp(r'^(tôi\s+)?(đã\s+)?(vừa\s+)?(ăn|uống|đi\s+ăn|đi\s+uống)\s+',
+            caseSensitive: false),
+        RegExp(r'^(tôi\s+)?(đã\s+)?(vừa\s+)?(đi\s+xe|đi)\s+',
+            caseSensitive: false),
       ];
       for (final pattern in prefixesToRemoveVi) {
         if (pattern.hasMatch(coreText)) {
@@ -414,10 +493,30 @@ class GenZCaptionService {
       switch (canonicalCategory) {
         case 'Ăn uống':
           targetEmoji = existingEmoji.isNotEmpty ? existingEmoji : '😋';
-          if (_hasAny(coreText, ['coffee', 'cafe', 'tea', 'boba', 'matcha', 'drink', 'beer', 'juice', 'water'])) {
+          if (_hasAny(coreText, [
+            'coffee',
+            'cafe',
+            'tea',
+            'boba',
+            'matcha',
+            'drink',
+            'beer',
+            'juice',
+            'water'
+          ])) {
             genZCore = _formatItem('Grabbing some $coreText to stay alive');
             targetEmoji = '🧋';
-          } else if (_hasAny(coreText, ['rice', 'noodle', 'noodles', 'pizza', 'burger', 'pho', 'dinner', 'lunch', 'breakfast'])) {
+          } else if (_hasAny(coreText, [
+            'rice',
+            'noodle',
+            'noodles',
+            'pizza',
+            'burger',
+            'pho',
+            'dinner',
+            'lunch',
+            'breakfast'
+          ])) {
             genZCore = _formatItem('Treating myself to $coreText');
             targetEmoji = '🍲';
           } else {
@@ -427,7 +526,16 @@ class GenZCaptionService {
 
         case 'Mua sắm':
           targetEmoji = existingEmoji.isNotEmpty ? existingEmoji : '🛍️';
-          if (_hasAny(coreText, ['shirt', 'pants', 'shoes', 'dress', 'bag', 'jacket', 'hoodie', 'clothes'])) {
+          if (_hasAny(coreText, [
+            'shirt',
+            'pants',
+            'shoes',
+            'dress',
+            'bag',
+            'jacket',
+            'hoodie',
+            'clothes'
+          ])) {
             genZCore = _formatItem('Secured the $coreText in style');
           } else {
             genZCore = _formatItem('Treated myself to $coreText');
@@ -439,7 +547,8 @@ class GenZCaptionService {
           if (_hasAny(coreText, ['gas', 'fuel', 'petrol'])) {
             genZCore = _formatItem('Tank filled with $coreText ready to roll');
             targetEmoji = '⛽';
-          } else if (_hasAny(coreText, ['grab', 'uber', 'taxi', 'ride', 'bus', 'train'])) {
+          } else if (_hasAny(
+              coreText, ['grab', 'uber', 'taxi', 'ride', 'bus', 'train'])) {
             genZCore = _formatItem('$coreText saving the day');
           } else {
             genZCore = _formatItem('On the move with $coreText');
@@ -497,10 +606,12 @@ class GenZCaptionService {
       switch (canonicalCategory) {
         case 'Ăn uống':
           targetEmoji = existingEmoji.isNotEmpty ? existingEmoji : '🍜';
-          if (_hasAny(coreText, ['cà phê', 'cafe', 'cf', 'trà sữa', 'matcha', 'nước'])) {
+          if (_hasAny(coreText,
+              ['cà phê', 'cafe', 'cf', 'trà sữa', 'matcha', 'nước'])) {
             genZCore = _formatItem('Làm ly $coreText chill chill');
             targetEmoji = '🧋';
-          } else if (_hasAny(coreText, ['cơm', 'phở', 'bún', 'bánh', 'mì', 'lẩu', 'nướng'])) {
+          } else if (_hasAny(
+              coreText, ['cơm', 'phở', 'bún', 'bánh', 'mì', 'lẩu', 'nướng'])) {
             genZCore = _formatItem('Làm bữa $coreText ấm lòng');
             targetEmoji = '🍲';
           } else {
@@ -510,7 +621,8 @@ class GenZCaptionService {
 
         case 'Mua sắm':
           targetEmoji = existingEmoji.isNotEmpty ? existingEmoji : '🛍️';
-          if (_hasAny(coreText, ['áo', 'quần', 'giày', 'váy', 'túi', 'son', 'đồ'])) {
+          if (_hasAny(
+              coreText, ['áo', 'quần', 'giày', 'váy', 'túi', 'son', 'đồ'])) {
             genZCore = _formatItem('Chốt đơn $coreText xinh xỉu');
           } else {
             genZCore = _formatItem('Tậu ngay $coreText cực mê');

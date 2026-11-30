@@ -359,8 +359,9 @@ class _HeaderIconButton extends StatelessWidget {
           color: backgroundColor,
           shape: BoxShape.circle,
           border: Border.all(
-            color: AppColors.innerBorder(context),
-            width: 0.8,
+            color: Color.lerp(AppColors.border(context),
+                AppColors.textSecondary(context), 0.25)!,
+            width: 1,
           ),
         ),
         child: Center(

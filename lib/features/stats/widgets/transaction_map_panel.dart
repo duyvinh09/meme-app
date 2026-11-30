@@ -85,6 +85,8 @@ class TransactionMapPanel extends StatefulWidget {
 class _TransactionMapPanelState extends State<TransactionMapPanel> {
   GoogleMapController? _mapController;
   Set<Marker> _markers = {};
+  int _markerGeneration = 0;
+  bool? _mapConfigured;
   static final Map<String, BitmapDescriptor> _iconCache = {};
   bool _isDark = false;
   late DateTime _selectedMonth;
@@ -94,7 +96,28 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     super.initState();
     final init = widget.initialMonth ?? DateTime.now();
     _selectedMonth = DateTime(init.year, init.month);
-    _buildMarkers();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _buildMarkers();
+    });
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      _mapConfigured = true;
+    } else {
+      unawaited(_checkMapConfiguration());
+    }
+  }
+
+  Future<void> _checkMapConfiguration() async {
+    try {
+      const channel = MethodChannel('com.duyvinh09.memeapp/maps');
+      final configured = await channel.invokeMethod<bool>('isConfigured');
+      if (!mounted) return;
+      setState(() => _mapConfigured = configured == true);
+      if (configured == true) unawaited(_buildMarkers());
+    } on PlatformException {
+      if (mounted) setState(() => _mapConfigured = false);
+    } on MissingPluginException {
+      if (mounted) setState(() => _mapConfigured = false);
+    }
   }
 
   @override
@@ -133,10 +156,10 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     super.didUpdateWidget(oldWidget);
     final transactionsChanged =
         _hasTransactionsChanged(oldWidget.transactions, widget.transactions) ||
-        _hasTransactionsChanged(
-          oldWidget.allTransactions ?? const [],
-          widget.allTransactions ?? const [],
-        );
+            _hasTransactionsChanged(
+              oldWidget.allTransactions ?? const [],
+              widget.allTransactions ?? const [],
+            );
     final monthChanged = widget.initialMonth != null &&
         (oldWidget.initialMonth == null ||
             oldWidget.initialMonth!.year != widget.initialMonth!.year ||
@@ -163,7 +186,7 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
   ) {
     if (a.length != b.length) return true;
     for (int i = 0; i < a.length; i++) {
-      if (a[i].id != b[i].id) return true;
+      if (!identical(a[i], b[i])) return true;
     }
     return false;
   }
@@ -185,7 +208,7 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     final source =
         widget.isFullScreen ? _sourceTransactions : widget.transactions;
     final items = source.where((tx) {
-      if (tx.latitude == null || tx.longitude == null) return false;
+      if (!_hasValidCoordinates(tx)) return false;
       if (widget.isFullScreen) {
         return tx.createdAt.year == _selectedMonth.year &&
             tx.createdAt.month == _selectedMonth.month;
@@ -195,6 +218,17 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
 
     items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return items;
+  }
+
+  bool _hasValidCoordinates(TransactionModel tx) {
+    final lat = tx.latitude;
+    final lng = tx.longitude;
+    return lat != null &&
+        lng != null &&
+        lat.isFinite &&
+        lng.isFinite &&
+        lat.abs() <= 90 &&
+        lng.abs() <= 180;
   }
 
   List<_LocationGroup> _groupTransactionsByLocation(
@@ -233,6 +267,8 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
   }
 
   Future<void> _buildMarkers() async {
+    if (_mapConfigured != true) return;
+    final generation = ++_markerGeneration;
     final items = locatedTransactions;
     if (items.isEmpty) {
       if (mounted) setState(() => _markers = {});
@@ -243,9 +279,27 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     final pixelRatio =
         WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
 
-    final markers = <Marker>{};
+    Marker markerFor(_LocationGroup group, BitmapDescriptor icon) {
+      return Marker(
+        markerId: MarkerId(_locationKey(group.latitude, group.longitude)),
+        position: LatLng(group.latitude, group.longitude),
+        icon: icon,
+        anchor: const Offset(0.5, 1),
+        onTap: () {
+          if (group.count == 1) {
+            _showTransactionBottomSheet(context, group.transactions.first);
+          } else {
+            _showLocationGroupBottomSheet(context, group);
+          }
+        },
+      );
+    }
 
-    for (final group in groups) {
+    setState(() => _markers = {
+          for (final group in groups)
+            markerFor(group, BitmapDescriptor.defaultMarker),
+        });
+    await Future.wait(groups.map((group) async {
       final leadTx = group.latest;
       final categoryColor = _resolveCategoryColor(leadTx);
       final cacheKey =
@@ -254,38 +308,30 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
       BitmapDescriptor? icon = _iconCache[cacheKey];
 
       if (icon == null) {
-        icon = await _generateMarkerIcon(
-          group: group,
-          categoryColor: categoryColor,
-          pixelRatio: pixelRatio,
-        );
-        _iconCache[cacheKey] = icon;
+        try {
+          icon = await _generateMarkerIcon(
+            group: group,
+            categoryColor: categoryColor,
+            pixelRatio: pixelRatio,
+          ).timeout(const Duration(seconds: 4));
+          _iconCache[cacheKey] = icon;
+        } catch (_) {
+          return;
+        }
       }
 
-      markers.add(
-        Marker(
-          markerId: MarkerId(
-            '${group.latitude.toStringAsFixed(4)}_${group.longitude.toStringAsFixed(4)}',
-          ),
-          position: LatLng(group.latitude, group.longitude),
-          icon: icon,
-          anchor: const Offset(0.5, 0.95),
-          onTap: () {
-            if (group.count == 1) {
-              _showTransactionBottomSheet(context, group.transactions.first);
-            } else {
-              _showLocationGroupBottomSheet(context, group);
-            }
-          },
-        ),
-      );
-    }
-
-    if (mounted) {
+      if (!mounted || generation != _markerGeneration) return;
+      final replacement = markerFor(group, icon);
       setState(() {
-        _markers = markers;
+        _markers = {
+          for (final marker in _markers)
+            if (marker.markerId == replacement.markerId)
+              replacement
+            else
+              marker,
+        };
       });
-    }
+    }));
   }
 
   Future<BitmapDescriptor> _generateMarkerIcon({
@@ -624,20 +670,16 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
             // Đếm số lượng giao dịch có vị trí theo từng tháng trong năm sheetYear
             final Map<int, int> monthLocationsCountMap = {};
             for (final tx in _sourceTransactions) {
-              if (tx.createdAt.year == sheetYear &&
-                  tx.latitude != null &&
-                  tx.longitude != null) {
+              if (tx.createdAt.year == sheetYear && _hasValidCoordinates(tx)) {
                 monthLocationsCountMap[tx.createdAt.month] =
                     (monthLocationsCountMap[tx.createdAt.month] ?? 0) + 1;
               }
             }
 
-            final innerTileBg = isDark
-                ? const Color(0xFF1E212A)
-                : const Color(0xFFF3F5F9);
-            final innerTileBorder = isDark
-                ? const Color(0xFF2C3241)
-                : const Color(0xFFE2E7F0);
+            final innerTileBg =
+                isDark ? const Color(0xFF1E212A) : const Color(0xFFF3F5F9);
+            final innerTileBorder =
+                isDark ? const Color(0xFF2C3241) : const Color(0xFFE2E7F0);
             final textPrimary = AppColors.textPrimary(context);
             final textSecondary = AppColors.textSecondary(context);
 
@@ -948,8 +990,7 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     final fsControlBorder = isDark
         ? Colors.white.withValues(alpha: 0.18)
         : const Color(0xFFD1D5DB).withValues(alpha: 0.60);
-    final fsControlTextColor =
-        isDark ? Colors.white : const Color(0xFF1F2937);
+    final fsControlTextColor = isDark ? Colors.white : const Color(0xFF1F2937);
     final fsControlSubColor =
         isDark ? const Color(0xFF9EACB9) : const Color(0xFF6B7280);
     final fsControlShadow = isDark
@@ -966,10 +1007,8 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     final emControlBorder = isDark
         ? Colors.white.withValues(alpha: 0.18)
         : const Color(0xFFD1D5DB).withValues(alpha: 0.55);
-    final emControlTextColor =
-        isDark ? Colors.white : const Color(0xFF1F2937);
-    final emControlSubColor =
-        isDark ? Colors.white70 : const Color(0xFF6B7280);
+    final emControlTextColor = isDark ? Colors.white : const Color(0xFF1F2937);
+    final emControlSubColor = isDark ? Colors.white70 : const Color(0xFF6B7280);
     final emControlShadow = isDark
         ? Colors.black.withValues(alpha: 0.14)
         : Colors.black.withValues(alpha: 0.05);
@@ -1029,34 +1068,48 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
 
     final mapContent = Stack(
       children: [
-        GoogleMap(
-          initialCameraPosition: CameraPosition(
-            target: LatLng(initialLat, initialLng),
-            zoom: 14.0,
-          ),
-          onMapCreated: (controller) {
-            _mapController = controller;
-            _applyMapStyle();
-            Future.delayed(const Duration(milliseconds: 200), () {
-              if (mounted) _applyMapStyle();
-            });
-            if (items.isNotEmpty) {
-              _fitAllMarkers();
-            }
-          },
-          markers: _markers,
-          style: _lightMapStyle,
-          gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{
-            Factory<OneSequenceGestureRecognizer>(
-              EagerGestureRecognizer.new,
+        if (_mapConfigured == true)
+          GoogleMap(
+            initialCameraPosition: CameraPosition(
+              target: LatLng(initialLat, initialLng),
+              zoom: 14.0,
             ),
-          },
-          zoomControlsEnabled: false,
-          myLocationButtonEnabled: false,
-          mapToolbarEnabled: false,
-          compassEnabled: false,
-          mapType: MapType.normal,
-        ),
+            onMapCreated: (controller) {
+              _mapController = controller;
+              _applyMapStyle();
+              Future.delayed(const Duration(milliseconds: 200), () {
+                if (mounted) _applyMapStyle();
+              });
+              if (items.isNotEmpty) {
+                _fitAllMarkers();
+              }
+            },
+            markers: _markers,
+            style: _lightMapStyle,
+            gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{
+              Factory<OneSequenceGestureRecognizer>(
+                EagerGestureRecognizer.new,
+              ),
+            },
+            zoomControlsEnabled: false,
+            myLocationButtonEnabled: false,
+            mapToolbarEnabled: false,
+            compassEnabled: false,
+            mapType: MapType.normal,
+          )
+        else if (_mapConfigured == null)
+          const Center(child: CircularProgressIndicator())
+        else if (items.isNotEmpty)
+          Center(
+              child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              Localizations.localeOf(context).languageCode == 'vi'
+                  ? 'Bản đồ chưa được cấu hình. Bản Android cần khóa Google Maps hợp lệ.'
+                  : 'Map setup is missing. This Android build needs a valid Google Maps key.',
+              textAlign: TextAlign.center,
+            ),
+          )),
 
         // Full Screen mode overlays: Top Header Bar & Side Zoom controls
         if (widget.isFullScreen) ...[
@@ -1444,12 +1497,17 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
                           size: 13,
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          context.l10n.mapSummary(items.length, groups.length),
-                          style: TextStyle(
-                            color: emControlTextColor,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            context.l10n
+                                .mapSummary(items.length, groups.length),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: emControlTextColor,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                         if (groups.length > 1) ...[
