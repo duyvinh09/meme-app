@@ -22,6 +22,11 @@ subprojects {
         project.configurations.configureEach {
             exclude(group = "org.tensorflow", module = "tensorflow-lite-gpu")
         }
+        project.tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+            compilerOptions {
+                jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
+            }
+        }
     }
 }
 subprojects {

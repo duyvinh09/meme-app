@@ -73,7 +73,6 @@ flutter:
     - assets/icons/
     - assets/icons/stickers/
     - assets/sounds/
-    - assets/fcm_service_account.json
     - assets/data/
     - assets/receipt/
     - assets/photobooth/catalog.json

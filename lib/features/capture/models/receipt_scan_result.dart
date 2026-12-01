@@ -29,7 +29,9 @@ class ReceiptScanResult {
       this.category,
       this.hasText = true,
       this.foreignCurrency = false,
+      this.apiCategories = const [],
       this.recognizedText = ''});
+  final List<String> apiCategories;
   final String recognizedText;
   final int? amountVnd;
   final int? usdCents;
