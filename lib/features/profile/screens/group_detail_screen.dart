@@ -217,270 +217,292 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                       });
                     }
                   },
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSizes.pagePadding,
-                      12,
-                      AppSizes.pagePadding,
-                      28,
-                    ),
-                    children: [
-                      Row(
-                        children: [
-                          _TopCircleButton(
-                            icon: Icons.arrow_back_ios_new_rounded,
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              Navigator.pop(context);
-                            },
-                          ),
-                          Expanded(
-                            child: Text(
-                              context.l10n.groupDetails,
-                              textAlign: TextAlign.center,
-                              style: AppTextStyles.pageTitle(context),
+                  child: CustomScrollView(slivers: [
+                    PinnedHeaderSliver(
+                        child: ColoredBox(
+                            color: AppColors.background(context),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSizes.pagePadding,
+                                12,
+                                AppSizes.pagePadding,
+                                8,
+                              ),
+                              child: Row(
+                                children: [
+                                  _TopCircleButton(
+                                    icon: Icons.arrow_back_ios_new_rounded,
+                                    onTap: () {
+                                      HapticFeedback.lightImpact();
+                                      Navigator.pop(context);
+                                    },
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      context.l10n.groupDetails,
+                                      textAlign: TextAlign.center,
+                                      style: AppTextStyles.pageTitle(context),
+                                    ),
+                                  ),
+                                  _GroupActionsMenu(
+                                    isOwner: isOwner,
+                                    groupId: groupId,
+                                    myUid: myUid,
+                                    onDetails: () => showModalBottomSheet<void>(
+                                      context: context,
+                                      useSafeArea: true,
+                                      isScrollControlled: true,
+                                      showDragHandle: true,
+                                      backgroundColor: AppColors.card(context),
+                                      builder: (_) => _GroupInfoSheet(
+                                        color: groupColor,
+                                        createdAt: createdAtText,
+                                        members: membersFuture,
+                                        ownerUid: ownerUid,
+                                      ),
+                                    ),
+                                    onEdit: () async {
+                                      final changed = await Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => EditGroupScreen(
+                                            groupData: groupData,
+                                          ),
+                                        ),
+                                      );
+
+                                      if (changed == true && mounted) {
+                                        setState(() {
+                                          _cachedMemberIdsKey = '';
+                                          _cachedMembersFuture = null;
+                                        });
+                                      }
+                                    },
+                                    onDeleteOrLeave: () async {
+                                      if (groupId.isEmpty) return;
+
+                                      final messenger =
+                                          ScaffoldMessenger.of(context);
+                                      final l10n = context.l10n;
+                                      final repo =
+                                          context.read<UserRepository>();
+                                      final navigator = Navigator.of(context);
+
+                                      final ok = await showDialog<bool>(
+                                        context: context,
+                                        builder: (dialogCtx) => AlertDialog(
+                                          title: Text(
+                                            isOwner
+                                                ? l10n.deleteGroup
+                                                : l10n.leaveGroup,
+                                          ),
+                                          content: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              Text(
+                                                isOwner
+                                                    ? l10n
+                                                        .deleteGroupConfirmation
+                                                    : l10n
+                                                        .leaveGroupConfirmation,
+                                              ),
+                                              const SizedBox(height: 22),
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: OutlinedButton(
+                                                      onPressed: () =>
+                                                          Navigator.pop(
+                                                              dialogCtx, false),
+                                                      style: OutlinedButton
+                                                          .styleFrom(
+                                                        minimumSize: const Size
+                                                            .fromHeight(48),
+                                                        shape:
+                                                            RoundedRectangleBorder(
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(14),
+                                                        ),
+                                                      ),
+                                                      child: Text(l10n.cancel),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 10),
+                                                  Expanded(
+                                                    child: FilledButton(
+                                                      style: FilledButton
+                                                          .styleFrom(
+                                                        minimumSize: const Size
+                                                            .fromHeight(48),
+                                                        backgroundColor:
+                                                            AppColors.expense,
+                                                        foregroundColor:
+                                                            Colors.white,
+                                                        shape:
+                                                            RoundedRectangleBorder(
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(14),
+                                                        ),
+                                                      ),
+                                                      onPressed: () =>
+                                                          Navigator.pop(
+                                                              dialogCtx, true),
+                                                      child: Text(
+                                                        isOwner
+                                                            ? l10n.deleteGroup
+                                                            : l10n.leaveGroup,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+
+                                      if (ok != true) return;
+
+                                      try {
+                                        if (isOwner) {
+                                          await repo.deleteGroup(
+                                            myUid: myUid,
+                                            groupId: groupId,
+                                          );
+                                        } else {
+                                          await repo.leaveGroup(
+                                            myUid: myUid,
+                                            groupId: groupId,
+                                          );
+                                        }
+
+                                        if (!mounted) return;
+
+                                        messenger.showSnackBar(
+                                          SnackBar(
+                                            duration: AppDurations.snackBar,
+                                            content: Text(
+                                              isOwner
+                                                  ? l10n.groupDeleted
+                                                  : l10n.youLeftGroup,
+                                            ),
+                                          ),
+                                        );
+
+                                        navigator.pop(true);
+                                      } catch (e) {
+                                        if (!mounted) return;
+
+                                        messenger.showSnackBar(
+                                          SnackBar(
+                                            duration: AppDurations.snackBar,
+                                            content: Text(
+                                              isOwner
+                                                  ? l10n.cannotDeleteGroup(
+                                                      e.toString())
+                                                  : l10n.cannotLeaveGroup(
+                                                      e.toString()),
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ))),
+                    SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                            AppSizes.pagePadding, 10, AppSizes.pagePadding, 28),
+                        sliver: SliverList.list(children: [
+                          _GroupHeroCard(
+                            groupName: groupName,
+                            memberCount: memberCount,
+                            groupColor: groupColor,
+                            onOpenChat: () => Navigator.pushNamed(
+                              context,
+                              RouteNames.groupChatConversation,
+                              arguments: {
+                                'groupId': groupId,
+                                'groupName': groupName,
+                                'groupColor': colorHex,
+                                'memberUids': memberIds,
+                              },
                             ),
                           ),
-                          _GroupActionsMenu(
-                            isOwner: isOwner,
-                            groupId: groupId,
-                            myUid: myUid,
-                            onDetails: () => showModalBottomSheet<void>(
-                              context: context,
-                              useSafeArea: true,
-                              isScrollControlled: true,
-                              showDragHandle: true,
-                              backgroundColor: AppColors.card(context),
-                              builder: (_) => _GroupInfoSheet(
-                                color: groupColor,
-                                createdAt: createdAtText,
-                                members: membersFuture,
-                                ownerUid: ownerUid,
+                          const SizedBox(height: 18),
+                          _GoalProgressCard(
+                            groupColor: groupColor,
+                            currentAmount: currentAmount,
+                            currentAmountText: money(currentAmount),
+                            spentAmount: spentAmount,
+                            spentAmountText: money(spentAmount),
+                            remainingBalance: remainingBalance,
+                            remainingBalanceText: money(remainingBalance),
+                            goalAmountText: money(goalAmount),
+                            progress: progress,
+                            onAddContribution: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => AppTheme.photoTheme(
+                                    context,
+                                    CameraScreen(
+                                      initialType: 'expense',
+                                      initialPrivacy: 'group',
+                                      initialGroupId: groupId,
+                                      initialGroupName: groupName,
+                                      initialGroupMemberIds: memberIds,
+                                      lockType: true,
+                                      lockPrivacy: true,
+                                      isGroupContribution: true,
+                                    )),
                               ),
                             ),
-                            onEdit: () async {
-                              final changed = await Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => EditGroupScreen(
-                                    groupData: groupData,
-                                  ),
-                                ),
-                              );
-
-                              if (changed == true && mounted) {
-                                setState(() {
-                                  _cachedMemberIdsKey = '';
-                                  _cachedMembersFuture = null;
-                                });
-                              }
-                            },
-                            onDeleteOrLeave: () async {
-                              if (groupId.isEmpty) return;
-
-                              final messenger = ScaffoldMessenger.of(context);
-                              final l10n = context.l10n;
-                              final repo = context.read<UserRepository>();
-                              final navigator = Navigator.of(context);
-
-                              final ok = await showDialog<bool>(
-                                context: context,
-                                builder: (dialogCtx) => AlertDialog(
-                                  title: Text(
-                                    isOwner
-                                        ? l10n.deleteGroup
-                                        : l10n.leaveGroup,
-                                  ),
-                                  content: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Text(
-                                        isOwner
-                                            ? l10n.deleteGroupConfirmation
-                                            : l10n.leaveGroupConfirmation,
-                                      ),
-                                      const SizedBox(height: 22),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: OutlinedButton(
-                                              onPressed: () => Navigator.pop(
-                                                  dialogCtx, false),
-                                              style: OutlinedButton.styleFrom(
-                                                minimumSize:
-                                                    const Size.fromHeight(48),
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(14),
-                                                ),
-                                              ),
-                                              child: Text(l10n.cancel),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: FilledButton(
-                                              style: FilledButton.styleFrom(
-                                                minimumSize:
-                                                    const Size.fromHeight(48),
-                                                backgroundColor:
-                                                    AppColors.expense,
-                                                foregroundColor: Colors.white,
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(14),
-                                                ),
-                                              ),
-                                              onPressed: () => Navigator.pop(
-                                                  dialogCtx, true),
-                                              child: Text(
-                                                isOwner
-                                                    ? l10n.deleteGroup
-                                                    : l10n.leaveGroup,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-
-                              if (ok != true) return;
-
-                              try {
-                                if (isOwner) {
-                                  await repo.deleteGroup(
-                                    myUid: myUid,
-                                    groupId: groupId,
-                                  );
-                                } else {
-                                  await repo.leaveGroup(
-                                    myUid: myUid,
-                                    groupId: groupId,
-                                  );
-                                }
-
-                                if (!mounted) return;
-
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    duration: AppDurations.snackBar,
-                                    content: Text(
-                                      isOwner
-                                          ? l10n.groupDeleted
-                                          : l10n.youLeftGroup,
-                                    ),
-                                  ),
-                                );
-
-                                navigator.pop(true);
-                              } catch (e) {
-                                if (!mounted) return;
-
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    duration: AppDurations.snackBar,
-                                    content: Text(
-                                      isOwner
-                                          ? l10n.cannotDeleteGroup(e.toString())
-                                          : l10n.cannotLeaveGroup(e.toString()),
-                                    ),
-                                  ),
-                                );
-                              }
+                          ),
+                          const SizedBox(height: 18),
+                          _GroupFundStatisticsCard(
+                            groupId: groupId,
+                            groupColor: groupColor,
+                            currency: currency,
+                            money: money,
+                            goalAmount: goalAmount,
+                          ),
+                          const SizedBox(height: 18),
+                          GroupTransactionActivitySection(
+                            key: ValueKey(groupId),
+                            groupId: groupId,
+                            groupColor: groupColor,
+                            currency: currency,
+                            members: members,
+                            money: money,
+                            myUid: myUid,
+                          ),
+                          const SizedBox(height: 18),
+                          _MembersContributionCard(
+                            members: members,
+                            isLoadingMembers: isLoadingMembers,
+                            goalAmount: goalAmount,
+                            memberContributions: memberContributions,
+                            memberSpent: memberSpent,
+                            groupColor: groupColor,
+                            money: money,
+                            toDouble: _toDouble,
+                            isOwner: isOwner,
+                            myUid: myUid,
+                            groupId: groupId,
+                            onMemberKicked: () {
+                              setState(() {
+                                _cachedMemberIdsKey = '';
+                                _cachedMembersFuture = null;
+                              });
                             },
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      _GroupHeroCard(
-                        groupName: groupName,
-                        memberCount: memberCount,
-                        groupColor: groupColor,
-                        onOpenChat: () => Navigator.pushNamed(
-                          context,
-                          RouteNames.groupChatConversation,
-                          arguments: {
-                            'groupId': groupId,
-                            'groupName': groupName,
-                            'groupColor': colorHex,
-                            'memberUids': memberIds,
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      _GoalProgressCard(
-                        groupColor: groupColor,
-                        currentAmount: currentAmount,
-                        currentAmountText: money(currentAmount),
-                        spentAmount: spentAmount,
-                        spentAmountText: money(spentAmount),
-                        remainingBalance: remainingBalance,
-                        remainingBalanceText: money(remainingBalance),
-                        goalAmountText: money(goalAmount),
-                        progress: progress,
-                        onAddContribution: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => AppTheme.photoTheme(
-                                context,
-                                CameraScreen(
-                                  initialType: 'expense',
-                                  initialPrivacy: 'group',
-                                  initialGroupId: groupId,
-                                  initialGroupName: groupName,
-                                  initialGroupMemberIds: memberIds,
-                                  lockType: true,
-                                  lockPrivacy: true,
-                                  isGroupContribution: true,
-                                )),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      _GroupFundStatisticsCard(
-                        groupId: groupId,
-                        groupColor: groupColor,
-                        currency: currency,
-                        money: money,
-                        goalAmount: goalAmount,
-                      ),
-                      const SizedBox(height: 18),
-                      GroupTransactionActivitySection(
-                        key: ValueKey(groupId),
-                        groupId: groupId,
-                        groupColor: groupColor,
-                        currency: currency,
-                        members: members,
-                        money: money,
-                        myUid: myUid,
-                      ),
-                      const SizedBox(height: 18),
-                      _MembersContributionCard(
-                        members: members,
-                        isLoadingMembers: isLoadingMembers,
-                        goalAmount: goalAmount,
-                        memberContributions: memberContributions,
-                        memberSpent: memberSpent,
-                        groupColor: groupColor,
-                        money: money,
-                        toDouble: _toDouble,
-                        isOwner: isOwner,
-                        myUid: myUid,
-                        groupId: groupId,
-                        onMemberKicked: () {
-                          setState(() {
-                            _cachedMemberIdsKey = '';
-                            _cachedMembersFuture = null;
-                          });
-                        },
-                      ),
-                    ],
-                  ),
+                        ])),
+                  ]),
                 );
               },
             );
@@ -2292,7 +2314,7 @@ class _GroupActionsMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEn = Localizations.localeOf(context).languageCode == 'en';
-    final width = (156 + MediaQuery.textScalerOf(context).scale(18)).clamp(
+    final width = (146 + MediaQuery.textScalerOf(context).scale(18)).clamp(
       0.0,
       MediaQuery.sizeOf(context).width - 32,
     );
@@ -2303,7 +2325,7 @@ class _GroupActionsMenu extends StatelessWidget {
           AppTextStyles.body(context).copyWith(fontWeight: FontWeight.w600),
     );
     return MenuAnchor(
-      alignmentOffset: Offset(-width, 3),
+      alignmentOffset: Offset(-width, 0),
       style: MenuStyle(
         alignment: AlignmentDirectional.bottomEnd,
         minimumSize: WidgetStatePropertyAll(Size(width, 0)),
@@ -2311,7 +2333,7 @@ class _GroupActionsMenu extends StatelessWidget {
         elevation: const WidgetStatePropertyAll(3),
         backgroundColor: WidgetStatePropertyAll(AppColors.card(context)),
         padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(vertical: 4, horizontal: 3)),
+            EdgeInsets.symmetric(vertical: 2, horizontal: 3)),
         shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
         side: WidgetStatePropertyAll(

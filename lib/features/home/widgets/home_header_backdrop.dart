@@ -14,17 +14,18 @@ class HomeHeaderBackdrop extends StatelessWidget {
   final Color background;
   final Widget child;
 
+  static double scrollProgress(ScrollController scroll) {
+    final offset = scroll.hasClients ? scroll.offset : 0.0;
+    return Curves.easeInOut.transform((offset / 72).clamp(0.0, 1.0));
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: scroll,
       child: child,
       builder: (context, foreground) {
-        const fadeDistance = 72.0;
-        final offset = scroll.hasClients ? scroll.offset : 0.0;
-        final progress = Curves.easeInOut.transform(
-          (offset / fadeDistance).clamp(0.0, 1.0).toDouble(),
-        );
+        final progress = scrollProgress(scroll);
         return ClipRect(
           child: BackdropFilter(
             enabled: progress > 0,

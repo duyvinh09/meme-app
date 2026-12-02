@@ -20,6 +20,7 @@ import '../../../core/utils/budget_name_localizer.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../data/models/transaction_model.dart';
 import '../../capture/widgets/transaction_moment_image.dart';
+import '../../home/screens/moment_viewer_screen.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../controllers/stats_controller.dart';
 import '../screens/transaction_map_screen.dart';
@@ -87,6 +88,7 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
   Set<Marker> _markers = {};
   int _markerGeneration = 0;
   bool? _mapConfigured;
+  bool _configurationCheckFailed = false;
   static final Map<String, BitmapDescriptor> _iconCache = {};
   bool _isDark = false;
   late DateTime _selectedMonth;
@@ -114,9 +116,9 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
       setState(() => _mapConfigured = configured == true);
       if (configured == true) unawaited(_buildMarkers());
     } on PlatformException {
-      if (mounted) setState(() => _mapConfigured = false);
+      if (mounted) setState(() => _configurationCheckFailed = true);
     } on MissingPluginException {
-      if (mounted) setState(() => _mapConfigured = false);
+      if (mounted) setState(() => _configurationCheckFailed = true);
     }
   }
 
@@ -286,8 +288,10 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
         icon: icon,
         anchor: const Offset(0.5, 1),
         onTap: () {
+          if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
           if (group.count == 1) {
-            _showTransactionBottomSheet(context, group.transactions.first);
+            MomentViewerScreen.open(
+                context, group.transactions.first, group.transactions);
           } else {
             _showLocationGroupBottomSheet(context, group);
           }
@@ -652,6 +656,7 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     HapticFeedback.lightImpact();
     final now = DateTime.now();
     int sheetYear = _selectedMonth.year;
+    final sourceTransactions = List<TransactionModel>.of(_sourceTransactions);
 
     final picked = await showModalBottomSheet<DateTime>(
       context: context,
@@ -669,7 +674,7 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
 
             // Đếm số lượng giao dịch có vị trí theo từng tháng trong năm sheetYear
             final Map<int, int> monthLocationsCountMap = {};
-            for (final tx in _sourceTransactions) {
+            for (final tx in sourceTransactions) {
               if (tx.createdAt.year == sheetYear && _hasValidCoordinates(tx)) {
                 monthLocationsCountMap[tx.createdAt.month] =
                     (monthLocationsCountMap[tx.createdAt.month] ?? 0) + 1;
@@ -1097,6 +1102,18 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
             compassEnabled: false,
             mapType: MapType.normal,
           )
+        else if (_configurationCheckFailed)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                Localizations.localeOf(context).languageCode == 'vi'
+                    ? 'Không kiểm tra được cấu hình Maps trên Android. Hãy đóng ứng dụng và mở lại bản cài mới nhất.'
+                    : 'Could not check the Android Maps configuration. Close the app and reopen the latest installed build.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          )
         else if (_mapConfigured == null)
           const Center(child: CircularProgressIndicator())
         else if (items.isNotEmpty)
@@ -1105,8 +1122,8 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Text(
               Localizations.localeOf(context).languageCode == 'vi'
-                  ? 'Bản đồ chưa được cấu hình. Bản Android cần khóa Google Maps hợp lệ.'
-                  : 'Map setup is missing. This Android build needs a valid Google Maps key.',
+                  ? 'Bản đồ chưa được cấu hình. Hãy thêm GOOGLE_MAPS_API_KEY vào .env.json và cài lại bản Android đã build với khóa này.'
+                  : 'Map setup is missing. Set GOOGLE_MAPS_API_KEY in .env.json and reinstall the Android app built with that key.',
               textAlign: TextAlign.center,
             ),
           )),
@@ -1548,20 +1565,22 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     );
   }
 
-  void _showLocationGroupBottomSheet(
+  Future<void> _showLocationGroupBottomSheet(
     BuildContext context,
     _LocationGroup group,
-  ) {
+  ) async {
     final latest = group.latest;
     final locationText = latest.locationName.trim().isEmpty
         ? '${latest.latitude?.toStringAsFixed(5)}, ${latest.longitude?.toStringAsFixed(5)}'
         : latest.locationName;
 
-    showModalBottomSheet(
+    ModalRoute<dynamic>? sheetRoute;
+    final selected = await showModalBottomSheet<TransactionModel>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (_) {
+      builder: (sheetContext) {
+        sheetRoute = ModalRoute.of(sheetContext);
         return SafeArea(
           child: DraggableScrollableSheet(
             expand: false,
@@ -1621,8 +1640,9 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
                     return _LocationTransactionTile(
                       transaction: tx,
                       onTap: () {
-                        Navigator.pop(context);
-                        _showTransactionBottomSheet(context, tx);
+                        if (sheetRoute?.isCurrent == true) {
+                          Navigator.pop(context, tx);
+                        }
                       },
                     );
                   }),
@@ -1633,85 +1653,11 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
         );
       },
     );
-  }
-
-  void _showTransactionBottomSheet(
-    BuildContext context,
-    TransactionModel tx,
-  ) {
-    final locationText = tx.locationName.trim().isEmpty
-        ? '${tx.latitude?.toStringAsFixed(5)}, ${tx.longitude?.toStringAsFixed(5)}'
-        : tx.locationName;
-
-    showModalBottomSheet(
-      context: context,
-      showDragHandle: true,
-      builder: (_) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 6, 18, 22),
-            child: Row(
-              children: [
-                TransactionMomentImage(
-                  imageUrl: tx.imageUrl,
-                  category: tx.category,
-                  categoryIconCodePoint: tx.categoryIconCodePoint,
-                  categoryColorHex: tx.categoryColorHex,
-                  width: 72,
-                  height: 72,
-                  fit: BoxFit.cover,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        () {
-                          final caption = tx.caption.trim();
-                          final localizedCategory =
-                              _localizedTransactionCategory(
-                                  context, tx.category);
-                          final normalizedCaption = caption.toLowerCase();
-                          final normalizedCategory =
-                              tx.category.trim().toLowerCase();
-                          final normalizedLocalizedCategory =
-                              localizedCategory.toLowerCase();
-
-                          if (caption.isEmpty ||
-                              normalizedCaption == normalizedCategory ||
-                              normalizedCaption ==
-                                  normalizedLocalizedCategory) {
-                            return localizedCategory;
-                          }
-
-                          return caption;
-                        }(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.sectionTitle(context).copyWith(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        locationText,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.bodySecondary(context),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+    if (selected == null) return;
+    await sheetRoute?.completed;
+    if (context.mounted) {
+      MomentViewerScreen.open(context, selected, group.transactions);
+    }
   }
 }
 

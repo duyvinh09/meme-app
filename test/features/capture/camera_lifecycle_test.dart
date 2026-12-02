@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:camera/camera.dart' show CameraPreview;
 
 // Test the native API already supplied by camera, without another dependency.
 // ignore: depend_on_referenced_packages
@@ -9,6 +10,8 @@ import 'package:provider/provider.dart';
 import 'package:meme_app/core/routes/app_routes.dart';
 import 'package:meme_app/features/capture/controllers/capture_controller.dart';
 import 'package:meme_app/features/capture/screens/camera_screen.dart';
+import 'package:meme_app/features/capture/models/camera_capture_mode.dart';
+import 'package:meme_app/features/capture/widgets/camera_mode_selector.dart';
 import 'package:meme_app/features/home/controllers/home_controller.dart';
 import 'package:meme_app/features/profile/controllers/profile_controller.dart';
 import 'package:meme_app/l10n/generated/app_localizations.dart';
@@ -35,6 +38,8 @@ class FakeProfile extends ChangeNotifier implements ProfileController {
 }
 
 class FakeCamera extends CameraPlatform {
+  bool acceptsFlash = true;
+  final flashModes = <FlashMode>[];
   int created = 0;
   int preparations = 0;
   int videoStarts = 0;
@@ -78,7 +83,13 @@ class FakeCamera extends CameraPlatform {
   @override
   Future<void> setZoomLevel(int cameraId, double zoom) async {}
   @override
-  Future<void> setFlashMode(int cameraId, FlashMode mode) async {}
+  Future<void> setFlashMode(int cameraId, FlashMode mode) async {
+    flashModes.add(mode);
+    if (!acceptsFlash && mode != FlashMode.off) {
+      throw CameraException('setFlashModeFailed', 'Unavailable');
+    }
+  }
+
   @override
   Future<void> prepareForVideoRecording() async {
     preparations++;
@@ -146,6 +157,73 @@ void main() {
     }
   }
 
+  testWidgets('Menu warmup transfers the pending camera and releases on exit',
+      (tester) async {
+    await mount(tester);
+    expect(camera.created, 0);
+    camera.initializationGate = Completer<void>();
+    final warmup = CameraWarmup();
+    await tester.pump();
+    expect(camera.created, 1);
+    unawaited(navigator.currentState!.push(MaterialPageRoute<void>(
+      builder: (_) => CameraScreen(warmup: warmup),
+    )));
+    await tester.pump();
+    camera.initializationGate!.complete();
+    await flush(tester);
+    expect(find.byType(CameraPreview), findsOneWidget);
+    expect(camera.created, 1);
+    navigator.currentState!.pop();
+    await flush(tester);
+    expect(camera.disposed, [1]);
+    final unused = CameraWarmup();
+    await flush(tester);
+    await unused.release();
+    expect(camera.disposed, [1, 2]);
+  });
+
+  testWidgets('Photo flash reflects the mode accepted by the camera',
+      (tester) async {
+    await mount(tester);
+    unawaited(navigator.currentState!
+        .push(MaterialPageRoute<void>(builder: (_) => const CameraScreen())));
+    await flush(tester);
+    await tester.tap(find.byIcon(Icons.flash_off_rounded));
+    await tester.pump();
+    expect(camera.flashModes.last, FlashMode.torch);
+    final shutter = find.byKey(const ValueKey('camera-shutter'));
+    for (final size in [const Size(320, 568), const Size(430, 932)]) {
+      tester.view.physicalSize = size;
+      await tester.pump();
+      final selector = find.byType(CameraModeSelector);
+      final preview = find.byType(CameraPreview);
+      final cameraBounds = tester.getRect(preview);
+      final shutterBounds = tester.getRect(shutter);
+      tester
+          .widget<CameraModeSelector>(selector)
+          .onChanged(CameraCaptureMode.bill);
+      await tester.pump();
+      expect(tester.getRect(preview), cameraBounds);
+      expect(tester.getRect(shutter), shutterBounds);
+      expect(find.byIcon(Icons.flash_on_rounded), findsOneWidget);
+      expect(camera.flashModes.last, FlashMode.torch);
+      tester
+          .widget<CameraModeSelector>(selector)
+          .onChanged(CameraCaptureMode.photo);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    }
+    await tester.tap(find.byIcon(Icons.flash_on_rounded));
+    await tester.pump();
+    expect(camera.flashModes.last, FlashMode.off);
+    camera.acceptsFlash = false;
+    await tester.tap(find.byIcon(Icons.flash_off_rounded));
+    await tester.pump();
+    expect(find.byIcon(Icons.flash_off_rounded), findsOneWidget);
+    navigator.currentState!.pop();
+    await flush(tester);
+  });
+
   testWidgets('Video reuses preparation and clears the busy state at start',
       (tester) async {
     await mount(tester);
@@ -201,8 +279,10 @@ void main() {
     await mount(tester);
     unawaited(navigator.currentState!
         .push(MaterialPageRoute<void>(builder: (_) => const CameraScreen())));
-    await flush(tester);
+    await tester.pump();
+    await tester.pump();
     expect(camera.created, 1);
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
     navigator.currentState!.pop();
     await flush(tester);
     camera.initializationGate!.complete();

@@ -18,6 +18,7 @@ import '../../../core/utils/money_input_formatter.dart';
 import '../../../core/widgets/receipt_reveal.dart';
 import '../../../core/extensions/localization_extension.dart';
 import '../../auth/controllers/auth_controller.dart';
+import '../../home/widgets/home_header_backdrop.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../controllers/budget_controller.dart';
 import '../services/budget_cycle_helper.dart';
@@ -61,11 +62,14 @@ class _BudgetScreenState extends State<BudgetScreen>
 
   @override
   void dispose() {
+    _scroll.dispose();
     _topicFill.dispose();
     _overviewFill.dispose();
     super.dispose();
   }
 
+  final _scroll = ScrollController();
+  static const _headerHeight = 72.0;
   bool loaded = false;
   bool isOverviewExpanded = false;
   bool _themesExpanded = true;
@@ -726,208 +730,241 @@ class _BudgetScreenState extends State<BudgetScreen>
     return Scaffold(
       backgroundColor: AppColors.background(context),
       body: SafeArea(
-        child: budget.isLoading
-            ? const Center(
-                child: CircularProgressIndicator(),
-              )
-            : ListView(
-                cacheExtent: 800,
-                padding: const EdgeInsets.fromLTRB(
-                  20,
-                  20,
-                  20,
-                  AppSizes.bottomNavSafePadding,
-                ),
-                children: [
-                  const _BudgetHeader(),
-                  const SizedBox(height: 16),
-                  _BudgetOverviewTheme(
-                      child: _BudgetOverviewCard(
-                    fill: _overviewFill,
-                    userName: context.watch<ProfileController>().user?.name,
-                    dateOfBirth:
-                        context.watch<ProfileController>().user?.dateOfBirth,
-                    totalSpentText: AppCurrencyFormatter.formatFromVnd(
-                      amountVnd: totalSpent,
-                      currency: currency,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            budget.isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(),
+                  )
+                : ListView(
+                    controller: _scroll,
+                    cacheExtent: 800,
+                    padding: const EdgeInsets.fromLTRB(
+                      14,
+                      _headerHeight + 8,
+                      14,
+                      AppSizes.bottomNavSafePadding,
                     ),
-                    totalLimitText: AppCurrencyFormatter.formatFromVnd(
-                      amountVnd: totalLimit,
-                      currency: currency,
-                    ),
-                    totalRemainingText: AppCurrencyFormatter.formatFromVnd(
-                      amountVnd: totalRemaining < 0 ? 0 : totalRemaining,
-                      currency: currency,
-                    ),
-                    percent: overviewPercent,
-                    budgetCount: budget.budgets.length,
-                    safeBudgetCount: safeBudgetCount,
-                    overBudgetCount: overBudgetCount,
-                    isExpanded: isOverviewExpanded,
-                    onToggleExpanded: () {
-                      setState(() {
-                        isOverviewExpanded = !isOverviewExpanded;
-                        if (isOverviewExpanded) _playFill(_overviewFill);
-                      });
-                    },
-                    items: topBudgetItems.take(2).map((item) {
-                      final itemColor = _parseHexColor(item.colorHex);
-                      final itemIcon = _budgetIcon(item.iconCodePoint);
-                      final displayName = BudgetNameLocalizer.display(
-                        context,
-                        item.name,
-                        budgetNameEn: item.nameEn,
-                      );
-
-                      final itemPercent = item.limitAmount <= 0
-                          ? 0.0
-                          : (item.spentAmount / item.limitAmount)
-                              .clamp(0.0, 1.0)
-                              .toDouble();
-
-                      return _BudgetOverviewItemData(
-                        title: displayName,
-                        icon: itemIcon,
-                        color: itemColor,
-                        spentText: AppCurrencyFormatter.formatFromVnd(
-                          amountVnd: item.spentAmount,
+                    children: [
+                      _BudgetOverviewTheme(
+                          child: _BudgetOverviewCard(
+                        fill: _overviewFill,
+                        userName: context.watch<ProfileController>().user?.name,
+                        dateOfBirth: context
+                            .watch<ProfileController>()
+                            .user
+                            ?.dateOfBirth,
+                        totalSpentText: AppCurrencyFormatter.formatFromVnd(
+                          amountVnd: totalSpent,
                           currency: currency,
                         ),
-                        limitText: AppCurrencyFormatter.formatFromVnd(
-                          amountVnd: item.limitAmount,
+                        totalLimitText: AppCurrencyFormatter.formatFromVnd(
+                          amountVnd: totalLimit,
                           currency: currency,
                         ),
-                        percent: itemPercent,
-                        isOverLimit: item.limitAmount > 0 &&
-                            item.spentAmount > item.limitAmount,
-                        periodText: _periodLabel(context, item.period),
-                      );
-                    }).toList(),
-                  )),
-                  const SizedBox(height: 14),
-                  if (budget.errorMessage != null)
-                    _ErrorCard(
-                      message:
-                          context.l10n.loadBudgetError(budget.errorMessage!),
-                    )
-                  else if (budget.budgets.isEmpty)
-                    const _EmptyBudgetCard()
-                  else ...[
-                    _SectionTitle(
-                      title: l10n.personalThemes,
-                      expanded: _themesExpanded,
-                      onTap: () => setState(() {
-                        _themesExpanded = !_themesExpanded;
-                        _openThemeId = null;
-                      }),
-                    ),
-                    const SizedBox(height: 10),
-                    ...budget.budgets.map((item) {
-                      final budgetColor = _parseHexColor(item.colorHex);
-                      final budgetIcon = _budgetIcon(item.iconCodePoint);
-                      final displayName = BudgetNameLocalizer.display(
-                        context,
-                        item.name,
-                        budgetNameEn: item.nameEn,
-                      );
+                        totalRemainingText: AppCurrencyFormatter.formatFromVnd(
+                          amountVnd: totalRemaining < 0 ? 0 : totalRemaining,
+                          currency: currency,
+                        ),
+                        percent: overviewPercent,
+                        budgetCount: budget.budgets.length,
+                        safeBudgetCount: safeBudgetCount,
+                        overBudgetCount: overBudgetCount,
+                        isExpanded: isOverviewExpanded,
+                        onToggleExpanded: () {
+                          setState(() {
+                            isOverviewExpanded = !isOverviewExpanded;
+                            if (isOverviewExpanded) _playFill(_overviewFill);
+                          });
+                        },
+                        items: topBudgetItems.take(2).map((item) {
+                          final itemColor = _parseHexColor(item.colorHex);
+                          final itemIcon = _budgetIcon(item.iconCodePoint);
+                          final displayName = BudgetNameLocalizer.display(
+                            context,
+                            item.name,
+                            budgetNameEn: item.nameEn,
+                          );
 
-                      final double percent = item.limitAmount <= 0
-                          ? 0.0
-                          : item.spentAmount / item.limitAmount;
+                          final itemPercent = item.limitAmount <= 0
+                              ? 0.0
+                              : (item.spentAmount / item.limitAmount)
+                                  .clamp(0.0, 1.0)
+                                  .toDouble();
 
-                      final bool isOverLimit = item.limitAmount > 0 &&
-                          item.spentAmount > item.limitAmount;
-
-                      final remaining = item.limitAmount - item.spentAmount;
-
-                      final delete = uid == null
-                          ? null
-                          : () => _confirmDeleteBudget(
-                                uid: uid,
-                                budgetId: item.id,
-                                budgetName: displayName,
-                              );
-                      final expanded =
-                          _themesExpanded || _openThemeId == item.id;
-                      final isLast = item.id == budget.budgets.last.id;
-                      Widget buildCard(bool joined) => _BudgetItemCard(
-                            fill: _topicFill,
-                            key: ValueKey(item.id),
-                            expanded: expanded,
-                            joined: joined,
-                            onHeaderTap: _themesExpanded
-                                ? null
-                                : () => setState(() => _openThemeId =
-                                    _openThemeId == item.id ? null : item.id),
-                            isLast: isLast,
+                          return _BudgetOverviewItemData(
                             title: displayName,
-                            icon: budgetIcon,
-                            color: budgetColor,
-                            percent: percent,
-                            isOverLimit: isOverLimit,
-                            remainingText: AppCurrencyFormatter.formatFromVnd(
-                              amountVnd: remaining < 0 ? 0 : remaining,
+                            icon: itemIcon,
+                            color: itemColor,
+                            spentText: AppCurrencyFormatter.formatFromVnd(
+                              amountVnd: item.spentAmount,
                               currency: currency,
                             ),
                             limitText: AppCurrencyFormatter.formatFromVnd(
                               amountVnd: item.limitAmount,
                               currency: currency,
                             ),
-                            spentText: AppCurrencyFormatter.formatFromVnd(
-                              amountVnd: item.spentAmount,
-                              currency: currency,
-                            ),
-                            periodText: _BudgetItemCard.formatPeriod(
-                              BudgetCycleHelper.getCurrentCycle(item),
-                              isVietnamese: Localizations.localeOf(context)
-                                      .languageCode ==
-                                  'vi',
-                            ),
-                            onAnalyze: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => BudgetHistoryScreen(
-                                    budget: item,
-                                    budgetName: item.name,
-                                    budgetNameEn: item.nameEn,
-                                    limitAmount: item.limitAmount,
-                                    iconCodePoint: item.iconCodePoint,
-                                    colorHex: item.colorHex,
-                                  ),
-                                ),
-                              );
-                            },
-                            onEdit: uid == null
+                            percent: itemPercent,
+                            isOverLimit: item.limitAmount > 0 &&
+                                item.spentAmount > item.limitAmount,
+                            periodText: _periodLabel(context, item.period),
+                          );
+                        }).toList(),
+                      )),
+                      ...<Widget>[
+                        const SizedBox(height: 14),
+                        if (budget.errorMessage != null)
+                          _ErrorCard(
+                            message: context.l10n
+                                .loadBudgetError(budget.errorMessage!),
+                          )
+                        else if (budget.budgets.isEmpty)
+                          const _EmptyBudgetCard()
+                        else ...[
+                          _SectionTitle(
+                            title: l10n.personalThemes,
+                            expanded: _themesExpanded,
+                            onTap: () => setState(() {
+                              _themesExpanded = !_themesExpanded;
+                              _openThemeId = null;
+                            }),
+                          ),
+                          const SizedBox(height: 10),
+                          ...budget.budgets.map((item) {
+                            final budgetColor = _parseHexColor(item.colorHex);
+                            final budgetIcon = _budgetIcon(item.iconCodePoint);
+                            final displayName = BudgetNameLocalizer.display(
+                              context,
+                              item.name,
+                              budgetNameEn: item.nameEn,
+                            );
+
+                            final double percent = item.limitAmount <= 0
+                                ? 0.0
+                                : item.spentAmount / item.limitAmount;
+
+                            final bool isOverLimit = item.limitAmount > 0 &&
+                                item.spentAmount > item.limitAmount;
+
+                            final remaining =
+                                item.limitAmount - item.spentAmount;
+
+                            final delete = uid == null
                                 ? null
-                                : () => _showEditBudgetDialog(
+                                : () => _confirmDeleteBudget(
                                       uid: uid,
                                       budgetId: item.id,
-                                      currentName: displayName,
-                                      currentLimitAmountVnd: item.limitAmount,
-                                      currentIconCodePoint: item.iconCodePoint,
-                                      currentColorHex: item.colorHex,
-                                      currentPeriod: item.period,
-                                      currentBudgetType: item.budgetType,
-                                      currentStartDate: item.startDate,
-                                      currentEndDate: item.endDate,
-                                      currentCategoryKey: item.categoryKey,
-                                    ),
-                            onDelete: delete,
-                          );
-                      return delete == null
-                          ? buildCard(false)
-                          : _SwipeBudgetDelete(
-                              key: ValueKey(item.id),
-                              expanded: expanded,
-                              bottomGap: expanded || isLast ? 10 : 0,
-                              onDelete: delete,
-                              buildCard: buildCard,
-                            );
-                    }),
-                  ],
-                ],
+                                      budgetName: displayName,
+                                    );
+                            final expanded =
+                                _themesExpanded || _openThemeId == item.id;
+                            final isLast = item.id == budget.budgets.last.id;
+                            Widget buildCard(bool joined) => _BudgetItemCard(
+                                  fill: _topicFill,
+                                  key: ValueKey(item.id),
+                                  expanded: expanded,
+                                  joined: joined,
+                                  onHeaderTap: _themesExpanded
+                                      ? null
+                                      : () => setState(() => _openThemeId =
+                                          _openThemeId == item.id
+                                              ? null
+                                              : item.id),
+                                  isLast: isLast,
+                                  title: displayName,
+                                  icon: budgetIcon,
+                                  color: budgetColor,
+                                  percent: percent,
+                                  isOverLimit: isOverLimit,
+                                  remainingText:
+                                      AppCurrencyFormatter.formatFromVnd(
+                                    amountVnd: remaining < 0 ? 0 : remaining,
+                                    currency: currency,
+                                  ),
+                                  limitText: AppCurrencyFormatter.formatFromVnd(
+                                    amountVnd: item.limitAmount,
+                                    currency: currency,
+                                  ),
+                                  spentText: AppCurrencyFormatter.formatFromVnd(
+                                    amountVnd: item.spentAmount,
+                                    currency: currency,
+                                  ),
+                                  periodText: _BudgetItemCard.formatPeriod(
+                                    BudgetCycleHelper.getCurrentCycle(item),
+                                    isVietnamese:
+                                        Localizations.localeOf(context)
+                                                .languageCode ==
+                                            'vi',
+                                  ),
+                                  onAnalyze: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => BudgetHistoryScreen(
+                                          budget: item,
+                                          budgetName: item.name,
+                                          budgetNameEn: item.nameEn,
+                                          limitAmount: item.limitAmount,
+                                          iconCodePoint: item.iconCodePoint,
+                                          colorHex: item.colorHex,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  onEdit: uid == null
+                                      ? null
+                                      : () => _showEditBudgetDialog(
+                                            uid: uid,
+                                            budgetId: item.id,
+                                            currentName: displayName,
+                                            currentLimitAmountVnd:
+                                                item.limitAmount,
+                                            currentIconCodePoint:
+                                                item.iconCodePoint,
+                                            currentColorHex: item.colorHex,
+                                            currentPeriod: item.period,
+                                            currentBudgetType: item.budgetType,
+                                            currentStartDate: item.startDate,
+                                            currentEndDate: item.endDate,
+                                            currentCategoryKey:
+                                                item.categoryKey,
+                                          ),
+                                  onDelete: delete,
+                                );
+                            return delete == null
+                                ? buildCard(false)
+                                : _SwipeBudgetDelete(
+                                    key: ValueKey(item.id),
+                                    expanded: expanded,
+                                    bottomGap: expanded || isLast ? 10 : 0,
+                                    onDelete: delete,
+                                    buildCard: buildCard,
+                                  );
+                          }),
+                        ],
+                      ].map((child) => Padding(
+                          key: child.key == null ? null : ValueKey(child.key),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: child)),
+                    ],
+                  ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: HomeHeaderBackdrop(
+                scroll: _scroll,
+                background: AppColors.background(context),
+                child: SizedBox(
+                    height: _headerHeight,
+                    child: const Padding(
+                        padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
+                        child: _BudgetHeader())),
               ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -944,6 +981,8 @@ class _BudgetHeader extends StatelessWidget {
         Expanded(
           child: Text(
             l10n.budgetTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AppTextStyles.pageTitle(context),
           ),
         ),
@@ -1210,185 +1249,189 @@ class _BudgetOverviewCard extends StatelessWidget {
                 );
               }),
         ),
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(28),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF4A90E2).withValues(
-                      alpha: AppColors.isDark(context) ? 0.28 : 0.22,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF4A90E2).withValues(
+                        alpha: AppColors.isDark(context) ? 0.28 : 0.22,
+                      ),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
                     ),
-                    blurRadius: 24,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: CustomPaint(
-                foregroundPainter: const _DebitCardBorderPainter(
-                  borderColor: Color(0xFF7EACDB),
-                  borderWidth: 1.2,
-                  cornerRadius: 28,
-                  cutoutSize: 72,
+                  ],
                 ),
-                child: ClipPath(
-                  clipper: const _DebitCardClipper(
+                child: CustomPaint(
+                  foregroundPainter: const _DebitCardBorderPainter(
+                    borderColor: Color(0xFF7EACDB),
+                    borderWidth: 1.2,
                     cornerRadius: 28,
                     cutoutSize: 72,
                   ),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(0xFFE2F0FD),
-                          Color(0xFFC0E2FF),
-                        ],
-                      ),
+                  child: ClipPath(
+                    clipper: const _DebitCardClipper(
+                      cornerRadius: 28,
+                      cutoutSize: 72,
                     ),
-                    child: CustomPaint(
-                      painter: const _CardSquigglePainter(
-                        color: Color(0xFFA6D3FF),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFFE2F0FD),
+                            Color(0xFFC0E2FF),
+                          ],
+                        ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            children: [
-                              const _MastercardLogo(),
-                              const Spacer(),
-                              Padding(
-                                padding: const EdgeInsets.only(right: 56),
-                                child: Text(
-                                  l10n.budgetOverview,
-                                  style: const TextStyle(
-                                    color: Color(0xFF13345A),
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w900,
+                      child: CustomPaint(
+                        painter: const _CardSquigglePainter(
+                          color: Color(0xFFA6D3FF),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                const _MastercardLogo(),
+                                const Spacer(),
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 56),
+                                  child: Text(
+                                    l10n.budgetOverview,
+                                    style: const TextStyle(
+                                      color: Color(0xFF13345A),
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            '••••  ••••  ••••  $lastFourDigits',
-                            style: const TextStyle(
-                              color: Color(0xFF385A7F),
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.8,
+                              ],
                             ),
-                          ),
-                          const SizedBox(height: 20),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                            const SizedBox(height: 10),
+                            Text(
+                              '••••  ••••  ••••  $lastFourDigits',
+                              style: const TextStyle(
+                                color: Color(0xFF385A7F),
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.8,
+                              ),
+                            ),
+                            const SizedBox(height: 28),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        totalSpentText,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Color(0xFF0C2440),
+                                          fontSize: 26,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: -0.5,
+                                          height: 1.1,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        userName?.isNotEmpty == true
+                                            ? userName!
+                                            : l10n.you,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Color(0xFF385A7F),
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     Text(
-                                      totalSpentText,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                      isEnglish ? 'Valid Thru' : 'Hiệu lực',
                                       style: const TextStyle(
-                                        color: Color(0xFF0C2440),
-                                        fontSize: 26,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: -0.5,
-                                        height: 1.1,
+                                        color: Color(0xFF4B6E94),
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
+                                    const SizedBox(height: 2),
                                     Text(
-                                      userName?.isNotEmpty == true
-                                          ? userName!
-                                          : l10n.you,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                      validThru,
                                       style: const TextStyle(
-                                        color: Color(0xFF385A7F),
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF0C2440),
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.1,
                                       ),
                                     ),
                                   ],
                                 ),
-                              ),
-                              const SizedBox(width: 14),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    isEnglish ? 'Valid Thru' : 'Hiệu lực',
-                                    style: const TextStyle(
-                                      color: Color(0xFF4B6E94),
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    validThru,
-                                    style: const TextStyle(
-                                      color: Color(0xFF0C2440),
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w900,
-                                      height: 1.1,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ],
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: onToggleExpanded,
-                  borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppColors.isDark(context)
-                          ? AppColors.darkBorder
-                          : const Color(0xFF162B44),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.textSecondary(context),
-                        width: 1.5,
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: onToggleExpanded,
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: AppColors.isDark(context)
+                            ? AppColors.darkBorder
+                            : const Color(0xFF162B44),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.textSecondary(context),
+                          width: 1.5,
+                        ),
                       ),
-                    ),
-                    child: AnimatedRotation(
-                      turns: isExpanded ? 0.125 : 0,
-                      duration: const Duration(milliseconds: 220),
-                      child: const Icon(
-                        Icons.north_east_rounded,
-                        color: Colors.white,
-                        size: 22,
+                      child: AnimatedRotation(
+                        turns: isExpanded ? 0.125 : 0,
+                        duration: const Duration(milliseconds: 220),
+                        child: const Icon(
+                          Icons.north_east_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -1830,13 +1873,17 @@ class _BudgetItemCard extends StatelessWidget {
     const duration = Duration(milliseconds: 220);
     final cardRadius = joined
         ? const BorderRadius.horizontal(left: Radius.circular(20))
-        : BorderRadius.circular(20);
+        : BorderRadius.vertical(
+            top: const Radius.circular(20),
+            bottom: Radius.circular(expanded ? 20 : 14),
+          );
     return AnimatedPadding(
       duration: duration,
       curve: Curves.easeOutCubic,
       padding: EdgeInsets.only(bottom: expanded || isLast ? 10 : 0),
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(
+          bottom: expanded || isLast ? 0 : -12,
           child: DecoratedBox(
               decoration: BoxDecoration(
             color: AppColors.card(context),
@@ -2449,30 +2496,28 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      expanded: expanded,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Row(children: [
-              Expanded(
-                  child: Text(
-                title,
-                style: AppTextStyles.sectionTitle(context).copyWith(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
-              )),
-              Icon(
-                  expanded
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.keyboard_arrow_down_rounded,
-                  color: AppColors.textSecondary(context)),
-            ])),
-      ),
-    );
+    return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+      Flexible(
+          child: Semantics(
+              button: true,
+              expanded: expanded,
+              child: InkWell(
+                  onTap: onTap,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(title,
+                          style: AppTextStyles.sectionTitle(context).copyWith(
+                              fontSize: 17, fontWeight: FontWeight.w800)))))),
+      IconButton(
+          onPressed: onTap,
+          tooltip: title,
+          icon: Icon(
+              expanded
+                  ? Icons.keyboard_arrow_up_rounded
+                  : Icons.keyboard_arrow_down_rounded,
+              color: AppColors.textSecondary(context))),
+    ]);
   }
 }
 

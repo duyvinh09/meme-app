@@ -26,15 +26,15 @@ class AppColors {
   static const Color lightTextPrimary = Color(0xFF14151B);
   static const Color lightTextSecondary = Color(0xFF74788A);
 
-  static const Color darkBackground = Color(0xFF000000);
-  static const Color darkCard = Color(0xFF1C1C1E);
-  static const Color darkSurface = Color(0xFF1C1C1E);
-  static const Color darkBorder = Color(0xFF38383A);
-  static const Color darkInnerBorder = Color(0xFF2C2C2E);
-  static const Color darkTextPrimary = Color(0xFFF5F5F4);
-  static const Color darkTextSecondary = Color(0xFFAEAEB2);
+  static const Color darkBackground = Color(0xFF090A0F);
+  static const Color darkCard = Color(0xFF141722);
+  static const Color darkSurface = Color(0xFF171A26);
+  static const Color darkBorder = Color(0xFF2A2D3B);
+  static const Color darkInnerBorder = Color(0xFF222636);
+  static const Color darkTextPrimary = Colors.white;
+  static const Color darkTextSecondary = Color(0xFFA3A6B2);
 
-  static const Color darkSelectedSurface = Color(0xFF2C2C2E);
+  static const Color darkSelectedSurface = darkBorder;
 
   static bool isDark(BuildContext context) {
     return Theme.of(context).brightness == Brightness.dark;

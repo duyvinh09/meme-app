@@ -68,7 +68,8 @@ class RecentTransactionCard extends StatelessWidget {
       default:
         if (category.trim().toLowerCase() == 'quỹ nhóm' ||
             category.trim().toLowerCase() == 'group fund' ||
-            category.trim().toLowerCase() == l10n.groupFundCategory.toLowerCase()) {
+            category.trim().toLowerCase() ==
+                l10n.groupFundCategory.toLowerCase()) {
           return l10n.groupFundCategory;
         }
         return BudgetNameLocalizer.display(context, category);
@@ -77,11 +78,11 @@ class RecentTransactionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final amountColor = transaction.type == 'expense'
-        ? AppColors.expense
-        : AppColors.income;
+    final amountColor =
+        transaction.type == 'expense' ? AppColors.expense : AppColors.income;
 
-    final categoryLabel = _localizedCategoryLabel(context, transaction.category);
+    final categoryLabel =
+        _localizedCategoryLabel(context, transaction.category);
     final caption = transaction.caption.trim();
     final normalizedCaption = caption.toLowerCase();
     final normalizedCategory = transaction.category.trim().toLowerCase();
@@ -123,21 +124,7 @@ class RecentTransactionCard extends StatelessWidget {
                 .toList()
               ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-            final initialIndex = sameDayTransactions.indexWhere(
-                  (tx) => tx.id == transaction.id,
-            );
-
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => MomentViewerScreen(
-                  transactions: sameDayTransactions.isEmpty
-                      ? [transaction]
-                      : sameDayTransactions,
-                  initialIndex: initialIndex < 0 ? 0 : initialIndex,
-                ),
-              ),
-            );
+            MomentViewerScreen.open(context, transaction, sameDayTransactions);
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(
@@ -264,10 +251,9 @@ class RecentTransactionCard extends StatelessWidget {
 
   String _formatTime(DateTime dateTime) {
     final now = DateTime.now();
-    final isToday =
-        now.year == dateTime.year &&
-            now.month == dateTime.month &&
-            now.day == dateTime.day;
+    final isToday = now.year == dateTime.year &&
+        now.month == dateTime.month &&
+        now.day == dateTime.day;
 
     if (isToday) {
       return DateFormat('HH:mm').format(dateTime);

@@ -26,6 +26,19 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.duyvinh09.memeapp/camera")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "hasFlash") {
+                    result.notImplemented()
+                } else {
+                    val manager = getSystemService(android.hardware.camera2.CameraManager::class.java)
+                    val available = runCatching {
+                        manager.getCameraCharacteristics(call.arguments as String)
+                            .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                    }.getOrDefault(false)
+                    result.success(available)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.duyvinh09.memeapp/maps")
             .setMethodCallHandler { call, result ->
                 if (call.method == "isConfigured") {

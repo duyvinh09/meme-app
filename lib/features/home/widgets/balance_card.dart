@@ -190,6 +190,7 @@ class _BalanceCardState extends State<BalanceCard> {
 
         // Income & Expense Cards Side-by-Side with Independent Eye Toggles
         Row(
+          key: ValueKey(_period),
           children: [
             // Expense Card (Chi)
             Expanded(

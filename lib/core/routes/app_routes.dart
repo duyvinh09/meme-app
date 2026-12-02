@@ -112,8 +112,12 @@ class AppRoutes {
 
       case RouteNames.addTransaction:
         return MaterialPageRoute(
-          builder: (context) =>
-              AppTheme.photoTheme(context, const CameraScreen()),
+          builder: (context) => AppTheme.photoTheme(
+              context,
+              CameraScreen(
+                  warmup: settings.arguments is CameraWarmup
+                      ? settings.arguments as CameraWarmup
+                      : null)),
         );
 
       case RouteNames.settings:
@@ -424,7 +428,20 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => MainShellState();
 }
 
-class MainShellState extends State<MainShell> with WidgetsBindingObserver {
+class MainShellState extends State<MainShell>
+    with WidgetsBindingObserver, RouteAware {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute) AppRoutes.routeObserver.subscribe(this, route);
+  }
+
+  @override
+  void didPushNext() {
+    if (isFabMenuOpen) setState(() => isFabMenuOpen = false);
+  }
+
   late int index;
   bool isRefreshingFeed = false;
 
@@ -457,7 +474,23 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool isNavbarCollapsed = false;
 
   bool showCaptureFab = true;
-  bool isFabMenuOpen = false;
+  CameraWarmup? _warmup;
+  bool _menuOpen = false;
+  bool get isFabMenuOpen => _menuOpen;
+  set isFabMenuOpen(bool open) {
+    if (_menuOpen == open) return;
+    _menuOpen = open;
+    if (open) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _menuOpen && _warmup == null) {
+          _warmup = CameraWarmup();
+        }
+      });
+    } else {
+      unawaited(_warmup?.release());
+      _warmup = null;
+    }
+  }
 
   Timer? _captureFabTimer;
   Timer? _presenceHeartbeatTimer;
@@ -527,6 +560,9 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
+      if (isFabMenuOpen && state != AppLifecycleState.inactive) {
+        setState(() => isFabMenuOpen = false);
+      }
       _stopPresenceHeartbeat();
       _updatePresence(false);
     }
@@ -655,6 +691,8 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    isFabMenuOpen = false;
+    AppRoutes.routeObserver.unsubscribe(this);
     WidgetsBinding.instance.removeObserver(this);
     _stopPresenceHeartbeat();
     _updatePresence(false);
@@ -719,10 +757,16 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
               child: IndexedStack(
                 index: index,
                 children: [
-                  HomeScreen(isActive: index == 0),
+                  index == 0
+                      ? const HomeScreen(isActive: true)
+                      : const HomeScreen(isActive: false),
                   const StatsScreen(),
-                  FeedScreen(isActive: index == 2),
-                  BudgetScreen(isActive: index == 3),
+                  index == 2
+                      ? const FeedScreen(isActive: true)
+                      : const FeedScreen(isActive: false),
+                  index == 3
+                      ? const BudgetScreen(isActive: true)
+                      : const BudgetScreen(isActive: false),
                   const ProfileScreen(),
                 ],
               ),
@@ -799,13 +843,24 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         isFabMenuOpen = !isFabMenuOpen;
                       });
                     },
-                    onVoiceTap: () {
+                    onVoiceTap: () async {
+                      final warmup = _warmup;
+                      _warmup = null;
                       setState(() => isFabMenuOpen = false);
+                      await warmup?.release();
+                      if (!context.mounted ||
+                          isFabMenuOpen ||
+                          ModalRoute.of(context)?.isCurrent != true) {
+                        return;
+                      }
                       QuickVoiceExpenseSheet.show(context);
                     },
                     onCameraTap: () {
+                      final warmup = _warmup;
+                      _warmup = null;
                       setState(() => isFabMenuOpen = false);
-                      Navigator.pushNamed(context, RouteNames.addTransaction);
+                      Navigator.pushNamed(context, RouteNames.addTransaction,
+                          arguments: warmup);
                     },
                     onChatTap: () {
                       if (isFabMenuOpen) {
@@ -955,6 +1010,39 @@ class _GenZExpandableFabState extends State<_GenZExpandableFab>
   }) {
     return AnimatedBuilder(
       animation: animation,
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Container(
+          width: subFabSize,
+          height: subFabSize,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.primaryBlue,
+            border: Border.all(
+              color: Colors.white.withValues(
+                alpha: isDark ? 0.35 : 0.90,
+              ),
+              width: borderWidth,
+            ),
+            boxShadow: [
+              if (!isDark)
+                BoxShadow(
+                  color: AppColors.primaryBlue.withValues(alpha: 0.35),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+            ],
+          ),
+          child: Icon(
+            icon,
+            color: Colors.white,
+            size: 23,
+          ),
+        ),
+      ),
       builder: (context, child) {
         final progress = animation.value;
         if (progress <= 0.001) {
@@ -975,39 +1063,7 @@ class _GenZExpandableFabState extends State<_GenZExpandableFab>
             alignment: Alignment.center,
             child: Opacity(
               opacity: opacity,
-              child: GestureDetector(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onTap();
-                },
-                child: Container(
-                  width: subFabSize,
-                  height: subFabSize,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.primaryBlue,
-                    border: Border.all(
-                      color: Colors.white.withValues(
-                        alpha: isDark ? 0.35 : 0.90,
-                      ),
-                      width: borderWidth,
-                    ),
-                    boxShadow: [
-                      if (!isDark)
-                        BoxShadow(
-                          color: AppColors.primaryBlue.withValues(alpha: 0.35),
-                          blurRadius: 12,
-                          offset: const Offset(0, 3),
-                        ),
-                    ],
-                  ),
-                  child: Icon(
-                    icon,
-                    color: Colors.white,
-                    size: 23,
-                  ),
-                ),
-              ),
+              child: child,
             ),
           ),
         );

@@ -3406,7 +3406,7 @@ class _GroupChatConversationScreenState
             ),
             if (isExpense && hasTargetPost) ...[
               const SizedBox(height: 8),
-              _buildExploreButton(msg, isDark, isEn),
+              _buildExploreButton(msg, isEn),
             ],
           ],
         ),
@@ -3414,59 +3414,28 @@ class _GroupChatConversationScreenState
     );
   }
 
-  /// "✨ Khám phá" action button shown below expense system message card.
-  /// Opens [NearbyPlaceBottomSheet] with the viewer's own location.
-  Widget _buildExploreButton(ChatMessageModel msg, bool isDark, bool isEn) {
+  Widget _buildExploreButton(ChatMessageModel msg, bool isEn) {
     final category = msg.transactionCategory;
     if (category == null || category.isEmpty) return const SizedBox.shrink();
+    final colors = Theme.of(context).colorScheme;
 
-    return GestureDetector(
-      onTap: () {
-        showNearbyPlaceBottomSheet(
-          context,
-          spendingCategory: category,
-        );
-      },
-      child: Container(
-        width: 250,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-          ),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF2563EB).withValues(alpha: 0.32),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
+    return SizedBox(
+      width: 250,
+      child: FilledButton.icon(
+        onPressed: () {
+          showNearbyPlaceBottomSheet(context, spendingCategory: category);
+        },
+        style: FilledButton.styleFrom(
+          backgroundColor: colors.primaryContainer,
+          foregroundColor: colors.onPrimaryContainer,
+          minimumSize: const Size(0, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('✨', style: TextStyle(fontSize: 14)),
-            const SizedBox(width: 6),
-            Text(
-              isEn ? 'Explore nearby' : 'Khám phá gần bạn',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 6),
-            const Icon(
-              Icons.explore_rounded,
-              size: 14,
-              color: Colors.white,
-            ),
-          ],
-        ),
+        icon: const Icon(Icons.explore_outlined, size: 18),
+        label: Text(isEn ? 'Explore nearby' : 'Khám phá gần bạn'),
       ),
     );
   }

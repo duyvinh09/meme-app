@@ -726,6 +726,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                                 ))),
                                 const SizedBox(width: 8),
                                 _TopActionButton(
+                                    scroll: _scroll,
                                     icon: Icons.calendar_month_outlined,
                                     onTap: () => Navigator.pushNamed(
                                         context, RouteNames.calendar)),
@@ -777,10 +778,12 @@ class _SectionContainer extends StatelessWidget {
 }
 
 class _TopActionButton extends StatelessWidget {
+  final ScrollController scroll;
   final IconData icon;
   final VoidCallback onTap;
 
   const _TopActionButton({
+    required this.scroll,
     required this.icon,
     required this.onTap,
   });
@@ -793,29 +796,39 @@ class _TopActionButton extends StatelessWidget {
         onTap();
       },
       borderRadius: BorderRadius.circular(AppSizes.radiusMedium),
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppColors.card(context),
-          borderRadius: BorderRadius.circular(AppSizes.radiusMedium),
-          border: Border.all(
-            color: AppColors.border(context),
+      child: SizedBox.square(
+        dimension: 48,
+        child: AnimatedBuilder(
+          animation: scroll,
+          builder: (context, child) => Padding(
+            padding:
+                EdgeInsets.all(2 * HomeHeaderBackdrop.scrollProgress(scroll)),
+            child: child,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(
-                alpha: AppColors.isDark(context) ? 0.16 : 0.04,
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.card(context),
+              borderRadius: BorderRadius.circular(AppSizes.radiusMedium),
+              border: Border.all(
+                color: AppColors.border(context),
               ),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(
+                    alpha: AppColors.isDark(context) ? 0.16 : 0.04,
+                  ),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: Icon(
-          icon,
-          size: 22,
-          color: AppColors.textPrimary(context),
+            child: Icon(
+              icon,
+              size: 22,
+              color: AppColors.textPrimary(context),
+            ),
+          ),
         ),
       ),
     );

@@ -33,15 +33,15 @@ class VoiceInputService {
   double _soundLevel = 0.0;
   double get soundLevel => _soundLevel;
 
+  int? _stopRequestedFor;
+  String _latestWords = '';
   bool _hasSpoken = false;
   Timer? _initialSilenceTimer;
   Timer? _silenceTimer;
 
-  // Timeout configurations:
-  // 1. Initial silence timeout: 5s (Tự động tắt sau 5s nếu người dùng không nói gì từ đầu)
-  // 2. Silence timeout after speaking: 2s (Tự động tắt sau 2s khi người dùng thực sự ngừng nói)
   static const Duration initialSilenceDuration = Duration(seconds: 5);
-  static const Duration postSpeechSilenceDuration = Duration(seconds: 2);
+  static const Duration postSpeechSilenceDuration =
+      Duration(milliseconds: 1100);
 
   void Function(String words, bool isFinal)? onTranscriptUpdate;
   void Function(double soundLevel)? onSoundLevelUpdate;
@@ -132,14 +132,17 @@ class VoiceInputService {
 
     _status = VoiceInputStatus.listening;
     _hasSpoken = false;
+    _latestWords = '';
     onStatusUpdate?.call(_status);
 
     final effectiveLocale = localeId ?? _vietnameseLocaleId ?? 'vi_VN';
 
-    // 2. Bắt đầu Timer 10s: Nếu người dùng không nói gì ngay từ đầu -> ngắt sau 10s
     _initialSilenceTimer = Timer(initialSilenceDuration, () {
-      if (currentSession == _activeSessionId && !_hasSpoken && _status == VoiceInputStatus.listening) {
-        debugPrint('[VoiceInputService] 10s initial silence timeout reached. Auto stopping.');
+      if (currentSession == _activeSessionId &&
+          !_hasSpoken &&
+          _status == VoiceInputStatus.listening) {
+        debugPrint(
+            '[VoiceInputService] Initial silence timeout reached. Auto stopping.');
         stopListening();
       }
     });
@@ -160,7 +163,7 @@ class VoiceInputService {
           listenMode: ListenMode.dictation,
           cancelOnError: false,
           partialResults: true,
-          pauseFor: const Duration(seconds: 5),
+          pauseFor: initialSilenceDuration,
           listenFor: const Duration(seconds: 60),
           localeId: effectiveLocale,
         ),
@@ -178,10 +181,15 @@ class VoiceInputService {
   }
 
   Future<void> stopListening() async {
+    final session = _activeSessionId;
+    if (_stopRequestedFor == session) return;
+    _stopRequestedFor = session;
     _cancelTimers();
-    _activeSessionId++;
     if (_speechToText.isListening) {
       await _speechToText.stop();
+    }
+    if (session != _activeSessionId || _status == VoiceInputStatus.stopped) {
+      return;
     }
     _status = VoiceInputStatus.stopped;
     onStatusUpdate?.call(_status);
@@ -201,14 +209,14 @@ class VoiceInputService {
     if (sessionId != _activeSessionId) return;
 
     final words = result.recognizedWords;
-    if (words.trim().isNotEmpty) {
-      _markSpeechStartedAndResetSilence(sessionId);
+    if (words.trim().isNotEmpty && words != _latestWords) {
+      _latestWords = words;
+      if (_stopRequestedFor != sessionId) {
+        _markSpeechStartedAndResetSilence(sessionId);
+      }
+      onTranscriptUpdate?.call(words, result.finalResult);
     }
-
-    onTranscriptUpdate?.call(
-      words,
-      result.finalResult,
-    );
+    if (result.finalResult) unawaited(stopListening());
   }
 
   void _handleSoundLevel(double level, int sessionId) {
@@ -218,7 +226,7 @@ class VoiceInputService {
 
     // Phát hiện mức âm thanh có tiếng nói để reset timer tránh ngắt giữa chừng
     final isVoiceLevel = level > 0.5 || (level > -45.0 && level < 0);
-    if (isVoiceLevel && _hasSpoken) {
+    if (isVoiceLevel && _stopRequestedFor != sessionId && _hasSpoken) {
       _resetSilenceTimer(sessionId);
     }
   }
@@ -236,13 +244,17 @@ class VoiceInputService {
   }
 
   void _resetSilenceTimer(int sessionId) {
-    if (sessionId != _activeSessionId || _status != VoiceInputStatus.listening) return;
+    if (sessionId != _activeSessionId ||
+        _status != VoiceInputStatus.listening) {
+      return;
+    }
 
     _silenceTimer?.cancel();
-    // Khi người dùng ngừng nói hẳn sau 4s thì mới tự động dừng session
     _silenceTimer = Timer(postSpeechSilenceDuration, () {
-      if (sessionId == _activeSessionId && _status == VoiceInputStatus.listening) {
-        debugPrint('[VoiceInputService] 4s silence after speech reached. Auto stopping.');
+      if (sessionId == _activeSessionId &&
+          _status == VoiceInputStatus.listening) {
+        debugPrint(
+            '[VoiceInputService] Silence after speech reached. Auto stopping.');
         stopListening();
       }
     });
@@ -267,7 +279,8 @@ class VoiceInputService {
   }
 
   void _handleError(SpeechRecognitionError error) {
-    debugPrint('SpeechToText error: ${error.errorMsg} (permanent: ${error.permanent})');
+    debugPrint(
+        'SpeechToText error: ${error.errorMsg} (permanent: ${error.permanent})');
     _cancelTimers();
     final msg = error.errorMsg.toLowerCase();
     // Ignore transitional cancel/busy/no_match or timeout errors during user silence/switches
@@ -286,11 +299,10 @@ class VoiceInputService {
   }
 
   void dispose() {
-    _cancelTimers();
-    cancelListening();
     onTranscriptUpdate = null;
     onSoundLevelUpdate = null;
     onStatusUpdate = null;
     onErrorUpdate = null;
+    unawaited(cancelListening());
   }
 }

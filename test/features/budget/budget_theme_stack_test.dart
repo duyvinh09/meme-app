@@ -21,6 +21,27 @@ void main() {
         .load();
   });
 
+  testWidgets('Budget title and add button stay pinned on a small screen',
+      (tester) async {
+    await _mountBudget(tester, _Budgets(), size: const Size(320, 568));
+    final title = find.text('Personal Budget');
+    final add = find.byIcon(Icons.add_rounded).first;
+    final titlePosition = tester.getTopLeft(title);
+    final addPosition = tester.getCenter(add);
+    final scroll =
+        tester.widget<ListView>(find.byType(ListView).first).controller!;
+    expect(scroll.position.maxScrollExtent, greaterThan(0));
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(title), titlePosition);
+    expect(tester.getCenter(add), addPosition);
+    expect(add.hitTestable(), findsOneWidget);
+    scroll.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(title), titlePosition);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Stack keeps every header and hides even the final menu',
       (tester) async {
     await _mountBudget(tester, _Budgets());
@@ -265,8 +286,10 @@ void main() {
 }
 
 Future<void> _mountBudget(WidgetTester tester, _Budgets budgets,
-    {User? user, ValueNotifier<bool>? active}) async {
-  await tester.binding.setSurfaceSize(const Size(360, 900));
+    {User? user,
+    ValueNotifier<bool>? active,
+    Size size = const Size(360, 900)}) async {
+  await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(MultiProvider(
     providers: [

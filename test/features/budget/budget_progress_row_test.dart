@@ -16,9 +16,9 @@ void main() {
     final bar = tester.widget<LinearProgressIndicator>(
       find.byType(LinearProgressIndicator),
     );
-    expect(AppTheme.darkTheme.scaffoldBackgroundColor, Colors.black);
-    expect(AppTheme.darkTheme.colorScheme.surface, const Color(0xFF1C1C1E));
-    expect(bar.backgroundColor, const Color(0xFF2C2C2E));
+    expect(AppTheme.darkTheme.scaffoldBackgroundColor, const Color(0xFF090A0F));
+    expect(AppTheme.darkTheme.colorScheme.surface, const Color(0xFF141722));
+    expect(bar.backgroundColor, const Color(0xFF222636));
     expect(find.text('0%'), findsOneWidget);
   });
 

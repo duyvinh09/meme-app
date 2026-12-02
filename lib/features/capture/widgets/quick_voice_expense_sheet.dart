@@ -195,6 +195,7 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
   }
 
   Future<void> _startVoiceListening({bool clearExisting = false}) async {
+    final previous = clearExisting ? '' : _transcript.trim();
     setState(() {
       if (clearExisting) {
         _transcript = '';
@@ -211,10 +212,10 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
       onResult: (words, isFinal) {
         if (!mounted) return;
         setState(() {
-          _transcript = words;
+          _transcript = previous.isEmpty ? words : '$previous; $words';
           if (words.trim().isNotEmpty) {
             _parsedResult = ExpenseParser.parse(
-              words,
+              _transcript,
               defaultCurrency: defaultCurrency,
             );
           }
@@ -269,7 +270,7 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
         });
       }
     } else {
-      await _startVoiceListening(clearExisting: true);
+      await _startVoiceListening();
     }
   }
 
@@ -293,7 +294,7 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
   void dispose() {
     _pulseController.dispose();
     _waveController.dispose();
-    _voiceService.stopListening();
+    _voiceService.dispose();
     _friendsSub?.cancel();
     _closeFriendsSub?.cancel();
     _groupsSub?.cancel();
@@ -1094,15 +1095,18 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                 const SizedBox(height: 18),
 
                 // Action Buttons: [ ✏️ Sửa chi tiết ] and [ ✓ Lưu chi tiêu ]
-                Row(
+                IntrinsicHeight(
+                    child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Sửa chi tiết button
                     Expanded(
-                      flex: 4,
                       child: OutlinedButton.icon(
                         onPressed: () => _openEditDialog(),
                         style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 8),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -1118,7 +1122,7 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                         ),
                         icon: Icon(
                           Icons.edit_outlined,
-                          size: 17,
+                          size: 18,
                           color: textPrimary,
                         ),
                         label: Text(
@@ -1132,15 +1136,16 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                       ),
                     ),
 
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
 
                     // Lưu chi tiêu button
                     Expanded(
-                      flex: 5,
                       child: ElevatedButton.icon(
                         onPressed: _isSaving ? null : _onSaveExpense,
                         style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 8),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -1159,7 +1164,7 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                               )
                             : const Icon(
                                 Icons.check_rounded,
-                                size: 19,
+                                size: 18,
                                 color: Colors.white,
                               ),
                         label: Text(
@@ -1167,7 +1172,7 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                               ? (isEnUI ? 'Saving...' : 'Đang lưu...')
                               : (isEnUI ? 'Save expense' : 'Lưu chi tiêu'),
                           style: const TextStyle(
-                            fontSize: 14.5,
+                            fontSize: 14,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
@@ -1175,7 +1180,7 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
                       ),
                     ),
                   ],
-                ),
+                )),
               ],
             ),
           ),

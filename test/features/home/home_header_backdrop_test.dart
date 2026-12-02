@@ -39,6 +39,16 @@ void main() {
       expect(tester.getSize(button), const Size.square(38));
       expect(border.top.width, 1);
       expect(border.top.color, isNot(decoration.color));
+      final day = find.byKey(const ValueKey(SummaryPeriod.day));
+      final month = find.byKey(const ValueKey(SummaryPeriod.month));
+      await tester.tap(find.text('Month'));
+      await tester.pump();
+      expect(month, findsOneWidget);
+      expect(day, findsNothing);
+      await tester.tap(find.text('Day'));
+      await tester.pumpAndSettle();
+      expect(day, findsOneWidget);
+      expect(month, findsNothing);
     });
   }
   testWidgets('Header tint follows scroll distance in both directions',

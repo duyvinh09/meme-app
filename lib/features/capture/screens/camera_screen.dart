@@ -170,6 +170,51 @@ class RoundedRectProgressPainter extends CustomPainter {
   }
 }
 
+class CameraWarmup {
+  bool _cancelled = false;
+  CameraController? _ready;
+
+  CameraWarmup() {
+    unawaited(_CameraScreenState._serializeHardware(() async {
+      if (_cancelled) return;
+      final cameras = _CameraScreenState._cachedCameras ??
+          await availableCameras().timeout(const Duration(seconds: 4));
+      if (_cancelled || cameras.isEmpty) return;
+      _CameraScreenState._cachedCameras = cameras;
+      final controller = CameraController(cameras.first, ResolutionPreset.high,
+          enableAudio: true);
+      try {
+        await controller.initialize();
+        if (!_cancelled) {
+          _ready = controller;
+          return;
+        }
+      } finally {
+        if (_ready != controller) await controller.dispose();
+      }
+    }));
+  }
+
+  CameraController? _take(CameraDescription camera) {
+    final controller = _ready;
+    if (_cancelled ||
+        controller == null ||
+        controller.description != camera ||
+        !controller.value.isInitialized) return null;
+    _ready = null;
+    return controller;
+  }
+
+  Future<void> release() {
+    _cancelled = true;
+    return _CameraScreenState._serializeHardware(() async {
+      final controller = _ready;
+      _ready = null;
+      await controller?.dispose();
+    });
+  }
+}
+
 class CameraScreen extends StatefulWidget {
   final String? initialType;
   final String? initialPrivacy;
@@ -180,7 +225,10 @@ class CameraScreen extends StatefulWidget {
   final bool lockPrivacy;
   final bool isGroupContribution;
 
+  final CameraWarmup? warmup;
+
   const CameraScreen({
+    this.warmup,
     super.key,
     this.initialType,
     this.initialPrivacy,
@@ -239,6 +287,8 @@ class _CameraScreenState extends State<CameraScreen>
   bool _isPermissionDenied = false;
   bool _hasNoCamera = false;
   bool _isFlashOn = false;
+  bool _flashAvailable = false;
+  bool _changingFlash = false;
   bool _isCapturing = false;
   final _photobooth = PhotoboothController();
   final _billScan = ReceiptScanController();
@@ -276,7 +326,11 @@ class _CameraScreenState extends State<CameraScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
-    unawaited(context.read<CaptureController>().prepareLocation());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_cameraWanted) {
+        unawaited(context.read<CaptureController>().prepareLocation());
+      }
+    });
   }
 
   @override
@@ -303,9 +357,7 @@ class _CameraScreenState extends State<CameraScreen>
   @override
   void didPopNext() {
     _routeVisible = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_cameraWanted) unawaited(_setupCamera());
-    });
+    if (_cameraWanted) unawaited(_setupCamera());
   }
 
   @override
@@ -315,6 +367,7 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Future<void> _releaseCamera() {
+    unawaited(widget.warmup?.release());
     _cameraGeneration++;
     _recordTimer?.cancel();
     if (mounted && !_isDisposed) {
@@ -506,14 +559,14 @@ class _CameraScreenState extends State<CameraScreen>
       });
     }
 
-    CameraController? controller;
+    CameraController? controller = widget.warmup?._take(camera);
     try {
-      controller = CameraController(
+      controller ??= CameraController(
         camera,
         _currentResolutionPreset,
         enableAudio: true,
       );
-      await controller.initialize();
+      if (!controller.value.isInitialized) await controller.initialize();
     } catch (e) {
       await controller?.dispose();
       controller = null;
@@ -549,7 +602,7 @@ class _CameraScreenState extends State<CameraScreen>
       return;
     }
 
-    _controller = controller;
+    setState(() => _controller = controller);
 
     try {
       _minZoom = await controller.getMinZoomLevel();
@@ -564,6 +617,21 @@ class _CameraScreenState extends State<CameraScreen>
 
     _zoomLevel = _zoomLevel.clamp(_minZoom, _maxZoom);
     _baseZoom = _zoomLevel;
+    var flashAvailable =
+        controller.description.lensDirection != CameraLensDirection.front;
+    if (Platform.isAndroid) {
+      try {
+        flashAvailable =
+            await const MethodChannel('com.duyvinh09.memeapp/camera')
+                    .invokeMethod<bool>(
+                        'hasFlash', controller.description.name) ??
+                false;
+      } on PlatformException {
+        flashAvailable = false;
+      } on MissingPluginException {
+        flashAvailable = false;
+      }
+    }
     _isFlashOn = false;
 
     try {
@@ -572,6 +640,7 @@ class _CameraScreenState extends State<CameraScreen>
 
     try {
       await controller.setFlashMode(FlashMode.off);
+      if (identical(controller, _controller)) _isFlashOn = false;
     } catch (_) {}
 
     if (!stillWanted()) {
@@ -582,6 +651,7 @@ class _CameraScreenState extends State<CameraScreen>
     if (mounted && !_isDisposed) {
       setState(() {
         _isCameraReady = true;
+        _flashAvailable = flashAvailable;
         _isPermissionDenied = false;
         _isInitializingCamera = false;
       });
@@ -589,22 +659,37 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Future<void> _toggleFlash() async {
-    HapticFeedback.lightImpact();
-    setState(() {
-      _isFlashOn = !_isFlashOn;
-    });
-
-    // Luôn đảm bảo đèn pin phần cứng TẮT trong lúc ngắm xem trước
     final ctrl = _controller;
-    if (ctrl != null && ctrl.value.isInitialized) {
-      try {
-        await ctrl.setFlashMode(FlashMode.off);
-      } catch (_) {}
+    if (ctrl == null ||
+        !ctrl.value.isInitialized ||
+        !_isCameraReady ||
+        !_flashAvailable ||
+        _changingFlash ||
+        _isCapturing ||
+        _startingVideo != null ||
+        _isStoppingVideo) {
+      return;
+    }
+    _changingFlash = true;
+    final mode = _isFlashOn ? FlashMode.off : FlashMode.torch;
+    try {
+      await ctrl.setFlashMode(mode);
+      if (mounted && identical(ctrl, _controller)) {
+        HapticFeedback.selectionClick();
+        setState(() => _isFlashOn = ctrl.value.flashMode == FlashMode.torch);
+      }
+    } on CameraException {
+      if (mounted && identical(ctrl, _controller)) {
+        setState(() => _isFlashOn = ctrl.value.flashMode == FlashMode.torch);
+      }
+    } finally {
+      _changingFlash = false;
     }
   }
 
   Future<void> _toggleZoom() async {
-    if (_controller == null ||
+    if (!_isCameraReady ||
+        _controller == null ||
         !_controller!.value.isInitialized ||
         _isStoppingVideo) {
       return;
@@ -935,7 +1020,6 @@ class _CameraScreenState extends State<CameraScreen>
       return;
     }
 
-    var flashNeedsReset = false;
     final isBill = _captureMode == CameraCaptureMode.bill;
     final photoboothFrame = isBill ? null : _photobooth.frame;
     final photoboothSession = _photobooth.sessionId;
@@ -945,22 +1029,8 @@ class _CameraScreenState extends State<CameraScreen>
         _isCapturing = true;
       });
 
-      if (_isFlashOn && _controller != null) {
-        try {
-          flashNeedsReset = true;
-          await _controller!.setFlashMode(FlashMode.always);
-        } catch (_) {}
-      }
-
       final isFront = _isFrontCamera;
       final file = await _controller!.takePicture();
-
-      if (flashNeedsReset && _controller != null) {
-        try {
-          await _controller!.setFlashMode(FlashMode.off);
-          flashNeedsReset = false;
-        } catch (_) {}
-      }
 
       if (!mounted || _isDisposed) return;
       if (isBill) {
@@ -1053,11 +1123,6 @@ class _CameraScreenState extends State<CameraScreen>
       if (mounted && !_isDisposed && _photobooth.complete) {
         _photobooth.select(_photobooth.frame);
       }
-      if (flashNeedsReset && _controller != null) {
-        try {
-          await _controller!.setFlashMode(FlashMode.off);
-        } catch (_) {}
-      }
       if (mounted) {
         setState(() {
           _isCapturing = false;
@@ -1090,13 +1155,6 @@ class _CameraScreenState extends State<CameraScreen>
       await _prepareVideo(controller);
       if (!isCurrent()) return;
 
-      if (_isFlashOn) {
-        try {
-          await controller.setFlashMode(FlashMode.torch);
-        } catch (_) {}
-      }
-
-      if (!isCurrent()) return;
       await controller.startVideoRecording();
       if (!isCurrent()) return;
 
@@ -1135,6 +1193,7 @@ class _CameraScreenState extends State<CameraScreen>
       if (controller.value.isInitialized) {
         try {
           await controller.setFlashMode(FlashMode.off);
+          if (identical(controller, _controller)) _isFlashOn = false;
         } catch (_) {}
       }
 
@@ -1168,6 +1227,7 @@ class _CameraScreenState extends State<CameraScreen>
       if (_controller != null) {
         try {
           await _controller!.setFlashMode(FlashMode.off);
+          _isFlashOn = false;
         } catch (_) {}
       }
 
@@ -1321,7 +1381,7 @@ class _CameraScreenState extends State<CameraScreen>
 
   Widget _circleGlassButton({
     required Widget child,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
     double size = 58,
     bool square = false,
     Color? bgColor,
@@ -1356,7 +1416,7 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Widget _buildSquareCameraPreview(double previewSize, CameraThemeData theme) {
-    if (!_isCameraReady ||
+    if (!_cameraWanted ||
         _controller == null ||
         !_controller!.value.isInitialized) {
       if (_isPermissionDenied || _hasNoCamera) {
@@ -1489,16 +1549,7 @@ class _CameraScreenState extends State<CameraScreen>
           borderRadius: BorderRadius.circular(56),
         ),
         child: Center(
-          child: !_isInitializingCamera
-              ? IconButton(
-                  onPressed: () => _setupCamera(showSpinner: true),
-                  icon: const Icon(
-                    Icons.refresh_rounded,
-                    color: Colors.white,
-                    size: 32,
-                  ),
-                )
-              : const SizedBox(),
+          child: CircularProgressIndicator(color: theme.shutterAccent),
         ),
       );
     }
@@ -1578,15 +1629,21 @@ class _CameraScreenState extends State<CameraScreen>
                         left: 12,
                         top: 12,
                         child: _circleGlassButton(
-                          onTap: _toggleFlash,
+                          onTap: _isCameraReady && _flashAvailable
+                              ? _toggleFlash
+                              : null,
                           size: 44,
                           showBorder: false,
                           bgColor: Colors.transparent,
                           child: Icon(
-                            Icons.flash_on_rounded,
-                            color: _isFlashOn
-                                ? const Color(0xFFFFD600)
-                                : Colors.white.withValues(alpha: 0.85),
+                            _isFlashOn
+                                ? Icons.flash_on_rounded
+                                : Icons.flash_off_rounded,
+                            color: !_flashAvailable
+                                ? Colors.white38
+                                : _isFlashOn
+                                    ? const Color(0xFFFFD600)
+                                    : Colors.white.withValues(alpha: 0.85),
                             size: 22,
                           ),
                         ),
@@ -1833,9 +1890,6 @@ class _CameraScreenState extends State<CameraScreen>
     final isShort = screenHeight < 720;
     final isSmall = screenWidth < 370;
 
-    final maxPreviewHeight = screenHeight - (isShort ? 230 : 270);
-    final previewSize = screenWidth.clamp(220.0, maxPreviewHeight);
-
     final currentStreak =
         context.watch<HomeController>().profile?.currentStreak ??
             context.watch<ProfileController>().user?.currentStreak ??
@@ -1923,7 +1977,12 @@ class _CameraScreenState extends State<CameraScreen>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _buildSquareCameraPreview(previewSize, theme),
+                      Flexible(
+                          child: LayoutBuilder(
+                              builder: (context, constraints) =>
+                                  _buildSquareCameraPreview(
+                                      constraints.biggest.shortestSide,
+                                      theme))),
                       SizedBox(height: isShort ? 16 : 24),
                       Padding(
                         padding:
@@ -1974,30 +2033,33 @@ class _CameraScreenState extends State<CameraScreen>
                         ),
                       ),
                       const SizedBox(height: 10),
-                      if (_captureMode == CameraCaptureMode.bill)
-                        Padding(
-                            padding: const EdgeInsetsDirectional.fromSTEB(
-                                24, 16, 24, 0),
-                            child: Text(context.l10n.receiptBillHint,
-                                textAlign: TextAlign.center,
-                                style: AppTextStyles.bodySecondary(context)
-                                    .copyWith(color: Colors.white70)))
-                      else
-                        Padding(
-                          padding: const EdgeInsets.only(top: 16),
-                          child: TextButton(
-                            onPressed: _skipToPreview,
-                            child: Text(
-                              context.l10n.skipPhoto,
-                              style:
-                                  AppTextStyles.bodySecondary(context).copyWith(
-                                color: Colors.white70,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
+                      IndexedStack(
+                          index: _captureMode == CameraCaptureMode.bill ? 0 : 1,
+                          alignment: Alignment.center,
+                          children: [
+                            Padding(
+                                padding: const EdgeInsetsDirectional.fromSTEB(
+                                    24, 16, 24, 0),
+                                child: Text(context.l10n.receiptBillHint,
+                                    textAlign: TextAlign.center,
+                                    style: AppTextStyles.bodySecondary(context)
+                                        .copyWith(color: Colors.white70))),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: TextButton(
+                                onPressed: _skipToPreview,
+                                child: Text(
+                                  context.l10n.skipPhoto,
+                                  style: AppTextStyles.bodySecondary(context)
+                                      .copyWith(
+                                    color: Colors.white70,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
+                          ]),
                     ],
                   ),
                 ),

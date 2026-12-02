@@ -21,22 +21,48 @@ class ReceiptReveal extends StatelessWidget {
       expanded: expanded,
       alignment: Alignment.bottomCenter,
       duration: const Duration(milliseconds: 300),
-      overlap: 6,
+      overlap: 10,
       child: Container(
         width: double.infinity,
-        margin: const EdgeInsets.symmetric(horizontal: 9),
-        padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
-        decoration: BoxDecoration(
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+        padding: const EdgeInsets.fromLTRB(10, 18, 10, 8),
+        decoration: ShapeDecoration(
           color: background,
-          border: Border.all(color: border, width: 1.25),
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(8),
-            bottom: Radius.circular(18),
-          ),
+          shape: _ReceiptBorder(BorderSide(color: border, width: 1.25)),
         ),
         child: child,
       ),
     );
+  }
+}
+
+class _ReceiptBorder extends Border {
+  const _ReceiptBorder(BorderSide side) : super.fromBorderSide(side);
+
+  @override
+  bool get preferPaintInterior => false;
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    final teeth = (rect.width / 12).round().clamp(1, 500);
+    final pitch = rect.width / teeth;
+    final path = Path()
+      ..moveTo(rect.left, rect.top)
+      ..lineTo(rect.right, rect.top)
+      ..lineTo(rect.right, rect.bottom - 4);
+    for (var i = 0; i < teeth; i++) {
+      path.lineTo(rect.right - (i + 0.5) * pitch, rect.bottom);
+      path.lineTo(rect.right - (i + 1) * pitch, rect.bottom - 4);
+    }
+    return path..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Rect rect,
+      {TextDirection? textDirection,
+      BoxShape shape = BoxShape.rectangle,
+      BorderRadius? borderRadius}) {
+    canvas.drawPath(getOuterPath(rect.deflate(top.width / 2)), top.toPaint());
   }
 }
 

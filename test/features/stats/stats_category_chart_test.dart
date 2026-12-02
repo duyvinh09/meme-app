@@ -6,6 +6,7 @@ import 'package:meme_app/core/theme/app_theme.dart';
 import 'package:meme_app/core/utils/currency_formatter.dart';
 import 'package:meme_app/data/models/transaction_model.dart';
 import 'package:meme_app/features/auth/controllers/auth_controller.dart';
+import 'package:meme_app/features/home/screens/moment_viewer_screen.dart';
 import 'package:meme_app/features/profile/controllers/profile_controller.dart';
 import 'package:meme_app/features/stats/controllers/stats_controller.dart';
 import 'package:meme_app/features/stats/screens/category_detail_screen.dart';
@@ -23,6 +24,32 @@ const _expenses = {
 };
 
 void main() {
+  testWidgets('Transaction viewer opens the selected item once and returns',
+      (tester) async {
+    await _ChartRobot.mount(tester, width: 390, textScale: 1);
+    final origin = tester.element(find.byType(StatsScreen));
+    final items = [
+      _expense('Food', 20000, DateTime.now()),
+      _expense('Transport', 30000, DateTime.now()),
+    ];
+    for (final closeWithButton in [true, false]) {
+      MomentViewerScreen.open(origin, items.last, items);
+      MomentViewerScreen.open(origin, items.last, items);
+      await tester.pumpAndSettle();
+      final viewer =
+          tester.widget<MomentViewerScreen>(find.byType(MomentViewerScreen));
+      expect(viewer.transactions[viewer.initialIndex].id, items.last.id);
+      if (closeWithButton) {
+        await tester.tap(find.byIcon(Icons.close_rounded));
+      } else {
+        await tester.binding.handlePopRoute();
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(MomentViewerScreen), findsNothing);
+      expect(tester.element(find.byType(StatsScreen)), same(origin));
+      expect(tester.takeException(), isNull);
+    }
+  });
   testWidgets(
       'Map distinguishes invalid coordinates from missing Android setup',
       (tester) async {
@@ -78,7 +105,8 @@ void main() {
       final detail = find.byType(CategoryDetailScreen);
       final scaffold =
           find.descendant(of: detail, matching: find.byType(Scaffold));
-      expect(tester.widget<Scaffold>(scaffold).backgroundColor, Colors.black);
+      expect(tester.widget<Scaffold>(scaffold).backgroundColor,
+          const Color(0xFF090A0F));
       final card = find.descendant(
         of: detail,
         matching: find.byWidgetPredicate((widget) =>
@@ -146,31 +174,27 @@ void main() {
         hasLength(3));
   });
 
-  testWidgets('Expense summary opens each category for the selected period',
+  testWidgets('Expense details omit the total and open each category',
       (tester) async {
     await _ChartRobot.mount(tester, width: 760, textScale: 1);
     final scrollable = find.byType(Scrollable).first;
-    final header = find.text('Total Expense').last;
-    final overview = find
-        .ancestor(
-          of: header,
-          matching: find.byWidgetPredicate(
-            (w) => w is Material && w.shape is RoundedRectangleBorder,
-          ),
-        )
-        .first;
-    await tester.scrollUntilVisible(find.text('Expense Details'), 300,
+    final detailSubtitle = find.textContaining('of total expense').first;
+    await tester.scrollUntilVisible(detailSubtitle, 300,
         scrollable: scrollable);
+    final tiles = find.byWidgetPredicate((widget) =>
+        widget is Container &&
+        widget.margin == const EdgeInsets.only(bottom: 8) &&
+        widget.decoration is BoxDecoration);
     expect(
         find.descendant(
-            of: overview,
+            of: tiles,
             matching: find.text(
               AppCurrencyFormatter.formatFromVnd(
                   amountVnd: 1000, currency: 'VND'),
             )),
-        findsOneWidget);
+        findsNothing);
     for (final category in _expenses.keys) {
-      final row = find.descendant(of: overview, matching: find.text(category));
+      final row = find.descendant(of: tiles, matching: find.text(category));
       await tester.ensureVisible(row);
       await tester.pumpAndSettle();
       expect(row.hitTestable(), findsOneWidget);
@@ -184,6 +208,35 @@ void main() {
       await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('Stats title stays pinned and calendar resets the selected month',
+      (tester) async {
+    await _ChartRobot.mount(tester, width: 320, height: 568, textScale: 1);
+    final title = find.text('Statistics');
+    final initialPosition = tester.getTopLeft(title);
+    final backToNow = find.byTooltip('Back to this month');
+    final period = find.byWidgetPredicate((widget) =>
+        widget is Text &&
+        RegExp(r'^Month \d+ \d{4}$').hasMatch(widget.data ?? ''));
+    expect(tester.getCenter(period).dx, closeTo(160, 0.5));
+    await tester.tap(find.byIcon(Icons.chevron_left_rounded).first);
+    await tester.pumpAndSettle();
+    expect(backToNow, findsOneWidget);
+    expect(tester.getCenter(period).dx, closeTo(160, 0.5));
+    expect(find.text('Back to this month'), findsNothing);
+    await tester.tap(backToNow);
+    await tester.pumpAndSettle();
+    expect(backToNow, findsNothing);
+    final scroll =
+        tester.widget<ListView>(find.byType(ListView).first).controller!;
+    scroll.jumpTo(180);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(title), initialPosition);
+    scroll.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(title), initialPosition);
+    expect(tester.takeException(), isNull);
   });
   testWidgets('Compact chart starts collapsed and toggles its full legend',
       (tester) async {
@@ -233,12 +286,13 @@ class _ChartRobot {
   static Future<_ChartRobot> mount(
     WidgetTester tester, {
     required double width,
+    double height = 1700,
     required double textScale,
     Map<String, double> expenses = _expenses,
     ThemeData? theme,
     _Stats? controller,
   }) async {
-    await tester.binding.setSurfaceSize(Size(width, 1700));
+    await tester.binding.setSurfaceSize(Size(width, height));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final now = DateTime.now();
     final stats = controller ??

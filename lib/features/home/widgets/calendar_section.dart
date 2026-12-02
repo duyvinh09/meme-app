@@ -1143,17 +1143,23 @@ class _StickerFrame extends StatelessWidget {
         ? _parseHexColor(transaction.categoryColorHex!)
         : borderColor;
 
-    final radius = BorderRadius.circular(size * 0.28);
+    const stroke = 1.8;
+    final outerRadius = size * 0.32;
+    final radius = BorderRadius.circular(
+      DateUtils.isSameDay(transaction.createdAt, DateTime.now())
+          ? outerRadius - stroke
+          : size * 0.28,
+    );
 
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         color: categoryColor,
-        borderRadius: BorderRadius.circular(size * 0.32),
+        borderRadius: BorderRadius.circular(outerRadius),
         border: Border.all(
           color: categoryColor,
-          width: 1.8,
+          width: stroke,
         ),
       ),
       child: ClipRRect(

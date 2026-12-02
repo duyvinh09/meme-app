@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../auth/controllers/auth_controller.dart';
+import '../../home/widgets/home_header_backdrop.dart';
 import '../controllers/stats_controller.dart';
 import '../../../data/models/transaction_model.dart';
 import 'category_detail_screen.dart';
@@ -43,6 +44,8 @@ class StatsScreen extends StatefulWidget {
 }
 
 class _StatsScreenState extends State<StatsScreen> {
+  final _scroll = ScrollController();
+  static const _headerHeight = 72.0;
   bool loaded = false;
   bool mapInteractionEnabled = false;
 
@@ -73,6 +76,12 @@ class _StatsScreenState extends State<StatsScreen> {
       }
       loaded = true;
     }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
   }
 
   bool _isSameMonth(DateTime date, DateTime selected) {
@@ -845,7 +854,6 @@ class _StatsScreenState extends State<StatsScreen> {
                   : '$percentText of total income');
 
           return _DetailCategoryTile(
-            grouped: isExpense,
             color: color,
             title: _localizedCategoryLabel(item.key),
             subtitle: subtitle,
@@ -871,197 +879,227 @@ class _StatsScreenState extends State<StatsScreen> {
     return Scaffold(
       backgroundColor: palette.background,
       body: SafeArea(
-        child: stats.isLoading
-            ? Center(
-                child: CircularProgressIndicator(
-                  color: palette.textPrimary,
-                ),
-              )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 190),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 18),
-                    child: Text(
-                      context.l10n.statsTitle,
-                      style: AppTextStyles.pageTitle(context),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            stats.isLoading
+                ? Center(
+                    child: CircularProgressIndicator(
+                      color: palette.textPrimary,
                     ),
-                  ),
-                  _RowSegment(
-                    useOriginalAccent: true,
-                    selectedIndex: selectedViewMode == _ViewMode.month ? 0 : 1,
-                    labels: [context.l10n.month, context.l10n.year],
-                    icons: const [
-                      Icons.calendar_view_month_rounded,
-                      Icons.calendar_today_rounded,
-                    ],
-                    onChanged: (index) {
-                      setState(() {
-                        selectedViewMode =
-                            index == 0 ? _ViewMode.month : _ViewMode.year;
+                  )
+                : ListView(
+                    controller: _scroll,
+                    padding: const EdgeInsets.fromLTRB(
+                        16, _headerHeight + 10, 16, 190),
+                    children: [
+                      _RowSegment(
+                        useOriginalAccent: true,
+                        selectedIndex:
+                            selectedViewMode == _ViewMode.month ? 0 : 1,
+                        labels: [context.l10n.month, context.l10n.year],
+                        icons: const [
+                          Icons.calendar_view_month_rounded,
+                          Icons.calendar_today_rounded,
+                        ],
+                        onChanged: (index) {
+                          setState(() {
+                            selectedViewMode =
+                                index == 0 ? _ViewMode.month : _ViewMode.year;
 
-                        selectedDate = DateTime(
-                          selectedDate.year,
-                          selectedDate.month,
-                        );
-                      });
-                    },
-                    palette: palette,
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: palette.cardBackground,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: palette.cardBorder),
-                    ),
-                    child: Column(children: [
-                      _PeriodSelector(
-                        title: _formatPeriodTitle(),
-                        palette: palette,
-                        showCurrentButton: !_isCurrentPeriod(),
-                        currentButtonText: selectedViewMode == _ViewMode.month
-                            ? context.l10n.backToThisMonth
-                            : context.l10n.backToThisYear,
-                        onTapTitle: _showPeriodPicker,
-                        onGoCurrent: _goToCurrentPeriod,
-                        onPrevious: () {
-                          setState(() {
-                            selectedDate = _backPeriod(selectedDate);
-                          });
-                        },
-                        onNext: () {
-                          setState(() {
-                            selectedDate = _nextPeriod(selectedDate);
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      _MoneyTypeSelector(
-                        selectedType: selectedType,
-                        incomeAmount: moneyCompactTop(incomeTotal),
-                        expenseAmount: moneyCompactTop(expenseTotal),
-                        onChanged: (type) {
-                          setState(() {
-                            selectedType = type;
+                            selectedDate = DateTime(
+                              selectedDate.year,
+                              selectedDate.month,
+                            );
                           });
                         },
                         palette: palette,
                       ),
                       const SizedBox(height: 8),
-                      Divider(height: 1, color: palette.cardBorder),
-                      const SizedBox(height: 8),
-                      _AnalysisCard(
-                        title: isExpense
-                            ? context.l10n.totalExpenseLabel
-                            : context.l10n.totalIncomeLabel,
-                        amount: money(currentTotal),
-                        previousAmount: money(previousTotal),
-                        compareText: _formatCompareTitle(),
-                        analysisText: _getAnalysisText(changePercent),
-                        percent: changePercent,
-                        accent: mainColor,
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: palette.cardBackground,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: palette.cardBorder),
+                        ),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _PeriodSelector(
+                                title: _formatPeriodTitle(),
+                                palette: palette,
+                                showCurrentButton: !_isCurrentPeriod(),
+                                currentButtonText:
+                                    selectedViewMode == _ViewMode.month
+                                        ? context.l10n.backToThisMonth
+                                        : context.l10n.backToThisYear,
+                                onTapTitle: _showPeriodPicker,
+                                onGoCurrent: _goToCurrentPeriod,
+                                onPrevious: () {
+                                  setState(() {
+                                    selectedDate = _backPeriod(selectedDate);
+                                  });
+                                },
+                                onNext: () {
+                                  setState(() {
+                                    selectedDate = _nextPeriod(selectedDate);
+                                  });
+                                },
+                              ),
+                              const SizedBox(height: 8),
+                              _MoneyTypeSelector(
+                                selectedType: selectedType,
+                                incomeAmount: moneyCompactTop(incomeTotal),
+                                expenseAmount: moneyCompactTop(expenseTotal),
+                                onChanged: (type) {
+                                  setState(() {
+                                    selectedType = type;
+                                  });
+                                },
+                                palette: palette,
+                              ),
+                              const SizedBox(height: 8),
+                              Divider(height: 1, color: palette.cardBorder),
+                              const SizedBox(height: 8),
+                              _AnalysisCard(
+                                title: isExpense
+                                    ? context.l10n.totalExpenseLabel
+                                    : context.l10n.totalIncomeLabel,
+                                amount: money(currentTotal),
+                                previousAmount: money(previousTotal),
+                                compareText: _formatCompareTitle(),
+                                analysisText: _getAnalysisText(changePercent),
+                                percent: changePercent,
+                                accent: mainColor,
+                                palette: palette,
+                              ),
+                            ]),
+                      ),
+                      const SizedBox(height: 14),
+                      MonthlyComparisonCard(
+                        transactions: stats.transactions,
+                        referenceDate: selectedDate,
+                        currency: currency,
+                        cardBackground: palette.cardBackground,
+                        cardBorder: palette.cardBorder,
+                        textPrimary: palette.textPrimary,
+                        textSecondary: palette.textSecondary,
+                        innerTileBackground: palette.innerTileBackground,
+                        innerTileBorder: palette.innerTileBorder,
+                      ),
+                      const SizedBox(height: 18),
+                      _RowSegment(
+                        selectedIndex: selectedContentTab.index,
+                        labels: [context.l10n.categories, context.l10n.map],
+                        icons: const [
+                          Icons.pie_chart_rounded,
+                          Icons.map_rounded,
+                        ],
+                        onChanged: (value) {
+                          setState(() {
+                            selectedContentTab = _StatsContentTab.values[value];
+                            mapInteractionEnabled = false;
+                          });
+                        },
                         palette: palette,
                       ),
-                    ]),
-                  ),
-                  const SizedBox(height: 14),
-                  MonthlyComparisonCard(
-                    transactions: stats.transactions,
-                    referenceDate: selectedDate,
-                    currency: currency,
-                    cardBackground: palette.cardBackground,
-                    cardBorder: palette.cardBorder,
-                    textPrimary: palette.textPrimary,
-                    textSecondary: palette.textSecondary,
-                    innerTileBackground: palette.innerTileBackground,
-                    innerTileBorder: palette.innerTileBorder,
-                  ),
-                  const SizedBox(height: 18),
-                  _RowSegment(
-                    selectedIndex: selectedContentTab.index,
-                    labels: [context.l10n.categories, context.l10n.map],
-                    icons: const [
-                      Icons.pie_chart_rounded,
-                      Icons.map_rounded,
+                      const SizedBox(height: 18),
+                      if (selectedContentTab == _StatsContentTab.map)
+                        _SafeMapPanel(
+                          palette: palette,
+                          interactionEnabled: mapInteractionEnabled,
+                          onToggleInteraction: () {
+                            setState(() {
+                              mapInteractionEnabled = !mapInteractionEnabled;
+                            });
+                          },
+                          transactions: currentTransactions
+                              .whereType<TransactionModel>()
+                              .toList(),
+                          allTransactions: stats.transactions
+                              .whereType<TransactionModel>()
+                              .toList(),
+                          selectedDate: selectedDate,
+                          onMonthChanged: (newDate) {
+                            setState(() {
+                              selectedDate = newDate;
+                            });
+                          },
+                        )
+                      else
+                        _InteractiveStatsPieChartCard(
+                          categoryEntries: categoryEntries,
+                          categoryColorMap: categoryColorMap,
+                          fallbackCategoryColor: _fallbackCategoryColor,
+                          localizedCategoryLabel: _localizedCategoryLabel,
+                          getRawPercent: (val) =>
+                              _getRawPercent(val, categoryEntries),
+                          formatPercent: _formatPercent,
+                          money: money,
+                          isExpense: isExpense,
+                          currentTotal: currentTotal,
+                          mainColor: mainColor,
+                          palette: palette,
+                          chartTitle: _getChartTitle(),
+                          periodTitle: _formatPeriodTitle(),
+                          emptyChartText: _getEmptyChartText(),
+                        ),
+                      const SizedBox(height: 18),
+                      if (selectedContentTab != _StatsContentTab.map &&
+                          categoryEntries.isNotEmpty) ...[
+                        Text(
+                          isExpense
+                              ? context.l10n.expenseDetails
+                              : context.l10n.incomeDetails,
+                          style: TextStyle(
+                            color: palette.textPrimary,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      if (selectedContentTab != _StatsContentTab.map &&
+                          categoryEntries.isNotEmpty)
+                        ...detailRows(),
                     ],
-                    onChanged: (value) {
-                      setState(() {
-                        selectedContentTab = _StatsContentTab.values[value];
-                        mapInteractionEnabled = false;
-                      });
-                    },
-                    palette: palette,
                   ),
-                  const SizedBox(height: 18),
-                  if (selectedContentTab == _StatsContentTab.map)
-                    _SafeMapPanel(
-                      palette: palette,
-                      interactionEnabled: mapInteractionEnabled,
-                      onToggleInteraction: () {
-                        setState(() {
-                          mapInteractionEnabled = !mapInteractionEnabled;
-                        });
-                      },
-                      transactions: currentTransactions
-                          .whereType<TransactionModel>()
-                          .toList(),
-                      allTransactions: stats.transactions
-                          .whereType<TransactionModel>()
-                          .toList(),
-                      selectedDate: selectedDate,
-                      onMonthChanged: (newDate) {
-                        setState(() {
-                          selectedDate = newDate;
-                        });
-                      },
-                    )
-                  else
-                    _InteractiveStatsPieChartCard(
-                      categoryEntries: categoryEntries,
-                      categoryColorMap: categoryColorMap,
-                      fallbackCategoryColor: _fallbackCategoryColor,
-                      localizedCategoryLabel: _localizedCategoryLabel,
-                      getRawPercent: (val) =>
-                          _getRawPercent(val, categoryEntries),
-                      formatPercent: _formatPercent,
-                      money: money,
-                      isExpense: isExpense,
-                      currentTotal: currentTotal,
-                      mainColor: mainColor,
-                      palette: palette,
-                      chartTitle: _getChartTitle(),
-                      periodTitle: _formatPeriodTitle(),
-                      emptyChartText: _getEmptyChartText(),
-                    ),
-                  const SizedBox(height: 18),
-                  if (selectedContentTab != _StatsContentTab.map &&
-                      categoryEntries.isNotEmpty) ...[
-                    Text(
-                      isExpense
-                          ? context.l10n.expenseDetails
-                          : context.l10n.incomeDetails,
-                      style: TextStyle(
-                        color: palette.textPrimary,
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  if (selectedContentTab != _StatsContentTab.map &&
-                      categoryEntries.isNotEmpty)
-                    if (isExpense)
-                      _ExpenseDetailsCard(
-                        total: money(currentTotal),
-                        palette: palette,
-                        rows: detailRows().toList(),
-                      )
-                    else
-                      ...detailRows(),
-                ],
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: HomeHeaderBackdrop(
+                scroll: _scroll,
+                background: palette.background,
+                child: SizedBox(
+                    height: _headerHeight,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: Row(children: [
+                        Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: palette.cardBackground,
+                                border: Border.all(color: palette.cardBorder)),
+                            child: Icon(Icons.bar_chart_rounded,
+                                color: palette.textPrimary)),
+                        const SizedBox(width: 14),
+                        Expanded(
+                            child: Text(
+                          context.l10n.statsTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.pageTitle(context),
+                        )),
+                      ]),
+                    )),
               ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2698,117 +2736,116 @@ class _PeriodSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-          child: Row(
-            children: [
-              _SmallIconButton(
-                icon: Icons.chevron_left_rounded,
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  onPrevious();
-                },
-                palette: palette,
-              ),
-              Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
+    final currentButton = Tooltip(
+      message: currentButtonText,
+      child: SizedBox.square(
+        dimension: 34,
+        child: IconButton(
+          onPressed: () {
+            HapticFeedback.lightImpact();
+            onGoCurrent();
+          },
+          style: IconButton.styleFrom(
+            minimumSize: const Size.square(34),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            foregroundColor: AppColors.primaryBlue,
+            backgroundColor: AppColors.primaryBlue.withValues(alpha: 0.12),
+            side: BorderSide(
+                color: AppColors.primaryBlue.withValues(alpha: 0.28)),
+          ),
+          icon: const Icon(Icons.today_rounded, size: 20),
+        ),
+      ),
+    );
+    final titleStyle = TextStyle(
+        color: palette.textPrimary,
+        fontSize: 14.5,
+        fontWeight: FontWeight.w800);
+    return LayoutBuilder(builder: (context, constraints) {
+      final measure = TextPainter(
+          text: TextSpan(text: title, style: titleStyle),
+          textScaler: MediaQuery.textScalerOf(context),
+          textDirection: Directionality.of(context))
+        ..layout();
+      // Account for both arrow buttons, the calendar and its mirror,
+      // the dropdown chevron and the horizontal padding.
+      final inline = constraints.maxWidth >= measure.width + 208;
+      measure.dispose();
+      return Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            child: Row(
+              children: [
+                _SmallIconButton(
+                  icon: Icons.chevron_left_rounded,
                   onTap: () {
                     HapticFeedback.lightImpact();
-                    onTapTitle();
+                    onPrevious();
                   },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: palette.textPrimary,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
+                  palette: palette,
+                ),
+                if (showCurrentButton && inline) const SizedBox(width: 38),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      onTapTitle();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox(width: 22),
+                          Flexible(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: titleStyle,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          color: palette.textSecondary,
-                          size: 18,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              _SmallIconButton(
-                icon: Icons.chevron_right_rounded,
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  onNext();
-                },
-                palette: palette,
-              ),
-            ],
-          ),
-        ),
-        if (showCurrentButton) ...[
-          const SizedBox(height: 6),
-          Align(
-            alignment: Alignment.center,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-              onTap: () {
-                HapticFeedback.lightImpact();
-                onGoCurrent();
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryBlue.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-                  border: Border.all(
-                    color: AppColors.primaryBlue.withValues(alpha: 0.28),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.today_rounded,
-                      color: AppColors.primaryBlue,
-                      size: 14,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      currentButtonText,
-                      style: const TextStyle(
-                        color: AppColors.primaryBlue,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: palette.textSecondary,
+                            size: 18,
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+                if (showCurrentButton && inline) ...[
+                  currentButton,
+                  const SizedBox(width: 4),
+                ],
+                _SmallIconButton(
+                  icon: Icons.chevron_right_rounded,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    onNext();
+                  },
+                  palette: palette,
+                ),
+              ],
             ),
           ),
+          if (showCurrentButton && !inline)
+            Align(alignment: Alignment.centerRight, child: currentButton),
         ],
-      ],
-    );
+      );
+    });
   }
 }
 
@@ -2970,69 +3007,7 @@ class _RowSegment extends StatelessWidget {
   }
 }
 
-class _ExpenseDetailsCard extends StatelessWidget {
-  const _ExpenseDetailsCard({
-    required this.total,
-    required this.palette,
-    required this.rows,
-  });
-
-  final String total;
-  final _StatsPalette palette;
-  final List<Widget> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    final headerStyle = TextStyle(
-      color: palette.textPrimary,
-      fontSize: 16,
-      fontWeight: FontWeight.w800,
-    );
-    return Material(
-      color: palette.cardBackground,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: palette.cardBorder),
-      ),
-      child: Column(
-        children: [
-          Container(
-            color: palette.innerTileBackground,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                    child: Text(context.l10n.totalExpenseLabel,
-                        style: headerStyle)),
-                const SizedBox(width: 12),
-                Flexible(
-                    child: Text(total,
-                        style: headerStyle.copyWith(fontSize: 20),
-                        textAlign: TextAlign.end)),
-              ],
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: palette.cardBorder),
-          for (final (index, row) in rows.indexed) ...[
-            if (index > 0)
-              Divider(
-                  height: 1,
-                  thickness: 1,
-                  indent: 54,
-                  endIndent: 12,
-                  color: palette.cardBorder),
-            row,
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _DetailCategoryTile extends StatelessWidget {
-  final bool grouped;
   final Color color;
   final String title;
   final String subtitle;
@@ -3041,7 +3016,6 @@ class _DetailCategoryTile extends StatelessWidget {
   final VoidCallback? onTap;
 
   const _DetailCategoryTile({
-    required this.grouped,
     required this.color,
     required this.title,
     required this.subtitle,
@@ -3052,87 +3026,6 @@ class _DetailCategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tile = InkWell(
-      borderRadius: grouped ? BorderRadius.zero : BorderRadius.circular(16),
-      onTap: () {
-        HapticFeedback.lightImpact();
-        onTap?.call();
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 10,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.14),
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: palette.textPrimary,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: palette.textSecondary,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              value,
-              style: TextStyle(
-                color: palette.textPrimary,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: palette.textSecondary,
-              size: 18,
-            ),
-          ],
-        ),
-      ),
-    );
-    if (grouped) return tile;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
@@ -3142,7 +3035,86 @@ class _DetailCategoryTile extends StatelessWidget {
       ),
       child: Material(
         color: Colors.transparent,
-        child: tile,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () {
+            HapticFeedback.lightImpact();
+            onTap?.call();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: palette.textPrimary,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: palette.textSecondary,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  value,
+                  style: TextStyle(
+                    color: palette.textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: palette.textSecondary,
+                  size: 18,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
