@@ -37,7 +37,9 @@ enum _StatsContentTab {
 }
 
 class StatsScreen extends StatefulWidget {
-  const StatsScreen({super.key});
+  const StatsScreen({super.key, this.isActive = true});
+
+  final bool isActive;
 
   @override
   State<StatsScreen> createState() => _StatsScreenState();
@@ -48,6 +50,7 @@ class _StatsScreenState extends State<StatsScreen> {
   static const _headerHeight = 72.0;
   bool loaded = false;
   bool mapInteractionEnabled = false;
+  bool _mapOpened = false;
 
   _MoneyType selectedType = _MoneyType.expense;
   _ViewMode selectedViewMode = _ViewMode.month;
@@ -75,6 +78,14 @@ class _StatsScreenState extends State<StatsScreen> {
         context.read<StatsController>().load(uid);
       }
       loaded = true;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant StatsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive && !widget.isActive) {
+      mapInteractionEnabled = false;
     }
   }
 
@@ -132,8 +143,8 @@ class _StatsScreenState extends State<StatsScreen> {
     }
   }
 
-  List<dynamic> _filterTransactions(
-    List<dynamic> transactions,
+  List<TransactionModel> _filterTransactions(
+    List<TransactionModel> transactions,
     DateTime date,
   ) {
     return transactions.where((tx) {
@@ -999,52 +1010,58 @@ class _StatsScreenState extends State<StatsScreen> {
                         onChanged: (value) {
                           setState(() {
                             selectedContentTab = _StatsContentTab.values[value];
+                            if (selectedContentTab == _StatsContentTab.map) {
+                              _mapOpened = true;
+                            }
                             mapInteractionEnabled = false;
                           });
                         },
                         palette: palette,
                       ),
                       const SizedBox(height: 18),
-                      if (selectedContentTab == _StatsContentTab.map)
-                        _SafeMapPanel(
-                          palette: palette,
-                          interactionEnabled: mapInteractionEnabled,
-                          onToggleInteraction: () {
-                            setState(() {
-                              mapInteractionEnabled = !mapInteractionEnabled;
-                            });
-                          },
-                          transactions: currentTransactions
-                              .whereType<TransactionModel>()
-                              .toList(),
-                          allTransactions: stats.transactions
-                              .whereType<TransactionModel>()
-                              .toList(),
-                          selectedDate: selectedDate,
-                          onMonthChanged: (newDate) {
-                            setState(() {
-                              selectedDate = newDate;
-                            });
-                          },
-                        )
-                      else
-                        _InteractiveStatsPieChartCard(
-                          categoryEntries: categoryEntries,
-                          categoryColorMap: categoryColorMap,
-                          fallbackCategoryColor: _fallbackCategoryColor,
-                          localizedCategoryLabel: _localizedCategoryLabel,
-                          getRawPercent: (val) =>
-                              _getRawPercent(val, categoryEntries),
-                          formatPercent: _formatPercent,
-                          money: money,
-                          isExpense: isExpense,
-                          currentTotal: currentTotal,
-                          mainColor: mainColor,
-                          palette: palette,
-                          chartTitle: _getChartTitle(),
-                          periodTitle: _formatPeriodTitle(),
-                          emptyChartText: _getEmptyChartText(),
-                        ),
+                      Stack(children: [
+                        if (_mapOpened)
+                          Offstage(
+                              offstage:
+                                  selectedContentTab != _StatsContentTab.map,
+                              child: _SafeMapPanel(
+                                palette: palette,
+                                interactionEnabled: mapInteractionEnabled,
+                                onToggleInteraction: () {
+                                  if (!widget.isActive) return;
+                                  setState(() {
+                                    mapInteractionEnabled =
+                                        !mapInteractionEnabled;
+                                  });
+                                },
+                                transactions: currentTransactions,
+                                allTransactions: stats.transactions,
+                                selectedDate: selectedDate,
+                                onMonthChanged: (newDate) {
+                                  setState(() {
+                                    selectedDate = newDate;
+                                  });
+                                },
+                              )),
+                        if (selectedContentTab != _StatsContentTab.map)
+                          _InteractiveStatsPieChartCard(
+                            categoryEntries: categoryEntries,
+                            categoryColorMap: categoryColorMap,
+                            fallbackCategoryColor: _fallbackCategoryColor,
+                            localizedCategoryLabel: _localizedCategoryLabel,
+                            getRawPercent: (val) =>
+                                _getRawPercent(val, categoryEntries),
+                            formatPercent: _formatPercent,
+                            money: money,
+                            isExpense: isExpense,
+                            currentTotal: currentTotal,
+                            mainColor: mainColor,
+                            palette: palette,
+                            chartTitle: _getChartTitle(),
+                            periodTitle: _formatPeriodTitle(),
+                            emptyChartText: _getEmptyChartText(),
+                          ),
+                      ]),
                       const SizedBox(height: 18),
                       if (selectedContentTab != _StatsContentTab.map &&
                           categoryEntries.isNotEmpty) ...[
@@ -1179,42 +1196,6 @@ class _SafeMapPanel extends StatelessWidget {
                     color: palette.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onToggleInteraction();
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: interactionEnabled
-                        ? AppColors.primaryBlue.withValues(alpha: 0.14)
-                        : palette.innerTileBackground,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: interactionEnabled
-                          ? AppColors.primaryBlue.withValues(alpha: 0.28)
-                          : palette.innerTileBorder,
-                    ),
-                  ),
-                  child: Text(
-                    interactionEnabled
-                        ? context.l10n.controlling
-                        : context.l10n.mapControl,
-                    style: TextStyle(
-                      color: interactionEnabled
-                          ? AppColors.primaryBlue
-                          : palette.textSecondary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
                   ),
                 ),
               ),

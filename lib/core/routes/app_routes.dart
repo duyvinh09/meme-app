@@ -760,7 +760,7 @@ class MainShellState extends State<MainShell>
                   index == 0
                       ? const HomeScreen(isActive: true)
                       : const HomeScreen(isActive: false),
-                  const StatsScreen(),
+                  StatsScreen(isActive: index == 1),
                   index == 2
                       ? const FeedScreen(isActive: true)
                       : const FeedScreen(isActive: false),

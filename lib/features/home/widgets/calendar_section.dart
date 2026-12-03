@@ -281,7 +281,8 @@ class _CalendarSectionState extends State<CalendarSection> {
                           });
                         },
                       ),
-                      const SizedBox(width: 4),
+                      // Balance the reserved return-to-current-month button slot.
+                      const SizedBox(width: _MiniNavButton.size + 4),
                       Expanded(
                         child: Center(
                           child: InkWell(
@@ -336,7 +337,8 @@ class _CalendarSectionState extends State<CalendarSection> {
                           },
                         ),
                         const SizedBox(width: 4),
-                      ],
+                      ] else
+                        const SizedBox(width: _MiniNavButton.size + 4),
                       _MiniNavButton(
                         icon: Icons.chevron_right_rounded,
                         onTap: isCurrentPeriod
@@ -493,6 +495,8 @@ class _CalendarSectionState extends State<CalendarSection> {
 }
 
 class _MiniNavButton extends StatelessWidget {
+  static const double size = 34;
+
   final IconData icon;
   final VoidCallback? onTap;
   final Color? iconColor;
@@ -518,8 +522,8 @@ class _MiniNavButton extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         opacity: disabled ? 0.3 : 1.0,
         child: Container(
-          width: 34,
-          height: 34,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             color: bgColor ?? AppColors.surface(context),
             borderRadius: BorderRadius.circular(14),

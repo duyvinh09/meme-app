@@ -75,7 +75,8 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
       HapticFeedback.mediumImpact();
       _animController.forward(from: 0.0);
 
-      _autoDismissTimer = Timer(const Duration(seconds: 4, milliseconds: 500), () {
+      _autoDismissTimer =
+          Timer(const Duration(seconds: 4, milliseconds: 500), () {
         _dismiss();
       });
     } else {
@@ -132,7 +133,9 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
           RouteNames.rewind,
           arguments: {'period': period},
         );
-      } else if (item.type == 'group_transaction' || item.isGroup || (item.groupId != null && item.groupId!.isNotEmpty)) {
+      } else if (item.type == 'group_transaction' ||
+          item.isGroup ||
+          (item.groupId != null && item.groupId!.isNotEmpty)) {
         final gId = item.groupId ?? '';
         if (gId.isNotEmpty) {
           AppRoutes.navigatorKey.currentState?.pushNamed(
@@ -154,16 +157,6 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
     }
   }
 
-  String _getInitials(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return 'U';
-    final parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
-    }
-    return trimmed.substring(0, trimmed.length >= 2 ? 2 : 1).toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -181,7 +174,8 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
             right: 0,
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 child: SlideTransition(
                   position: _slideAnimation,
                   child: FadeTransition(
@@ -202,7 +196,8 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
                             ),
                             decoration: BoxDecoration(
                               color: isDark
-                                  ? const Color(0xFF1E2028).withValues(alpha: 0.96)
+                                  ? const Color(0xFF1E2028)
+                                      .withValues(alpha: 0.96)
                                   : Colors.white.withValues(alpha: 0.97),
                               borderRadius: BorderRadius.circular(22),
                               border: Border.all(
@@ -226,6 +221,7 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
                                 // Avatar
                                 if (_activeItem!.sender.avatarUrl.isNotEmpty)
                                   AvatarWithFrame(
+                                    name: _activeItem!.sender.name,
                                     avatarUrl: _activeItem!.sender.avatarUrl,
                                     frameId: _activeItem!.sender.avatarFrame,
                                     size: 42,
@@ -237,13 +233,17 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(12),
                                       gradient: const LinearGradient(
-                                        colors: [Color(0xFFFF758C), Color(0xFFFF7EB3)],
+                                        colors: [
+                                          Color(0xFFFF758C),
+                                          Color(0xFFFF7EB3)
+                                        ],
                                         begin: Alignment.topLeft,
                                         end: Alignment.bottomRight,
                                       ),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: const Color(0xFFFF758C).withValues(alpha: 0.35),
+                                          color: const Color(0xFFFF758C)
+                                              .withValues(alpha: 0.35),
                                           blurRadius: 10,
                                           offset: const Offset(0, 3),
                                         ),
@@ -260,7 +260,9 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
                                     _activeItem!.sender.uid == 'system' ||
                                     _activeItem!.sender.username == 'Rewind' ||
                                     _activeItem!.sender.name == 'Meme Rewind' ||
-                                    _activeItem!.sender.name.toLowerCase().contains('meme'))
+                                    _activeItem!.sender.name
+                                        .toLowerCase()
+                                        .contains('meme'))
                                   Container(
                                     width: 42,
                                     height: 42,
@@ -268,7 +270,8 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
                                       borderRadius: BorderRadius.circular(12),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: const Color(0xFF8B5CF6).withValues(alpha: 0.3),
+                                          color: const Color(0xFF8B5CF6)
+                                              .withValues(alpha: 0.3),
                                           blurRadius: 10,
                                           offset: const Offset(0, 3),
                                         ),
@@ -285,9 +288,13 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
                                           width: 42,
                                           height: 42,
                                           decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(12),
+                                            borderRadius:
+                                                BorderRadius.circular(12),
                                             gradient: const LinearGradient(
-                                              colors: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
+                                              colors: [
+                                                Color(0xFF8B5CF6),
+                                                Color(0xFFEC4899)
+                                              ],
                                               begin: Alignment.topLeft,
                                               end: Alignment.bottomRight,
                                             ),
@@ -312,8 +319,8 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
                                           : const Color(0xFFE5E7EB),
                                     ),
                                     child: Center(
-                                      child: Text(
-                                        _getInitials(_activeItem!.sender.name),
+                                      child: AvatarInitials(
+                                        _activeItem!.sender.name,
                                         style: TextStyle(
                                           color: isDark
                                               ? Colors.white
@@ -329,7 +336,8 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
                                 // Sender Name & Message preview
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Row(
@@ -337,12 +345,17 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
                                           Expanded(
                                             child: Text(
                                               _activeItem!.isGroup &&
-                                                      _activeItem!.groupName != null &&
-                                                      _activeItem!.groupName!.isNotEmpty
+                                                      _activeItem!.groupName !=
+                                                          null &&
+                                                      _activeItem!
+                                                          .groupName!.isNotEmpty
                                                   ? '${_activeItem!.sender.name.isNotEmpty ? _activeItem!.sender.name : (isEn ? "Member" : "Thành viên")} • ${_activeItem!.groupName}'
-                                                  : (_activeItem!.sender.name.isNotEmpty
+                                                  : (_activeItem!.sender.name
+                                                          .isNotEmpty
                                                       ? _activeItem!.sender.name
-                                                      : (isEn ? 'New message' : 'Tin nhắn mới')),
+                                                      : (isEn
+                                                          ? 'New message'
+                                                          : 'Tin nhắn mới')),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
@@ -429,7 +442,8 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                color:
+                    isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -456,7 +470,8 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
+                color:
+                    isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -551,7 +566,8 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                color:
+                    isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -574,11 +590,14 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
             child: Text(
               item.messageText.isNotEmpty
                   ? item.messageText
-                  : (isEn ? 'Watch your Rewind highlight!' : 'Xem lại thước phim chi tiêu của bạn!'),
+                  : (isEn
+                      ? 'Watch your Rewind highlight!'
+                      : 'Xem lại thước phim chi tiêu của bạn!'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED),
+                color:
+                    isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),

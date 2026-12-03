@@ -215,16 +215,6 @@ class _ActivityUserTile extends StatelessWidget {
     required this.subtextColor,
   });
 
-  String _getInitials(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return 'U';
-    final parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
-    }
-    return trimmed.substring(0, trimmed.length >= 2 ? 2 : 1).toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context) {
     final userRepo = context.read<UserRepository>();
@@ -276,6 +266,7 @@ class _ActivityUserTile extends StatelessWidget {
               // Avatar
               if (hasAvatar)
                 AvatarWithFrame(
+                  name: displayName,
                   avatarUrl: avatarUrl,
                   frameId: frameId,
                   size: 44,
@@ -295,8 +286,8 @@ class _ActivityUserTile extends StatelessWidget {
                     ),
                   ),
                   child: Center(
-                    child: Text(
-                      _getInitials(displayName),
+                    child: AvatarInitials(
+                      displayName,
                       style: TextStyle(
                         color: isDark ? Colors.white : const Color(0xFF1F2937),
                         fontSize: 14,

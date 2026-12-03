@@ -157,16 +157,6 @@ class _MessageReactionsDetailSheetState
     }
   }
 
-  String _getInitials(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return 'U';
-    final parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
-    }
-    return trimmed.substring(0, trimmed.length >= 2 ? 2 : 1).toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -286,9 +276,7 @@ class _MessageReactionsDetailSheetState
               child: filteredEntries.isEmpty
                   ? Center(
                       child: Text(
-                        isEn
-                            ? 'No reactions found'
-                            : 'Chưa có cảm xúc nào',
+                        isEn ? 'No reactions found' : 'Chưa có cảm xúc nào',
                         style: TextStyle(
                           fontSize: 14,
                           color: isDark ? Colors.white54 : Colors.black45,
@@ -330,6 +318,7 @@ class _MessageReactionsDetailSheetState
                                   // User Avatar
                                   if (user != null && user.avatarUrl.isNotEmpty)
                                     AvatarWithFrame(
+                                      name: displayName,
                                       avatarUrl: user.avatarUrl,
                                       frameId: user.avatarFrame,
                                       size: 46,
@@ -345,8 +334,8 @@ class _MessageReactionsDetailSheetState
                                             : const Color(0xFFE5E7EB),
                                       ),
                                       child: Center(
-                                        child: Text(
-                                          _getInitials(displayName),
+                                        child: AvatarInitials(
+                                          displayName,
                                           style: TextStyle(
                                             color: isDark
                                                 ? Colors.white
@@ -500,7 +489,9 @@ class _MessageReactionsDetailSheetState
           border: Border.all(
             color: isSelected
                 ? (isDark ? Colors.white24 : Colors.black12)
-                : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
+                : (isDark
+                    ? Colors.white10
+                    : Colors.black.withValues(alpha: 0.05)),
             width: 1.2,
           ),
         ),

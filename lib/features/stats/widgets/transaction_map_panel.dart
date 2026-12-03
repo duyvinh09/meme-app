@@ -83,14 +83,19 @@ class TransactionMapPanel extends StatefulWidget {
   State<TransactionMapPanel> createState() => _TransactionMapPanelState();
 }
 
-class _TransactionMapPanelState extends State<TransactionMapPanel> {
+class _TransactionMapPanelState extends State<TransactionMapPanel>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => !widget.isFullScreen;
+  List<TransactionModel>? _locatedCache;
+  List<_LocationGroup>? _groupCache;
   GoogleMapController? _mapController;
   Set<Marker> _markers = {};
   int _markerGeneration = 0;
   bool? _mapConfigured;
   bool _configurationCheckFailed = false;
   static final Map<String, BitmapDescriptor> _iconCache = {};
-  bool _isDark = false;
+
   late DateTime _selectedMonth;
 
   @override
@@ -98,11 +103,12 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     super.initState();
     final init = widget.initialMonth ?? DateTime.now();
     _selectedMonth = DateTime(init.year, init.month);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _buildMarkers();
-    });
+
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       _mapConfigured = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _buildMarkers();
+      });
     } else {
       unawaited(_checkMapConfiguration());
     }
@@ -129,30 +135,6 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     super.dispose();
   }
 
-  Future<void> _applyMapStyle() async {
-    final controller = _mapController;
-    if (controller == null) return;
-    try {
-      // Luôn giữ bản đồ Google Map ở chế độ sáng (Light Mode) cho dễ quan sát
-      // ignore: deprecated_member_use
-      await controller.setMapStyle(_lightMapStyle);
-    } catch (e) {
-      debugPrint('[TransactionMapPanel] Error applying map style: $e');
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final isDarkNow = AppColors.isDark(context);
-    if (_isDark != isDarkNow) {
-      setState(() {
-        _isDark = isDarkNow;
-      });
-      _applyMapStyle();
-    }
-  }
-
   @override
   void didUpdateWidget(covariant TransactionMapPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -173,6 +155,8 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     }
 
     if (transactionsChanged || monthChanged) {
+      _locatedCache = null;
+      _groupCache = null;
       _buildMarkers();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -186,6 +170,7 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     List<TransactionModel> a,
     List<TransactionModel> b,
   ) {
+    if (identical(a, b)) return false;
     if (a.length != b.length) return true;
     for (int i = 0; i < a.length; i++) {
       if (!identical(a[i], b[i])) return true;
@@ -207,6 +192,7 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
   }
 
   List<TransactionModel> get locatedTransactions {
+    if (!widget.isFullScreen && _locatedCache != null) return _locatedCache!;
     final source =
         widget.isFullScreen ? _sourceTransactions : widget.transactions;
     final items = source.where((tx) {
@@ -219,6 +205,7 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     }).toList();
 
     items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    if (!widget.isFullScreen) _locatedCache = items;
     return items;
   }
 
@@ -236,6 +223,7 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
   List<_LocationGroup> _groupTransactionsByLocation(
     List<TransactionModel> items,
   ) {
+    if (!widget.isFullScreen && _groupCache != null) return _groupCache!;
     final groups = <String, List<TransactionModel>>{};
 
     for (final tx in items) {
@@ -261,6 +249,7 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
       return b.latest.createdAt.compareTo(a.latest.createdAt);
     });
 
+    if (!widget.isFullScreen) _groupCache = result;
     return result;
   }
 
@@ -303,39 +292,37 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
           for (final group in groups)
             markerFor(group, BitmapDescriptor.defaultMarker),
         });
-    await Future.wait(groups.map((group) async {
-      final leadTx = group.latest;
-      final categoryColor = _resolveCategoryColor(leadTx);
-      final cacheKey =
-          '${leadTx.id}_${leadTx.imageUrl}_${group.count}_${categoryColor.toARGB32()}_${pixelRatio.toStringAsFixed(1)}';
-
-      BitmapDescriptor? icon = _iconCache[cacheKey];
-
-      if (icon == null) {
-        try {
-          icon = await _generateMarkerIcon(
-            group: group,
-            categoryColor: categoryColor,
-            pixelRatio: pixelRatio,
-          ).timeout(const Duration(seconds: 4));
-          _iconCache[cacheKey] = icon;
-        } catch (_) {
-          return;
-        }
-      }
-
+    final updated = {for (final marker in _markers) marker.markerId: marker};
+    for (var start = 0; start < groups.length; start += 4) {
       if (!mounted || generation != _markerGeneration) return;
-      final replacement = markerFor(group, icon);
-      setState(() {
-        _markers = {
-          for (final marker in _markers)
-            if (marker.markerId == replacement.markerId)
-              replacement
-            else
-              marker,
-        };
-      });
-    }));
+      await Future.wait(groups.skip(start).take(4).map((group) async {
+        final leadTx = group.latest;
+        final categoryColor = _resolveCategoryColor(leadTx);
+        final cacheKey =
+            '${leadTx.id}_${leadTx.imageUrl}_${group.count}_${categoryColor.toARGB32()}_${pixelRatio.toStringAsFixed(1)}';
+
+        BitmapDescriptor? icon = _iconCache[cacheKey];
+
+        if (icon == null) {
+          try {
+            icon = await _generateMarkerIcon(
+              group: group,
+              categoryColor: categoryColor,
+              pixelRatio: pixelRatio,
+            ).timeout(const Duration(seconds: 4));
+            _iconCache[cacheKey] = icon;
+          } catch (_) {
+            return;
+          }
+        }
+
+        if (!mounted || generation != _markerGeneration) return;
+        final replacement = markerFor(group, icon);
+        updated[replacement.markerId] = replacement;
+      }));
+    }
+    if (!mounted || generation != _markerGeneration) return;
+    setState(() => _markers = updated.values.toSet());
   }
 
   Future<BitmapDescriptor> _generateMarkerIcon({
@@ -356,8 +343,11 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
           targetWidth: (54 * pixelRatio).round(),
           targetHeight: (54 * pixelRatio).round(),
         );
-        final frame = await codec.getNextFrame();
-        momentImage = frame.image;
+        try {
+          momentImage = (await codec.getNextFrame()).image;
+        } finally {
+          codec.dispose();
+        }
       } catch (_) {}
     }
 
@@ -531,16 +521,25 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     }
 
     final picture = recorder.endRecording();
-    final finalImg = await picture.toImage(
-      (baseWidth * ratio).round(),
-      (baseHeight * ratio).round(),
-    );
-    final byteData = await finalImg.toByteData(format: ui.ImageByteFormat.png);
-
-    return BitmapDescriptor.bytes(
-      byteData!.buffer.asUint8List(),
-      imagePixelRatio: ratio,
-    );
+    try {
+      final finalImg = await picture.toImage(
+        (baseWidth * ratio).round(),
+        (baseHeight * ratio).round(),
+      );
+      try {
+        final byteData =
+            await finalImg.toByteData(format: ui.ImageByteFormat.png);
+        return BitmapDescriptor.bytes(
+          byteData!.buffer.asUint8List(),
+          imagePixelRatio: ratio,
+        );
+      } finally {
+        finalImg.dispose();
+      }
+    } finally {
+      picture.dispose();
+      momentImage?.dispose();
+    }
   }
 
   void _fitAllMarkers() {
@@ -972,19 +971,13 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final profile = context.watch<ProfileController>();
     final isDarkNow = profile.themeMode == ThemeMode.dark
         ? true
         : (profile.themeMode == ThemeMode.light
             ? false
             : AppColors.isDark(context));
-
-    if (_isDark != isDarkNow) {
-      _isDark = isDarkNow;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _applyMapStyle();
-      });
-    }
 
     final isDark = isDarkNow;
 
@@ -1081,10 +1074,6 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
             ),
             onMapCreated: (controller) {
               _mapController = controller;
-              _applyMapStyle();
-              Future.delayed(const Duration(milliseconds: 200), () {
-                if (mounted) _applyMapStyle();
-              });
               if (items.isNotEmpty) {
                 _fitAllMarkers();
               }

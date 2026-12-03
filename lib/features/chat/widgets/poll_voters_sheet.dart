@@ -58,7 +58,8 @@ class _PollVotersSheetState extends State<PollVotersSheet> {
     final voterIds = widget.option.voterIds;
     final userRepo = context.read<UserRepository>();
 
-    final missingUids = voterIds.where((uid) => !_users.containsKey(uid)).toList();
+    final missingUids =
+        voterIds.where((uid) => !_users.containsKey(uid)).toList();
 
     if (missingUids.isNotEmpty) {
       for (final uid in missingUids) {
@@ -207,7 +208,9 @@ class _PollVotersSheetState extends State<PollVotersSheet> {
                           itemBuilder: (context, index) {
                             final uid = voterIds[index];
                             final user = _users[uid];
-                            final isEn = Localizations.localeOf(context).languageCode == 'en';
+                            final isEn =
+                                Localizations.localeOf(context).languageCode ==
+                                    'en';
                             final displayName = user?.name.isNotEmpty == true
                                 ? user!.name
                                 : (user?.username.isNotEmpty == true
@@ -222,6 +225,7 @@ class _PollVotersSheetState extends State<PollVotersSheet> {
                               child: Row(
                                 children: [
                                   AvatarWithFrame(
+                                    name: user?.name,
                                     avatarUrl: user?.avatarUrl ?? '',
                                     frameId: user?.avatarFrame,
                                     size: 42,

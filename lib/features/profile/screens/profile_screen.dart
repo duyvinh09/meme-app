@@ -872,6 +872,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 Padding(
                                   padding: const EdgeInsets.only(top: 105),
                                   child: AvatarWithFrame(
+                                    name: user?.name,
                                     avatarUrl: avatarUrl,
                                     frameId: user?.avatarFrame,
                                     size: 110,

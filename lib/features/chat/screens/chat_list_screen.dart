@@ -365,6 +365,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                                   clipBehavior: Clip.none,
                                   children: [
                                     AvatarWithFrame(
+                                      name: myProfile?.name,
                                       avatarUrl: myAvatar,
                                       frameId: myFrame,
                                       size: 54,
@@ -505,6 +506,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                                 clipBehavior: Clip.none,
                                 children: [
                                   AvatarWithFrame(
+                                    name: friendName,
                                     avatarUrl: avatarUrl,
                                     frameId: avatarFrame,
                                     size: 54,
@@ -1378,6 +1380,7 @@ class _ConversationItemTile extends StatelessWidget {
 
                 // Avatar with Frame
                 AvatarWithFrame(
+                  name: otherUser?.name,
                   avatarUrl: avatarUrl,
                   frameId: avatarFrame,
                   size: 54,
@@ -2130,6 +2133,7 @@ class _NewChatFriendsSheetState extends State<_NewChatFriendsSheet> {
                             vertical: 4,
                           ),
                           leading: AvatarWithFrame(
+                            name: friendName,
                             avatarUrl: avatarUrl,
                             frameId: avatarFrame,
                             size: 46,
@@ -2317,9 +2321,6 @@ class _ActiveStatusPrivacySheetState extends State<_ActiveStatusPrivacySheet> {
                   final user = snapshot.data;
                   final avatarUrl = user?.avatarUrl ?? '';
                   final avatarFrame = user?.avatarFrame ?? 'plain';
-                  final name =
-                      user?.name.isNotEmpty == true ? user!.name : 'User';
-                  final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
 
                   return Stack(
                     clipBehavior: Clip.none,
@@ -2327,6 +2328,7 @@ class _ActiveStatusPrivacySheetState extends State<_ActiveStatusPrivacySheet> {
                     children: [
                       if (avatarUrl.isNotEmpty)
                         AvatarWithFrame(
+                          name: user?.name,
                           avatarUrl: avatarUrl,
                           frameId: avatarFrame,
                           size: 82,
@@ -2340,8 +2342,8 @@ class _ActiveStatusPrivacySheetState extends State<_ActiveStatusPrivacySheet> {
                             color: Color(0xFF80DEEA),
                           ),
                           child: Center(
-                            child: Text(
-                              initial,
+                            child: AvatarInitials(
+                              user?.name,
                               style: const TextStyle(
                                 fontSize: 34,
                                 fontWeight: FontWeight.w800,
@@ -2935,6 +2937,7 @@ class _MyNoteViewerModalState extends State<_MyNoteViewerModal> {
                                       Positioned(
                                         bottom: 0,
                                         child: AvatarWithFrame(
+                                          name: myName,
                                           avatarUrl: myAvatar,
                                           frameId: myFrame,
                                           size: 84,
@@ -3176,6 +3179,7 @@ class _MyNoteViewerModalState extends State<_MyNoteViewerModal> {
                                                   clipBehavior: Clip.none,
                                                   children: [
                                                     AvatarWithFrame(
+                                                      name: r.reactorName,
                                                       avatarUrl:
                                                           r.reactorAvatar,
                                                       frameId: r.reactorFrame,
@@ -3468,6 +3472,7 @@ class _NewNoteModalState extends State<_NewNoteModal> {
                                     Positioned(
                                       bottom: 0,
                                       child: AvatarWithFrame(
+                                        name: myName,
                                         avatarUrl: myAvatar,
                                         frameId: myFrame,
                                         size: 84,
@@ -3922,6 +3927,7 @@ class _NoteViewerModalState extends State<_NoteViewerModal> {
                                 child: Row(
                                   children: [
                                     AvatarWithFrame(
+                                      name: friendName,
                                       avatarUrl: avatarUrl,
                                       frameId: avatarFrame,
                                       size: 34,
@@ -3979,6 +3985,7 @@ class _NoteViewerModalState extends State<_NoteViewerModal> {
                                       Positioned(
                                         bottom: 0,
                                         child: AvatarWithFrame(
+                                          name: friendName,
                                           avatarUrl: avatarUrl,
                                           frameId: avatarFrame,
                                           size: 84,
@@ -4193,6 +4200,8 @@ class _NoteViewerModalState extends State<_NoteViewerModal> {
                                                   clipBehavior: Clip.none,
                                                   children: [
                                                     AvatarWithFrame(
+                                                      name: _reactions[i]
+                                                          .reactorName,
                                                       avatarUrl: _reactions[i]
                                                           .reactorAvatar,
                                                       frameId: _reactions[i]

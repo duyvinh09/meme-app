@@ -7,6 +7,16 @@ import 'avatar_frame_painter.dart';
 
 class AvatarWithFrame extends StatelessWidget {
   final String avatarUrl;
+  final String? name;
+
+  static String initials(String? name) {
+    final words = (name ?? '').trim().split(RegExp(r'\s+'));
+    if (words.first.isEmpty) return '';
+    final first = words.first.characters.first;
+    final last = words.length > 1 ? words.last.characters.first : '';
+    return '$first$last'.toUpperCase().characters.take(2).toString();
+  }
+
   final String? frameId;
 
   /// Original avatar diameter; ornaments may extend slightly beyond the rim.
@@ -18,6 +28,7 @@ class AvatarWithFrame extends StatelessWidget {
   const AvatarWithFrame({
     super.key,
     required this.avatarUrl,
+    this.name,
     this.frameId,
     this.size = 54.0,
     this.onTap,
@@ -28,6 +39,7 @@ class AvatarWithFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final frame = AvatarFrames.getById(frameId);
+    final letters = initials(name);
     final isHighTier = frame.requiredStreak >= 100;
     final isUltraTier = frame.requiredStreak >= 400;
     final borderWidth =
@@ -65,11 +77,18 @@ class AvatarWithFrame extends StatelessWidget {
                 ? CachedNetworkImageProvider(avatarUrl.trim())
                 : null,
             child: avatarUrl.trim().isEmpty
-                ? Icon(
-                    placeholderIcon,
-                    color: AppColors.primaryBlue,
-                    size: size * 0.48,
-                  )
+                ? letters.isNotEmpty
+                    ? FittedBox(
+                        child: Text(letters,
+                            style: TextStyle(
+                                color: AppColors.primaryBlue,
+                                fontWeight: FontWeight.bold,
+                                fontSize: size * 0.36)))
+                    : Icon(
+                        placeholderIcon,
+                        color: AppColors.primaryBlue,
+                        size: size * 0.48,
+                      )
                 : null,
           ),
         ),
@@ -87,6 +106,24 @@ class AvatarWithFrame extends StatelessWidget {
         ),
         child: avatarCore,
       ),
+    );
+  }
+}
+
+class AvatarInitials extends StatelessWidget {
+  const AvatarInitials(this.name, {super.key, required this.style});
+
+  final String? name;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final letters = AvatarWithFrame.initials(name);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: letters.isEmpty
+          ? Icon(Icons.person_rounded, size: style.fontSize, color: style.color)
+          : Text(letters, style: style),
     );
   }
 }

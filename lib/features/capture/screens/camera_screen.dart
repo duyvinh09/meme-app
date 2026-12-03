@@ -6,9 +6,9 @@ import 'package:camera/camera.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image/image.dart' as img;
+import '../services/captured_media_preparation.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:light_compressor_v2/light_compressor_v2.dart';
+
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_sizes.dart';
@@ -25,6 +25,7 @@ import '../controllers/capture_controller.dart';
 import '../controllers/photobooth_controller.dart';
 import '../models/camera_capture_mode.dart';
 import '../services/receipt_scan_service.dart';
+import '../services/android_video_preparation.dart';
 import '../controllers/receipt_scan_controller.dart';
 import '../models/receipt_scan_result.dart';
 import '../widgets/receipt_scanning_overlay.dart';
@@ -173,6 +174,7 @@ class RoundedRectProgressPainter extends CustomPainter {
 class CameraWarmup {
   bool _cancelled = false;
   CameraController? _ready;
+  CameraException? _permissionError;
 
   CameraWarmup() {
     unawaited(_CameraScreenState._serializeHardware(() async {
@@ -189,19 +191,34 @@ class CameraWarmup {
           _ready = controller;
           return;
         }
+      } on CameraException catch (error) {
+        if (error.code.startsWith('CameraAccess') ||
+            error.code.startsWith('AudioAccess')) {
+          _permissionError = error;
+        } else {
+          rethrow;
+        }
       } finally {
         if (_ready != controller) await controller.dispose();
       }
     }));
   }
 
-  CameraController? _take(CameraDescription camera) {
+  Future<CameraController?> _take(CameraDescription camera) async {
+    final permissionError = _permissionError;
+    _permissionError = null;
+    if (!_cancelled && permissionError != null) throw permissionError;
     final controller = _ready;
-    if (_cancelled ||
-        controller == null ||
-        controller.description != camera ||
-        !controller.value.isInitialized) return null;
     _ready = null;
+    if (controller == null) return null;
+    if (_cancelled ||
+        controller.description != camera ||
+        !controller.value.isInitialized ||
+        controller.value.hasError ||
+        controller.value.isPreviewPaused) {
+      await controller.dispose();
+      return null;
+    }
     return controller;
   }
 
@@ -299,13 +316,18 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void>? _startingVideo;
   CameraController? _preparedController;
   Future<void>? _videoPreparation;
+  Future<void>? _videoModeChange;
+  CameraPreview? _livePreview;
   bool _isStoppingVideo = false;
 
   Timer? _recordTimer;
 
   DateTime? _recordStartedAt;
 
-  double _recordProgress = 0.0;
+  final _recordProgress = ValueNotifier<double>(0);
+  Timer? _holdTimer;
+  int? _videoPointer;
+  Future<XFile>? _nativeStop;
 
   double _zoomLevel = 1.0;
   double _maxZoom = 2.0;
@@ -368,6 +390,11 @@ class _CameraScreenState extends State<CameraScreen>
 
   Future<void> _releaseCamera() {
     unawaited(widget.warmup?.release());
+    _holdTimer?.cancel();
+    _videoPointer = null;
+    final pendingStart = _startingVideo;
+    final pendingStop = _nativeStop;
+    _nativeStop = null;
     _cameraGeneration++;
     _recordTimer?.cancel();
     if (mounted && !_isDisposed) {
@@ -377,10 +404,17 @@ class _CameraScreenState extends State<CameraScreen>
         _startingVideo = null;
         _isStoppingVideo = false;
         _recordStartedAt = null;
-        _recordProgress = 0;
+        _recordProgress.value = 0;
       });
     }
-    return _serializeHardware(_disposeCameraController);
+    return _serializeHardware(() async {
+      try {
+        await pendingStart;
+        await pendingStop;
+      } finally {
+        await _disposeCameraController();
+      }
+    });
   }
 
   @override
@@ -417,6 +451,7 @@ class _CameraScreenState extends State<CameraScreen>
     _recordTimer?.cancel();
     AppRoutes.routeObserver.unsubscribe(this);
     _releaseCamera();
+    _recordProgress.dispose();
     super.dispose();
   }
 
@@ -559,7 +594,11 @@ class _CameraScreenState extends State<CameraScreen>
       });
     }
 
-    CameraController? controller = widget.warmup?._take(camera);
+    CameraController? controller = await widget.warmup?._take(camera);
+    if (!stillWanted()) {
+      await controller?.dispose();
+      return;
+    }
     try {
       controller ??= CameraController(
         camera,
@@ -602,7 +641,10 @@ class _CameraScreenState extends State<CameraScreen>
       return;
     }
 
-    setState(() => _controller = controller);
+    setState(() {
+      _controller = controller;
+      _livePreview = CameraPreview(controller!, key: ObjectKey(controller));
+    });
 
     try {
       _minZoom = await controller.getMinZoomLevel();
@@ -649,6 +691,8 @@ class _CameraScreenState extends State<CameraScreen>
       return;
     }
     if (mounted && !_isDisposed) {
+      unawaited(_prepareVideo(controller));
+      if (_captureMode == CameraCaptureMode.video) _queueVideoMode(true);
       setState(() {
         _isCameraReady = true;
         _flashAvailable = flashAvailable;
@@ -784,49 +828,13 @@ class _CameraScreenState extends State<CameraScreen>
     return _cameras[_cameraIndex].lensDirection == CameraLensDirection.front;
   }
 
-  Future<File> _cropImageToSquare(File file,
-      {bool isFrontCamera = false}) async {
-    final bytes = await file.readAsBytes();
-    var original = img.decodeImage(bytes);
-
-    if (original == null) return file;
-
-    // 1. Chuẩn hóa hướng EXIF để kích thước pixel chính xác
-    original = img.bakeOrientation(original);
-
-    // 2. Nếu chụp bằng camera trước, lật ngang ảnh để ảnh chụp ra khớp với ảnh gương hiển thị trên màn hình
-    if (isFrontCamera) {
-      original =
-          img.copyFlip(original, direction: img.FlipDirection.horizontal);
-    }
-
-    final cropSize =
-        original.width < original.height ? original.width : original.height;
-
-    final offsetX = (original.width - cropSize) ~/ 2;
-    final offsetY = (original.height - cropSize) ~/ 2;
-
-    final cropped = img.copyCrop(
-      original,
-      x: offsetX,
-      y: offsetY,
-      width: cropSize,
-      height: cropSize,
-    );
-
-    await file.writeAsBytes(
-      img.encodeJpg(cropped, quality: 85),
-      flush: true,
-    );
-
-    return file;
-  }
-
   Future<void> _disposeCameraController() async {
     final controller = _controller;
     _controller = null;
     _preparedController = null;
     _videoPreparation = null;
+    _videoModeChange = null;
+    _livePreview = null;
 
     // Don't flash loading UI when we're closing the screen
     if (mounted && !_isClosing) {
@@ -855,6 +863,8 @@ class _CameraScreenState extends State<CameraScreen>
 
   Widget _buildPreviewScreen({
     File? imageFile,
+    Future<File> Function(File)? prepareMedia,
+    bool mirrorPendingPhoto = false,
     File? originalImageFile,
     SquareCropState? initialCropState,
     bool isFromGallery = false,
@@ -867,6 +877,8 @@ class _CameraScreenState extends State<CameraScreen>
     ReceiptScanSnapshot? receiptSnapshot,
   }) {
     return PreviewScreen(
+      prepareMedia: prepareMedia,
+      mirrorPendingPhoto: mirrorPendingPhoto,
       photobooth: photobooth,
       scanReceipt: scanReceipt,
       receiptSnapshot: receiptSnapshot,
@@ -1030,9 +1042,13 @@ class _CameraScreenState extends State<CameraScreen>
       });
 
       final isFront = _isFrontCamera;
-      final file = await _controller!.takePicture();
+      final controller = _controller!;
+      final pending = _videoModeChange;
+      if (pending != null) await pending;
+      if (!_cameraWanted || !identical(controller, _controller)) return;
+      final file = await controller.takePicture();
 
-      if (!mounted || _isDisposed) return;
+      if (!_cameraWanted || !identical(controller, _controller)) return;
       if (isBill) {
         final minimumSweep =
             Future<void>.delayed(const Duration(milliseconds: 600));
@@ -1063,7 +1079,7 @@ class _CameraScreenState extends State<CameraScreen>
       }
       final frame = photoboothFrame;
       if (frame != null && photoboothSession != _photobooth.sessionId) return;
-      final File output;
+
       if (frame != null) {
         Future<void>? navigation;
         PhotoboothPreviewCapture? capture;
@@ -1094,19 +1110,24 @@ class _CameraScreenState extends State<CameraScreen>
           capture?.dispose();
         }
         return;
-      } else {
-        output =
-            await _cropImageToSquare(File(file.path), isFrontCamera: isFront);
-        if (!mounted || _isDisposed) return;
       }
 
+      final photo = File(file.path);
+      // Keep the live view visible until the display-sized frame is ready.
+      if (!mounted) return;
+      await precacheImage(PreviewScreen.photoProvider(photo), context);
+      if (!_cameraWanted || !identical(controller, _controller)) return;
       await _navigateToPreview(
         _buildPreviewScreen(
-          imageFile: output,
+          imageFile: photo,
+          mirrorPendingPhoto: isFront,
+          prepareMedia: (source) =>
+              prepareCapturedPhoto(source, isFrontCamera: isFront),
           videoFile: null,
           mediaType: 'image',
           durationMs: null,
         ),
+        immediately: true,
       );
     } catch (e) {
       debugPrint('Capture error: $e');
@@ -1152,17 +1173,18 @@ class _CameraScreenState extends State<CameraScreen>
     final trace = developer.TimelineTask()..start('Camera.startVideoRecording');
     try {
       HapticFeedback.heavyImpact();
-      await _prepareVideo(controller);
-      if (!isCurrent()) return;
+      await _videoPreparation;
+      await _videoModeChange;
+      if (!isCurrent() || _videoPointer == null) return;
 
-      await controller.startVideoRecording();
+      await controller.startVideoRecording(enablePersistentRecording: false);
       if (!isCurrent()) return;
 
       _recordStartedAt = DateTime.now();
 
       setState(() {
         _isRecordingVideo = true;
-        _recordProgress = 0.0;
+        _recordProgress.value = 0.0;
       });
 
       _recordTimer?.cancel();
@@ -1177,9 +1199,7 @@ class _CameraScreenState extends State<CameraScreen>
 
           if (!mounted) return;
 
-          setState(() {
-            _recordProgress = progress.clamp(0.0, 1.0);
-          });
+          _recordProgress.value = progress.clamp(0.0, 1.0);
 
           if (elapsed >= _maxRecordDuration) {
             _stopVideoRecording();
@@ -1202,7 +1222,7 @@ class _CameraScreenState extends State<CameraScreen>
           _isRecordingVideo = false;
           _isStoppingVideo = false;
           _recordStartedAt = null;
-          _recordProgress = 0.0;
+          _recordProgress.value = 0.0;
         });
       }
     } finally {
@@ -1210,10 +1230,14 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
-  Future<void> _stopVideoRecording() async {
-    if (_controller == null ||
-        !_controller!.value.isInitialized ||
-        !_controller!.value.isRecordingVideo ||
+  Future<void> _stopVideoRecording({bool discard = false}) async {
+    final controller = _controller;
+    final generation = _cameraGeneration;
+    bool current() =>
+        mounted && !_isDisposed && generation == _cameraGeneration;
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        !controller.value.isRecordingVideo ||
         _isStoppingVideo) {
       return;
     }
@@ -1224,69 +1248,38 @@ class _CameraScreenState extends State<CameraScreen>
       _isStoppingVideo = true;
       _recordTimer?.cancel();
 
-      if (_controller != null) {
+      final isFront = _isFrontCamera;
+      final file = await (_nativeStop = controller.stopVideoRecording());
+      if (!current() || discard) {
+        final unused = File(file.path);
+        if (await unused.exists()) await unused.delete();
+        return;
+      }
+      if (controller.value.flashMode != FlashMode.off) {
         try {
-          await _controller!.setFlashMode(FlashMode.off);
-          _isFlashOn = false;
+          await controller.setFlashMode(FlashMode.off);
+          if (current()) _isFlashOn = false;
         } catch (_) {}
       }
-
-      final isFront = _isFrontCamera;
-      final file = await _controller!.stopVideoRecording();
 
       final durationMs = startedAt == null
           ? null
           : DateTime.now().difference(startedAt).inMilliseconds;
 
-      File finalVideoFile = File(file.path);
-
-      // Check if video file size > 6MB -> Compress using LightCompressor
-      if (await finalVideoFile.exists()) {
-        final fileSize = await finalVideoFile.length();
-        final sizeMb = fileSize / (1024 * 1024);
-        if (sizeMb > 6.0) {
-          debugPrint(
-              'Video size is ${sizeMb.toStringAsFixed(2)}MB (> 6MB), compressing...');
-          try {
-            final compressor = LightCompressor();
-            final result = await compressor.compressVideo(
-              path: finalVideoFile.path,
-              videoQuality: VideoQuality.high,
-              isMinBitrateCheckEnabled: false,
-              video: Video(
-                  videoName:
-                      'meme_vid_${DateTime.now().millisecondsSinceEpoch}.mp4'),
-              android: AndroidConfig(isSharedStorage: false),
-              ios: IOSConfig(saveInGallery: false),
-            );
-
-            if (result is OnSuccess) {
-              final compressed = File(result.destinationPath);
-              if (await compressed.exists()) {
-                finalVideoFile = compressed;
-                debugPrint(
-                    'Video compressed successfully to ${(await compressed.length()) / (1024 * 1024)}MB');
-              }
-            }
-          } catch (compErr) {
-            debugPrint('Video compression error: $compErr');
-          }
-        }
-      }
-
-      if (!mounted) return;
+      if (!current()) return;
 
       setState(() {
         _isRecordingVideo = false;
         _isStoppingVideo = false;
         _recordStartedAt = null;
-        _recordProgress = 0.0;
+        _recordProgress.value = 0.0;
       });
 
       await _navigateToPreview(
         _buildPreviewScreen(
           imageFile: null,
-          videoFile: finalVideoFile,
+          videoFile: File(file.path),
+          prepareMedia: prepareCapturedVideo,
           mediaType: 'video',
           durationMs: durationMs,
           isFrontCamera: isFront,
@@ -1294,61 +1287,57 @@ class _CameraScreenState extends State<CameraScreen>
       );
     } catch (e) {
       debugPrint('Stop video error: $e');
-
-      if (mounted) {
+    } finally {
+      if (current()) {
+        _nativeStop = null;
+        // CameraX unbinds video capture when it finalizes a clip.
+        if (_cameraWanted && _captureMode == CameraCaptureMode.video) {
+          _queueVideoMode(true);
+        }
         setState(() {
           _isRecordingVideo = false;
           _isStoppingVideo = false;
           _recordStartedAt = null;
-          _recordProgress = 0.0;
+          _recordProgress.value = 0.0;
         });
       }
     }
   }
 
-  void _handleShutterDown() {
-    if (_isCapturing || _isStoppingVideo || _startingVideo != null) return;
-
-    if (_captureMode == CameraCaptureMode.video) {
-      final start = _startVideoRecording();
-      setState(() {
-        _startingVideo = start;
-      });
-      unawaited(start.whenComplete(() {
-        if (mounted && identical(_startingVideo, start)) {
-          setState(() => _startingVideo = null);
-        }
-      }));
-    }
-  }
-
-  Future<void> _handleShutterUp() async {
-    if (_captureMode == CameraCaptureMode.video) {
-      final generation = _cameraGeneration;
-      await _startingVideo;
-      if (generation == _cameraGeneration && _isRecordingVideo) {
-        final startedAt = _recordStartedAt;
-        if (startedAt != null) {
-          final elapsedMs = DateTime.now().difference(startedAt).inMilliseconds;
-          if (elapsedMs < 300) {
-            await Future.delayed(Duration(milliseconds: 300 - elapsedMs));
-          }
-        }
-        if (generation == _cameraGeneration) await _stopVideoRecording();
-      }
+  void _onVideoDown(PointerDownEvent event) {
+    if (_videoPointer != null ||
+        _startingVideo != null ||
+        _isRecordingVideo ||
+        _isStoppingVideo ||
+        !_isCameraReady) {
       return;
     }
-
-    // Photo mode: Instant capture on tap
-    await _capturePhoto();
+    _videoPointer = event.pointer;
+    _holdTimer = Timer(const Duration(milliseconds: 150), () {
+      if (_videoPointer == event.pointer && _cameraWanted) _beginVideoHold();
+    });
   }
 
-  Future<void> _handleShutterCancel() async {
-    if (_captureMode != CameraCaptureMode.video) return;
+  void _beginVideoHold() {
+    final start = _startVideoRecording();
+    setState(() {
+      _startingVideo = start;
+    });
+    unawaited(start.whenComplete(() {
+      if (mounted && identical(_startingVideo, start)) {
+        setState(() => _startingVideo = null);
+      }
+    }));
+  }
+
+  Future<void> _endVideoHold(PointerEvent event, {bool discard = false}) async {
+    if (_videoPointer != event.pointer) return;
+    _videoPointer = null;
+    _holdTimer?.cancel();
     final generation = _cameraGeneration;
     await _startingVideo;
     if (generation == _cameraGeneration && _isRecordingVideo) {
-      await _stopVideoRecording();
+      await _stopVideoRecording(discard: discard);
     }
   }
 
@@ -1557,7 +1546,7 @@ class _CameraScreenState extends State<CameraScreen>
     final controller = _controller!;
     final preview = controller.value.previewSize;
 
-    if (preview == null) {
+    if (preview == null || preview.isEmpty) {
       return Container(
         width: previewSize,
         height: previewSize,
@@ -1565,6 +1554,8 @@ class _CameraScreenState extends State<CameraScreen>
           color: _cameraPreviewFallback,
           borderRadius: BorderRadius.circular(56),
         ),
+        child: Center(
+            child: CircularProgressIndicator(color: theme.shutterAccent)),
       );
     }
 
@@ -1606,13 +1597,18 @@ class _CameraScreenState extends State<CameraScreen>
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
+                      const ColoredBox(color: _cameraPreviewFallback),
+                      if (!_isCameraReady)
+                        Center(
+                            child: CircularProgressIndicator(
+                                color: theme.shutterAccent)),
                       ClipRect(
                         child: FittedBox(
                           fit: BoxFit.cover,
                           child: SizedBox(
                             width: preview.height,
                             height: preview.width,
-                            child: CameraPreview(controller),
+                            child: _livePreview,
                           ),
                         ),
                       ),
@@ -1706,15 +1702,17 @@ class _CameraScreenState extends State<CameraScreen>
         // Progress CustomPaint is OUTSIDE the padded container so it renders
         // at the full previewSize × previewSize canvas and outerRadius=56 aligns
         // exactly with the outer frame border.
-        if (_isRecordingVideo && _recordProgress > 0)
+        if (_isRecordingVideo)
           Positioned.fill(
-            child: CustomPaint(
-              painter: RoundedRectProgressPainter(
-                progress: _recordProgress,
+            child: ValueListenableBuilder<double>(
+              valueListenable: _recordProgress,
+              builder: (_, progress, __) => CustomPaint(
+                  painter: RoundedRectProgressPainter(
+                progress: progress,
                 strokeWidth: 4.5,
                 strokeColor: theme.shutterAccent,
                 outerRadius: frameBorderRadius,
-              ),
+              )),
             ),
           ),
         if (_billScanning && _receiptFrame != null)
@@ -1758,13 +1756,34 @@ class _CameraScreenState extends State<CameraScreen>
     }
     HapticFeedback.selectionClick();
     if (!mode.allowsPhotobooth) _photobooth.clear();
+    _holdTimer?.cancel();
+    _videoPointer = null;
+    final wasVideo = _captureMode == CameraCaptureMode.video;
     setState(() => _captureMode = mode);
+    if (wasVideo || mode == CameraCaptureMode.video) {
+      _queueVideoMode(mode == CameraCaptureMode.video);
+    }
     if (mode == CameraCaptureMode.video) {
       final controller = _controller;
       if (controller != null && controller.value.isInitialized) {
         unawaited(_prepareVideo(controller));
       }
     }
+  }
+
+  void _queueVideoMode(bool video) {
+    final controller = _controller;
+    if (!Platform.isAndroid || controller == null) return;
+    final generation = _cameraGeneration;
+    _videoModeChange = _serializeHardware(() async {
+      if (!_cameraWanted ||
+          generation != _cameraGeneration ||
+          !identical(controller, _controller) ||
+          video != (_captureMode == CameraCaptureMode.video)) {
+        return;
+      }
+      await configureAndroidVideoMode(video);
+    });
   }
 
   Future<void> _prepareVideo(CameraController controller) {
@@ -1785,99 +1804,101 @@ class _CameraScreenState extends State<CameraScreen>
 
   Widget _buildShutterButton(CameraThemeData theme) {
     final isEnabled = _isCameraReady && !_isCapturing && !_isStoppingVideo;
-    final isBusy = (_isCapturing && _photobooth.frame == null) ||
-        _isStoppingVideo ||
-        _startingVideo != null;
+    final isBusy = _isStoppingVideo;
+    final pressed = _isCapturing || _isRecordingVideo || _startingVideo != null;
 
+    final button = AnimatedOpacity(
+      duration: const Duration(milliseconds: 160),
+      opacity: _isStoppingVideo
+          ? 0.7
+          : _isCameraReady
+              ? 1.0
+              : 0.55,
+      child: SizedBox(
+        width: 94,
+        height: 94,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (isBusy)
+              SizedBox(
+                width: 94,
+                height: 94,
+                child: CircularProgressIndicator(
+                  strokeWidth: 4.5,
+                  valueColor:
+                      AlwaysStoppedAnimation<Color>(theme.shutterAccent),
+                  backgroundColor: theme.shutterAccent.withValues(alpha: 0.2),
+                ),
+              )
+            else
+              Container(
+                width: 94,
+                height: 94,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: _isCameraReady
+                        ? theme.shutterAccent.withValues(alpha: 0.4)
+                        : const Color(0xFF3A4D43).withValues(alpha: 0.4),
+                    width: 5,
+                  ),
+                ),
+              ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              curve: Curves.easeOut,
+              width: pressed ? 66 : 74,
+              height: pressed ? 66 : 74,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _isCameraReady ? Colors.white : const Color(0xFF7A8882),
+                border: Border.all(
+                  color:
+                      _isCameraReady ? Colors.white : const Color(0xFF5A6661),
+                  width: 4,
+                ),
+                boxShadow: [
+                  if (_isCapturing || _isRecordingVideo)
+                    BoxShadow(
+                      color: theme.shutterAccent.withValues(alpha: 0.45),
+                      blurRadius: 20,
+                      spreadRadius: 2,
+                    ),
+                ],
+              ),
+              child: Center(
+                child: _isStoppingVideo
+                    ? const SizedBox(
+                        width: 26,
+                        height: 26,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 3,
+                          color: Colors.black87,
+                        ),
+                      )
+                    : const SizedBox(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (_captureMode == CameraCaptureMode.video) {
+      return Listener(
+        key: const ValueKey('camera-shutter'),
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: isEnabled ? _onVideoDown : null,
+        onPointerUp: (event) => _endVideoHold(event),
+        onPointerCancel: (event) => _endVideoHold(event, discard: true),
+        child: button,
+      );
+    }
     return GestureDetector(
       key: const ValueKey('camera-shutter'),
       behavior: HitTestBehavior.opaque,
-      onTapDown: isEnabled ? (_) => _handleShutterDown() : null,
-      onTapUp: isEnabled ? (_) => _handleShutterUp() : null,
-      onTapCancel: isEnabled ? _handleShutterCancel : null,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 160),
-        opacity: _isStoppingVideo
-            ? 0.7
-            : _isCameraReady
-                ? 1.0
-                : 0.55,
-        child: SizedBox(
-          width: 94,
-          height: 94,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              if (isBusy)
-                SizedBox(
-                  width: 94,
-                  height: 94,
-                  child: CircularProgressIndicator(
-                    semanticsLabel: _startingVideo == null
-                        ? null
-                        : (Localizations.localeOf(context).languageCode == 'vi'
-                            ? 'Đang chuẩn bị quay'
-                            : 'Preparing to record'),
-                    strokeWidth: 4.5,
-                    valueColor:
-                        AlwaysStoppedAnimation<Color>(theme.shutterAccent),
-                    backgroundColor: theme.shutterAccent.withValues(alpha: 0.2),
-                  ),
-                )
-              else
-                Container(
-                  width: 94,
-                  height: 94,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: _isCameraReady
-                          ? theme.shutterAccent.withValues(alpha: 0.4)
-                          : const Color(0xFF3A4D43).withValues(alpha: 0.4),
-                      width: 5,
-                    ),
-                  ),
-                ),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
-                curve: Curves.easeOut,
-                width: (_isCapturing || _isRecordingVideo) ? 66 : 74,
-                height: (_isCapturing || _isRecordingVideo) ? 66 : 74,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color:
-                      _isCameraReady ? Colors.white : const Color(0xFF7A8882),
-                  border: Border.all(
-                    color:
-                        _isCameraReady ? Colors.white : const Color(0xFF5A6661),
-                    width: 4,
-                  ),
-                  boxShadow: [
-                    if (_isCapturing || _isRecordingVideo)
-                      BoxShadow(
-                        color: theme.shutterAccent.withValues(alpha: 0.45),
-                        blurRadius: 20,
-                        spreadRadius: 2,
-                      ),
-                  ],
-                ),
-                child: Center(
-                  child: _isStoppingVideo
-                      ? const SizedBox(
-                          width: 26,
-                          height: 26,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 3,
-                            color: Colors.black87,
-                          ),
-                        )
-                      : const SizedBox(),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      onTap: isEnabled ? _capturePhoto : null,
+      child: button,
     );
   }
 

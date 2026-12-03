@@ -849,6 +849,7 @@ class _GroupChatConversationScreenState
                     ),
                     const SizedBox(height: 18),
                     AvatarWithFrame(
+                      name: user.name,
                       avatarUrl: user.avatarUrl,
                       frameId: user.avatarFrame,
                       size: 64,
@@ -2425,6 +2426,7 @@ class _GroupChatConversationScreenState
                                                             left: 3),
                                                     child: avatarUrl.isNotEmpty
                                                         ? AvatarWithFrame(
+                                                            name: name,
                                                             avatarUrl:
                                                                 avatarUrl,
                                                             frameId: frameId,
@@ -2441,11 +2443,9 @@ class _GroupChatConversationScreenState
                                                                   0xFF0084FF),
                                                             ),
                                                             child: Center(
-                                                              child: Text(
-                                                                name.isNotEmpty
-                                                                    ? name[0]
-                                                                        .toUpperCase()
-                                                                    : 'U',
+                                                              child:
+                                                                  AvatarInitials(
+                                                                name,
                                                                 style:
                                                                     const TextStyle(
                                                                   color: Colors
@@ -3770,6 +3770,7 @@ class _GroupChatConversationScreenState
               child: Row(
                 children: [
                   AvatarWithFrame(
+                    name: member.name,
                     avatarUrl: member.avatarUrl,
                     frameId: member.avatarFrame,
                     size: 32,
@@ -4372,16 +4373,6 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
     }
   }
 
-  String _getInitials(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return 'U';
-    final parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
-    }
-    return trimmed.substring(0, trimmed.length >= 2 ? 2 : 1).toUpperCase();
-  }
-
   String _formatFeedTime(BuildContext context, DateTime createdAt) {
     final now = DateTime.now();
     final diff = now.difference(createdAt);
@@ -4422,6 +4413,7 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
         padding: const EdgeInsets.only(right: 8),
         child: widget.friend.avatarUrl.isNotEmpty
             ? AvatarWithFrame(
+                name: widget.friend.name,
                 avatarUrl: widget.friend.avatarUrl,
                 frameId: widget.friend.avatarFrame,
                 size: 28,
@@ -4436,8 +4428,8 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
                       : const Color(0xFFE5E7EB),
                 ),
                 child: Center(
-                  child: Text(
-                    _getInitials(widget.friend.name),
+                  child: AvatarInitials(
+                    widget.friend.name,
                     style: TextStyle(
                       color: widget.isDark
                           ? Colors.white
@@ -4894,6 +4886,7 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
                         children: [
                           if (authorAvatar.isNotEmpty)
                             AvatarWithFrame(
+                              name: authorName,
                               avatarUrl: authorAvatar,
                               frameId: authorFrame,
                               size: 24,
@@ -4907,8 +4900,8 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
                                 color: Color(0xFF374151),
                               ),
                               child: Center(
-                                child: Text(
-                                  _getInitials(authorName),
+                                child: AvatarInitials(
+                                  authorName,
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 9.5,

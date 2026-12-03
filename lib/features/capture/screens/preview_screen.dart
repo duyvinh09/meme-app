@@ -47,7 +47,12 @@ import 'camera_screen.dart';
 import 'square_crop_screen.dart';
 
 class PreviewScreen extends StatefulWidget {
+  static ImageProvider photoProvider(File file) =>
+      ResizeImage(FileImage(file), width: 800);
+
   final File? imageFile;
+  final Future<File> Function(File)? prepareMedia;
+  final bool mirrorPendingPhoto;
   final PhotoboothPreviewCapture? photobooth;
   final bool scanReceipt;
   final ReceiptScanSnapshot? receiptSnapshot;
@@ -70,6 +75,8 @@ class PreviewScreen extends StatefulWidget {
   const PreviewScreen({
     super.key,
     required this.imageFile,
+    this.prepareMedia,
+    this.mirrorPendingPhoto = false,
     this.photobooth,
     this.scanReceipt = false,
     this.receiptSnapshot,
@@ -198,6 +205,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
   File? _currentImageFile;
   Future<void>? _photoboothResolution;
+  Future<void>? _captureResolution;
+  File? _preparedCapture;
   File? _originalImageFile;
   SquareCropState? _lastCropState;
 
@@ -395,6 +404,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
       category = 'Quỹ nhóm';
     }
     _currentImageFile = widget.imageFile;
+    final prepare = widget.prepareMedia;
+    final source = widget.imageFile ?? widget.videoFile;
+    if (prepare != null && source != null) {
+      _captureResolution = _resolveCapture(source, prepare);
+    }
     final receiptSnapshot = widget.receiptSnapshot;
     if (receiptSnapshot != null) _receiptScan.restoreSnapshot(receiptSnapshot);
     if (widget.photobooth != null) {
@@ -443,6 +457,29 @@ class _PreviewScreenState extends State<PreviewScreen> {
     });
   }
 
+  Future<void> _resolveCapture(
+      File source, Future<File> Function(File) prepare) async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    try {
+      final file = await prepare(source);
+      if (!mounted) return;
+      setState(() {
+        _preparedCapture = file;
+        if (!isVideo) _currentImageFile = file;
+      });
+    } catch (error) {
+      debugPrint('Captured media preparation failed: $error');
+      if (mounted) {
+        AppToast.show(
+            context,
+            isVideo
+                ? context.l10n.momentViewerSaveVideoFailed
+                : context.l10n.cropFailed);
+      }
+    }
+  }
+
   Future<void> _resolvePhotoboothImage() async {
     try {
       final file = await widget.photobooth!.file;
@@ -456,7 +493,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
     }
   }
 
-  Future<bool> _ensurePhotoboothFile() async {
+  Future<bool> _ensureMediaReady() async {
+    if (_captureResolution != null) {
+      await _captureResolution;
+      if (!mounted || _preparedCapture == null) return false;
+    }
     if (widget.photobooth == null) return mounted;
     await _photoboothResolution;
     if (!mounted) return false;
@@ -468,6 +509,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   Future<void> _openCropEditor() async {
+    if (_captureResolution != null && !await _ensureMediaReady()) return;
+    if (!mounted) return;
     final imageToCrop = _originalImageFile ?? _currentImageFile;
     if (imageToCrop == null) return;
 
@@ -496,6 +539,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   Future<void> _autoClassifyCategory() async {
+    if (isVideo) return;
+    if (_captureResolution != null && !await _ensureMediaReady()) return;
     final file = _currentImageFile;
     final photobooth = widget.photobooth;
     if ((file == null && photobooth == null) ||
@@ -556,15 +601,18 @@ class _PreviewScreenState extends State<PreviewScreen> {
     if (!isVideo) return;
 
     final file = widget.videoFile;
-    if (file == null || !await file.exists()) return;
+    if (file == null) return;
 
     final controller = VideoPlayerController.file(file);
     _videoController = controller;
 
     try {
       await controller.initialize();
+      if (!mounted) return;
       await controller.setLooping(true);
+      if (!mounted) return;
       await controller.setVolume(0);
+      if (!mounted) return;
       await controller.play();
 
       if (!mounted) return;
@@ -1051,7 +1099,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   Future<void> _shareMoment() async {
-    if (!await _ensurePhotoboothFile() || !mounted) return;
+    if (!await _ensureMediaReady() || !mounted) return;
     if (!hasMedia) {
       return;
     }
@@ -1104,7 +1152,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
       shareText.writeln(context.l10n.sharePrivacy(privacyText));
 
-      final mediaFile = isVideo ? widget.videoFile : _currentImageFile;
+      final mediaFile =
+          isVideo ? (_preparedCapture ?? widget.videoFile) : _currentImageFile;
 
       if (mediaFile != null && await mediaFile.exists()) {
         final tempDir = await getTemporaryDirectory();
@@ -1132,7 +1181,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   Future<void> _saveTransaction() async {
-    if (!await _ensurePhotoboothFile() || !mounted) return;
+    if (!await _ensureMediaReady() || !mounted) return;
     final currentCurrency = context.read<ProfileController>().currency;
 
     final rawAmount = currentCurrency == 'USD'
@@ -1189,7 +1238,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
     if (isVideo && widget.videoFile != null) {
       capture.setVideo(
-        widget.videoFile!,
+        _preparedCapture ?? widget.videoFile!,
         durationMs: _effectiveDurationMs,
         isFrontCamera: widget.isFrontCamera,
       );
@@ -1245,7 +1294,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
     final currentCaption =
         enteredCaption.isEmpty ? _suggestCaption() : enteredCaption;
     final canonicalCategory = _captionCategory;
-    final mediaFile = _currentImageFile ?? widget.videoFile;
+    final mediaFile = _currentImageFile ?? _preparedCapture ?? widget.videoFile;
 
     // Create draft failed post in local persistent storage so it persists if offline/error
     FailedPostModel? draftFailedPost;
@@ -1816,6 +1865,13 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   Widget _buildPreviewMedia(double previewSize) {
+    // Exporting a square copy changes the saved file, not the displayed photo.
+    final showCapturedSource = widget.prepareMedia != null &&
+        widget.imageFile != null &&
+        (_currentImageFile == widget.imageFile ||
+            _currentImageFile == _preparedCapture);
+    final displayFile =
+        showCapturedSource ? widget.imageFile : _currentImageFile;
     final hasMedia = isVideo || isImage;
     final borderColor = hasMedia
         ? Colors.white.withValues(alpha: 0.12)
@@ -1859,15 +1915,17 @@ class _PreviewScreenState extends State<PreviewScreen> {
                         ? CustomPaint(
                             painter: PhotoboothCanvasPainter(
                                 widget.photobooth!.scene))
-                        : _currentImageFile != null
-                            ? Image.file(
-                                _currentImageFile!,
-                                key: ValueKey(_currentImageFile!.path),
-                                fit: widget.scanReceipt
-                                    ? BoxFit.contain
-                                    : BoxFit.cover,
-                                cacheWidth: 800,
-                              )
+                        : displayFile != null
+                            ? Transform.flip(
+                                flipX: widget.mirrorPendingPhoto &&
+                                    showCapturedSource,
+                                child: Image(
+                                  image:
+                                      PreviewScreen.photoProvider(displayFile),
+                                  fit: widget.scanReceipt
+                                      ? BoxFit.contain
+                                      : BoxFit.cover,
+                                ))
                             : _CategoryFallbackPreview(
                                 color: currentCategoryColor,
                                 icon: currentCategoryIcon,
@@ -3498,6 +3556,7 @@ class _FriendMentionSuggestionsCard extends StatelessWidget {
                               child: Row(
                                 children: [
                                   AvatarWithFrame(
+                                    name: name,
                                     avatarUrl: avatarUrl,
                                     frameId: avatarFrame,
                                     size: 30,

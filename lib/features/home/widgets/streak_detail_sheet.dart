@@ -585,6 +585,7 @@ class _StreakDetailSheetState extends State<StreakDetailSheet> {
                                         Opacity(
                                           opacity: isUnlocked ? 1.0 : 0.42,
                                           child: AvatarWithFrame(
+                                            name: user?.name,
                                             avatarUrl: avatarUrl,
                                             frameId: frame.id,
                                             size: 52,

@@ -661,6 +661,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               height: _headerHeight,
                               child: Row(children: [
                                 AvatarWithFrame(
+                                    name: home.profile?.name,
                                     avatarUrl: avatarUrl,
                                     frameId:
                                         home.profile?.avatarFrame ?? 'plain',

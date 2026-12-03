@@ -270,6 +270,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
               Row(
                 children: [
                   AvatarWithFrame(
+                    name: friendName,
                     avatarUrl: avatarUrl,
                     frameId: avatarFrame,
                     size: 46,
@@ -588,6 +589,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                                 child: Row(
                                   children: [
                                     AvatarWithFrame(
+                                      name: name,
                                       avatarUrl: avatarUrl,
                                       frameId: avatarFrame,
                                       size: 42,
@@ -1735,6 +1737,7 @@ class _ReceivedRequestItemCardState extends State<_ReceivedRequestItemCard> {
           Row(
             children: [
               AvatarWithFrame(
+                name: name,
                 avatarUrl: avatarUrl,
                 frameId: avatarFrame,
                 size: 46,
@@ -1891,6 +1894,7 @@ class _FriendCardItem extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               AvatarWithFrame(
+                name: friendName,
                 avatarUrl: avatarUrl,
                 frameId: avatarFrame,
                 size: 48,

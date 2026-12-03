@@ -8,9 +8,11 @@ import 'package:meme_app/data/models/transaction_model.dart';
 import 'package:meme_app/features/auth/controllers/auth_controller.dart';
 import 'package:meme_app/features/home/screens/moment_viewer_screen.dart';
 import 'package:meme_app/features/profile/controllers/profile_controller.dart';
+import 'package:meme_app/features/profile/widgets/avatar_with_frame.dart';
 import 'package:meme_app/features/stats/controllers/stats_controller.dart';
 import 'package:meme_app/features/stats/screens/category_detail_screen.dart';
 import 'package:meme_app/features/stats/screens/stats_screen.dart';
+import 'package:meme_app/features/stats/widgets/transaction_map_panel.dart';
 import 'package:meme_app/l10n/generated/app_localizations.dart';
 import 'package:provider/provider.dart';
 
@@ -24,6 +26,11 @@ const _expenses = {
 };
 
 void main() {
+  test('Avatar initials use the first and last words of a name', () {
+    expect(AvatarWithFrame.initials('  Nguyễn Văn An  '), 'NA');
+    expect(AvatarWithFrame.initials('an'), 'A');
+    expect(AvatarWithFrame.initials('   '), isEmpty);
+  });
   testWidgets('Transaction viewer opens the selected item once and returns',
       (tester) async {
     await _ChartRobot.mount(tester, width: 390, textScale: 1);
@@ -74,6 +81,13 @@ void main() {
     ]);
     await tester.pumpAndSettle();
     expect(find.textContaining('Map setup is missing'), findsOneWidget);
+    final panel = tester.state(find.byType(TransactionMapPanel));
+    await tester.tap(find.text('Categories').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(TransactionMapPanel), findsNothing);
+    await tester.tap(find.text('Map'));
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(TransactionMapPanel)), same(panel));
   });
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {

@@ -514,6 +514,7 @@ class _FoundUserCard extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               AvatarWithFrame(
+                name: user.name,
                 avatarUrl: avatarUrl,
                 frameId: user.avatarFrame,
                 size: 58,

@@ -1034,16 +1034,6 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
     return emojiRegex.hasMatch(trimmed) && trimmed.length <= 4;
   }
 
-  String _getInitials(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return 'U';
-    final parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
-    }
-    return trimmed.substring(0, trimmed.length >= 2 ? 2 : 1).toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
@@ -1104,6 +1094,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                       children: [
                         if (liveFriend.avatarUrl.isNotEmpty)
                           AvatarWithFrame(
+                            name: liveFriend.name,
                             avatarUrl: liveFriend.avatarUrl,
                             frameId: liveFriend.avatarFrame,
                             size: 38,
@@ -1119,8 +1110,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                                   : const Color(0xFFE5E7EB),
                             ),
                             child: Center(
-                              child: Text(
-                                _getInitials(liveFriend.name),
+                              child: AvatarInitials(
+                                liveFriend.name,
                                 style: TextStyle(
                                   color: isDark
                                       ? Colors.white
@@ -1348,6 +1339,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                                                 if (liveFriend
                                                     .avatarUrl.isNotEmpty)
                                                   AvatarWithFrame(
+                                                    name: liveFriend.name,
                                                     avatarUrl:
                                                         liveFriend.avatarUrl,
                                                     frameId:
@@ -1367,9 +1359,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                                                               0xFFE5E7EB),
                                                     ),
                                                     child: Center(
-                                                      child: Text(
-                                                        _getInitials(
-                                                            liveFriend.name),
+                                                      child: AvatarInitials(
+                                                        liveFriend.name,
                                                         style: TextStyle(
                                                           color: isDark
                                                               ? Colors.white
@@ -2565,16 +2556,6 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
     return emojiRegex.hasMatch(trimmed) && trimmed.length <= 4;
   }
 
-  String _getInitials(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return 'U';
-    final parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
-    }
-    return trimmed.substring(0, trimmed.length >= 2 ? 2 : 1).toUpperCase();
-  }
-
   String _formatFeedTime(BuildContext context, DateTime? createdAt) {
     if (createdAt == null) return '';
     final now = DateTime.now();
@@ -2847,6 +2828,7 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
         padding: const EdgeInsets.only(right: 8),
         child: widget.friend.avatarUrl.isNotEmpty
             ? AvatarWithFrame(
+                name: widget.friend.name,
                 avatarUrl: widget.friend.avatarUrl,
                 frameId: widget.friend.avatarFrame,
                 size: 28,
@@ -2861,8 +2843,8 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                       : const Color(0xFFE5E7EB),
                 ),
                 child: Center(
-                  child: Text(
-                    _getInitials(widget.friend.name),
+                  child: AvatarInitials(
+                    widget.friend.name,
                     style: TextStyle(
                       color: widget.isDark
                           ? Colors.white
@@ -3112,6 +3094,7 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                             children: [
                               if (displayAuthorAvatar.isNotEmpty)
                                 AvatarWithFrame(
+                                  name: displayAuthorName,
                                   avatarUrl: displayAuthorAvatar,
                                   frameId: displayAuthorFrame,
                                   size: 24,
@@ -3125,8 +3108,8 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                                     color: Color(0xFF374151),
                                   ),
                                   child: Center(
-                                    child: Text(
-                                      _getInitials(displayAuthorName),
+                                    child: AvatarInitials(
+                                      displayAuthorName,
                                       style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 9.5,
@@ -3562,8 +3545,8 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                         : const Color(0xFFD1D5DB),
                   ),
                   child: Center(
-                    child: Text(
-                      _getInitials(widget.friend.name),
+                    child: AvatarInitials(
+                      widget.friend.name,
                       style: const TextStyle(
                         fontSize: 8,
                         fontWeight: FontWeight.w800,

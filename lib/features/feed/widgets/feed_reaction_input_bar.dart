@@ -344,6 +344,7 @@ class FeedReactionInputBarState extends State<FeedReactionInputBar>
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     AvatarWithFrame(
+                      name: widget.authorName,
                       avatarUrl: widget.authorAvatar,
                       frameId: widget.authorFrame ?? 'default',
                       size: 36,

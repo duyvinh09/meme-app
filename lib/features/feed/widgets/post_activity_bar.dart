@@ -1,3 +1,4 @@
+import '../../profile/widgets/avatar_with_frame.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -21,16 +22,6 @@ class PostActivityBar extends StatelessWidget {
     required this.transaction,
     this.isDark = true,
   });
-
-  String _getInitials(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return 'U';
-    final parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
-    }
-    return trimmed.substring(0, trimmed.length >= 2 ? 2 : 1).toUpperCase();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,94 +66,117 @@ class PostActivityBar extends StatelessWidget {
             final userList = uniqueUsers.values.toList();
             final hasActivity = userList.isNotEmpty;
 
-            return Center(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  PostActivityBottomSheet.show(context, transaction);
-                },
-                child: Container(
-                  height: 48,
-                  padding: hasActivity
-                      ? const EdgeInsets.fromLTRB(16, 6, 8, 6)
-                      : const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-                    border: Border.all(
-                      color: borderColor,
-                      width: 1.1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black
-                            .withValues(alpha: isDark ? 0.28 : 0.08),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
+            return LayoutBuilder(builder: (context, constraints) {
+              final visible = userList.take(3).toList();
+              final compact = visible.length > 1 &&
+                  constraints.maxWidth <
+                      112 +
+                          22 * visible.length +
+                          (userList.length > 3 ? 56 : 20);
+              return Center(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    PostActivityBottomSheet.show(context, transaction);
+                  },
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: hasActivity
+                        ? const EdgeInsets.fromLTRB(16, 6, 8, 6)
+                        : const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: bgColor,
+                      borderRadius: BorderRadius.circular(AppSizes.radiusPill),
+                      border: Border.all(
+                        color: borderColor,
+                        width: 1.1,
                       ),
-                    ],
-                  ),
-                  child: hasActivity
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Left: Hoạt động with Material Icon
-                            Row(
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black
+                              .withValues(alpha: isDark ? 0.28 : 0.08),
+                          blurRadius: 16,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: hasActivity
+                        ? FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  Icons.auto_awesome_rounded,
-                                  size: 16,
-                                  color: isDark
-                                      ? const Color(0xFFFBBF24)
-                                      : const Color(0xFFD97706),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  context.l10n.postActivityTitle,
-                                  style: TextStyle(
-                                    color:
-                                        isDark ? Colors.white : Colors.black87,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.2,
+                                if (!compact)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.auto_awesome_rounded,
+                                        size: 16,
+                                        color: isDark
+                                            ? const Color(0xFFFBBF24)
+                                            : const Color(0xFFD97706),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        context.l10n.postActivityTitle,
+                                        style: TextStyle(
+                                          color: isDark
+                                              ? Colors.white
+                                              : Colors.black87,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -0.2,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(width: 14),
+                                if (!compact) const SizedBox(width: 14),
 
-                            // Right: Overlapping circular avatar badges
-                            _buildOverlappingAvatars(
-                                userList.take(5).toList(), context),
-                          ],
-                        )
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.auto_awesome_rounded,
-                              size: 15,
-                              color: isDark ? Colors.white54 : Colors.black45,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              context.l10n.noPostActivityYet,
-                              style: TextStyle(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.70)
-                                    : Colors.black.withValues(alpha: 0.60),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
+                                // Right: Overlapping circular avatar badges
+                                _buildOverlappingAvatars(visible, context),
+                                if (compact ||
+                                    userList.length > visible.length) ...[
+                                  const SizedBox(width: 4),
+                                  Text(
+                                      userList.length > visible.length
+                                          ? '+${userList.length - visible.length}'
+                                          : '${userList.length}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelMedium),
+                                ],
+                              ],
+                            ))
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.auto_awesome_rounded,
+                                size: 15,
+                                color: isDark ? Colors.white54 : Colors.black45,
                               ),
-                            ),
-                          ],
-                        ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                  child: Text(
+                                context.l10n.noPostActivityYet,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.70)
+                                      : Colors.black.withValues(alpha: 0.60),
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              )),
+                            ],
+                          ),
+                  ),
                 ),
-              ),
-            );
+              );
+            });
           },
         );
       },
@@ -220,8 +234,8 @@ class PostActivityBar extends StatelessWidget {
                             avatarUrl,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => Center(
-                              child: Text(
-                                _getInitials(name),
+                              child: AvatarInitials(
+                                name,
                                 style: TextStyle(
                                   color: isDark ? Colors.white : Colors.black87,
                                   fontSize: 11,
@@ -231,8 +245,8 @@ class PostActivityBar extends StatelessWidget {
                             ),
                           )
                         : Center(
-                            child: Text(
-                              _getInitials(name),
+                            child: AvatarInitials(
+                              name,
                               style: TextStyle(
                                 color: isDark ? Colors.white : Colors.black87,
                                 fontSize: 11,
