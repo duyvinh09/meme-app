@@ -24,6 +24,7 @@ import '../../features/capture/screens/camera_screen.dart';
 import '../../features/capture/widgets/quick_voice_expense_sheet.dart';
 import '../../features/feed/controllers/feed_controller.dart';
 import '../../features/feed/screens/feed_screen.dart';
+import '../../features/feed/widgets/feed_media_zoom.dart';
 import '../../features/home/controllers/home_controller.dart';
 import '../../features/home/screens/calendar_screen.dart';
 import '../../features/home/screens/day_detail_screen.dart';
@@ -876,6 +877,7 @@ class MainShellState extends State<MainShell>
       ),
     );
 
+    final zoomAwareScaffold = FeedZoomBackground(child: scaffold);
     return isDark
         ? AnnotatedRegion<SystemUiOverlayStyle>(
             value: const SystemUiOverlayStyle(
@@ -883,9 +885,9 @@ class MainShellState extends State<MainShell>
               systemNavigationBarIconBrightness: Brightness.light,
               systemNavigationBarContrastEnforced: false,
             ),
-            child: scaffold,
+            child: zoomAwareScaffold,
           )
-        : scaffold;
+        : zoomAwareScaffold;
   }
 }
 

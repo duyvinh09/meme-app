@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/widgets/app_avatar.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_text_styles.dart';
@@ -100,9 +101,9 @@ class _DeveloperCard extends StatelessWidget {
                         memCacheWidth: 128,
                         fadeInDuration: Duration.zero,
                         placeholder: (context, url) =>
-                            Center(child: Text(initials)),
+                            AvatarInitialLabel(initials),
                         errorWidget: (context, url, error) =>
-                            Center(child: Text(initials)),
+                            AvatarInitialLabel(initials),
                       )))),
               const SizedBox(width: 12),
               Expanded(

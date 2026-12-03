@@ -102,6 +102,7 @@ class TypingAvatarsStack extends StatelessWidget {
   Widget _buildSingleAvatar(UserModel user, double avatarSize) {
     if (user.avatarUrl.isNotEmpty) {
       return AvatarWithFrame(
+        accountId: user.uid,
         name: user.name,
         avatarUrl: user.avatarUrl,
         frameId: user.avatarFrame,
@@ -118,6 +119,7 @@ class TypingAvatarsStack extends StatelessWidget {
       child: Center(
         child: AvatarInitials(
           user.name,
+          accountId: user.uid,
           style: TextStyle(
             color: isDark ? Colors.white : const Color(0xFF111827),
             fontSize: avatarSize * 0.40,

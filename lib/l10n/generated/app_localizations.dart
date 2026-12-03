@@ -464,6 +464,30 @@ abstract class AppLocalizations {
   /// **'Username'**
   String get username;
 
+  /// No description provided for @usernameTaken.
+  ///
+  /// In vi, this message translates to:
+  /// **'Username này đã được sử dụng. Vui lòng chọn tên khác.'**
+  String get usernameTaken;
+
+  /// No description provided for @usernameSaveFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thể lưu username. Vui lòng thử lại.'**
+  String get usernameSaveFailed;
+
+  /// No description provided for @usernameSetupPending.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng ký đang tạm dừng vì hệ thống username chưa được cấu hình xong.'**
+  String get usernameSetupPending;
+
+  /// No description provided for @usernameNetworkError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể kết nối dịch vụ đăng ký. Hãy kiểm tra mạng rồi thử lại.'**
+  String get usernameNetworkError;
+
   /// No description provided for @usernameHint.
   ///
   /// In vi, this message translates to:
@@ -5882,6 +5906,36 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chưa lưu'**
   String get unsavedChangesLabel;
+
+  /// No description provided for @profileChangesSaved.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu thay đổi'**
+  String get profileChangesSaved;
+
+  /// No description provided for @discardProfileChangesTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ thay đổi chưa lưu?'**
+  String get discardProfileChangesTitle;
+
+  /// No description provided for @discardProfileChangesMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Những thay đổi chưa lưu sẽ bị mất.'**
+  String get discardProfileChangesMessage;
+
+  /// No description provided for @keepEditingProfile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếp tục chỉnh sửa'**
+  String get keepEditingProfile;
+
+  /// No description provided for @discardProfileChanges.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ thay đổi'**
+  String get discardProfileChanges;
 
   /// No description provided for @cropAvatarTitle.
   ///

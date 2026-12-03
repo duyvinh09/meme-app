@@ -266,6 +266,7 @@ class _ActivityUserTile extends StatelessWidget {
               // Avatar
               if (hasAvatar)
                 AvatarWithFrame(
+                  accountId: item.userId,
                   name: displayName,
                   avatarUrl: avatarUrl,
                   frameId: frameId,
@@ -288,6 +289,7 @@ class _ActivityUserTile extends StatelessWidget {
                   child: Center(
                     child: AvatarInitials(
                       displayName,
+                      accountId: item.userId,
                       style: TextStyle(
                         color: isDark ? Colors.white : const Color(0xFF1F2937),
                         fontSize: 14,

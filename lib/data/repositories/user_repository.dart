@@ -153,6 +153,7 @@ class UserRepository {
   }
 
   Future<void> updateUserProfile(String uid, Map<String, dynamic> data) async {
+    await _remote.updateUserProfile(uid, data);
     final cleanUid = uid.trim();
     if (cleanUid.isNotEmpty) {
       if (_userProfileMemoryCache.containsKey(cleanUid)) {
@@ -172,7 +173,6 @@ class UserRepository {
         invalidateUserProfileCache(cleanUid);
       }
     }
-    await _remote.updateUserProfile(uid, data);
   }
 
   Future<void> updateUserEmail({
@@ -231,29 +231,36 @@ class UserRepository {
     }
   }
 
-  Future<bool> isUsernameTaken(String username) async {
-    try {
-      final snapshot = await _db
-          .collection('users')
-          .where('username', isEqualTo: username.trim().toLowerCase())
-          .limit(1)
-          .get();
+  Future<void> checkUsernameSetup() => _remote.checkUsernameSetup();
 
-      return snapshot.docs.isNotEmpty;
-    } catch (e) {
-      debugPrint('isUsernameTaken check error: $e');
-      return false;
-    }
+  Future<void> changeUsername(String uid, String username) async {
+    await _remote.claimUsername(uid, username);
+    invalidateUserProfileCache(uid);
   }
 
   Future<UserModel?> findUserByUsername(String username) async {
+    final key = username.trim().toLowerCase();
+    if (!RegExp(r'^[a-z0-9._]{3,20}$').hasMatch(key)) return null;
+    final claim = await _db.collection('usernameClaims').doc('u_$key').get();
+    if (claim.exists) {
+      final uid = claim.data()?['uid'] as String?;
+      if (uid == null) return null;
+      final profile = await _db.collection('users').doc(uid).get();
+      final data = profile.data();
+      if (data == null ||
+          data['isDeleted'] == true ||
+          (data['username'] as String?)?.trim().toLowerCase() != key) {
+        return null;
+      }
+      return UserModel.fromMap(data);
+    }
     final snapshot = await _db
         .collection('users')
-        .where('username', isEqualTo: username.trim().toLowerCase())
-        .limit(1)
+        .where('username', isEqualTo: key)
+        .limit(2)
         .get();
 
-    if (snapshot.docs.isEmpty) return null;
+    if (snapshot.docs.length != 1) return null;
 
     final data = snapshot.docs.first.data();
 

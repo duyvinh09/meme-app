@@ -35,6 +35,7 @@ import '../../profile/widgets/avatar_with_frame.dart';
 import '../../chat/controllers/chat_controller.dart';
 import '../widgets/reaction_flying_animator.dart';
 import '../widgets/feed_reaction_input_bar.dart';
+import '../widgets/feed_media_zoom.dart';
 import '../widgets/post_activity_bar.dart';
 import '../widgets/new_post_floating_banner.dart';
 import '../controllers/feed_controller.dart';
@@ -839,6 +840,9 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                                                                   context),
                                                           authorName:
                                                               authorName,
+                                                          authorId:
+                                                              currentTransaction
+                                                                  .userId,
                                                           authorAvatar:
                                                               authorAvatar,
                                                           authorFrame:
@@ -2150,6 +2154,7 @@ class _FeedHeaderState extends State<_FeedHeader> {
             : null,
         child: selectedFriend.avatarUrl.isEmpty
             ? AvatarInitials(selectedFriend.name,
+                accountId: selectedFriend.uid,
                 style: const TextStyle(fontSize: 10))
             : null,
       ),
@@ -2355,6 +2360,7 @@ class _FeedHeaderState extends State<_FeedHeader> {
                                       : null,
                                   child: friend.avatarUrl.isEmpty
                                       ? AvatarInitials(friend.name,
+                                          accountId: friend.uid,
                                           style: const TextStyle(fontSize: 10))
                                       : null,
                                 ),
@@ -2650,37 +2656,49 @@ class _MainSquarePost extends StatelessWidget {
     final groupName = (transaction.groupName?.trim().isNotEmpty == true)
         ? transaction.groupName!.trim()
         : (isGroupPost ? (context.l10n.groupBadge) : null);
+    final imageUrl = transaction.displayImageUrl;
+    final videoUrl = transaction.playableVideoUrl;
+    final hasVideo = transaction.isVideo && videoUrl.isNotEmpty;
+    final canZoom = isActive &&
+        (hasVideo || (!transaction.isVideo && imageUrl.trim().isNotEmpty));
+    final radius = BorderRadius.circular(56);
+    final Widget media = hasVideo
+        ? _FeedMutedVideoPlayer(
+            videoUrl: videoUrl,
+            thumbnailUrl: imageUrl,
+            category: transaction.category,
+            categoryIconCodePoint: transaction.categoryIconCodePoint,
+            categoryColorHex: transaction.categoryColorHex,
+            isFrontCamera: transaction.isFrontCamera,
+            isActive: isActive,
+          )
+        : TransactionMomentImage(
+            imageUrl: imageUrl,
+            category: transaction.category,
+            categoryIconCodePoint: transaction.categoryIconCodePoint,
+            categoryColorHex: transaction.categoryColorHex,
+            fit: BoxFit.cover,
+            borderRadius: canZoom ? BorderRadius.zero : radius,
+          );
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(56),
+      borderRadius: radius,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (transaction.isVideo && transaction.playableVideoUrl.isNotEmpty)
-            _FeedMutedVideoPlayer(
-              videoUrl: transaction.playableVideoUrl,
-              thumbnailUrl: transaction.displayImageUrl,
-              category: transaction.category,
-              categoryIconCodePoint: transaction.categoryIconCodePoint,
-              categoryColorHex: transaction.categoryColorHex,
-              isFrontCamera: transaction.isFrontCamera,
-              isActive: isActive,
+          if (canZoom || hasVideo)
+            FeedMediaZoom(
+              key: ValueKey(transaction.id),
+              enabled: canZoom,
+              borderRadius: radius,
+              child: media,
             )
           else
-            TransactionMomentImage(
-              imageUrl: transaction.displayImageUrl,
-              category: transaction.category,
-              categoryIconCodePoint: transaction.categoryIconCodePoint,
-              categoryColorHex: transaction.categoryColorHex,
-              caption: null,
-              fit: BoxFit.cover,
-              borderRadius: BorderRadius.circular(56),
-              // isVideo: transaction.isVideo,
-              // showVideoBadge: false,
-            ),
+            media,
 
           Positioned.fill(
-            child: DecoratedBox(
+            child: IgnorePointer(
+                child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
@@ -2693,7 +2711,7 @@ class _MainSquarePost extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
+            )),
           ),
 
           // Badge Nhóm / Bạn thân / Riêng tư nằm trên ảnh ở góc trên tay trái
@@ -3558,6 +3576,7 @@ class _MentionedUserProfileSheetState
 
             // Avatar with Frame
             AvatarWithFrame(
+              accountId: user.uid,
               avatarUrl: user.avatarUrl,
               name: user.name,
               frameId: user.avatarFrame,
@@ -3946,6 +3965,7 @@ class _UploaderInfo extends StatelessWidget {
       children: [
         if (!isOwner) ...[
           AvatarWithFrame(
+            accountId: user?.uid,
             avatarUrl: avatarUrl,
             name: user?.name,
             frameId: user?.avatarFrame,

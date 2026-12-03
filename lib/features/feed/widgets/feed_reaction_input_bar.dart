@@ -11,6 +11,7 @@ class FeedReactionInputBar extends StatefulWidget {
   final ValueChanged<String> onSelectEmoji;
   final Future<bool> Function(String text)? onSendReply;
   final String authorName;
+  final String? authorId;
   final String authorAvatar;
   final String? authorFrame;
   final ValueChanged<bool>? onReplyingChanged;
@@ -23,6 +24,7 @@ class FeedReactionInputBar extends StatefulWidget {
     required this.onSelectEmoji,
     this.onSendReply,
     this.authorName = '',
+    this.authorId,
     this.authorAvatar = '',
     this.authorFrame,
     this.onReplyingChanged,
@@ -344,6 +346,7 @@ class FeedReactionInputBarState extends State<FeedReactionInputBar>
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     AvatarWithFrame(
+                      accountId: widget.authorId,
                       name: widget.authorName,
                       avatarUrl: widget.authorAvatar,
                       frameId: widget.authorFrame ?? 'default',

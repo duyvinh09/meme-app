@@ -464,6 +464,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
 
                                     return ListTile(
                                       leading: AvatarWithFrame(
+                                        accountId: (f['uid'] ?? '').toString(),
                                         name: name,
                                         avatarUrl: avatarUrl,
                                         frameId: avatarFrame,
@@ -1892,6 +1893,7 @@ class _FriendMentionSuggestionsCard extends StatelessWidget {
                         child: Row(
                           children: [
                             AvatarWithFrame(
+                              accountId: (friend['uid'] ?? '').toString(),
                               name: name,
                               avatarUrl: avatarUrl,
                               frameId: avatarFrame,

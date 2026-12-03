@@ -212,6 +212,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get username => 'Username';
 
   @override
+  String get usernameTaken =>
+      'Username này đã được sử dụng. Vui lòng chọn tên khác.';
+
+  @override
+  String get usernameSaveFailed => 'Chưa thể lưu username. Vui lòng thử lại.';
+
+  @override
+  String get usernameSetupPending =>
+      'Đăng ký đang tạm dừng vì hệ thống username chưa được cấu hình xong.';
+
+  @override
+  String get usernameNetworkError =>
+      'Không thể kết nối dịch vụ đăng ký. Hãy kiểm tra mạng rồi thử lại.';
+
+  @override
   String get usernameHint => 'Dùng 3-20 ký tự: chữ thường, số, dấu . hoặc _';
 
   @override
@@ -3343,6 +3358,22 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get unsavedChangesLabel => 'Chưa lưu';
+
+  @override
+  String get profileChangesSaved => 'Đã lưu thay đổi';
+
+  @override
+  String get discardProfileChangesTitle => 'Bỏ thay đổi chưa lưu?';
+
+  @override
+  String get discardProfileChangesMessage =>
+      'Những thay đổi chưa lưu sẽ bị mất.';
+
+  @override
+  String get keepEditingProfile => 'Tiếp tục chỉnh sửa';
+
+  @override
+  String get discardProfileChanges => 'Bỏ thay đổi';
 
   @override
   String get cropAvatarTitle => 'Cắt ảnh đại diện';

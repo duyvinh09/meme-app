@@ -221,6 +221,7 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
                                 // Avatar
                                 if (_activeItem!.sender.avatarUrl.isNotEmpty)
                                   AvatarWithFrame(
+                                    accountId: _activeItem!.sender.uid,
                                     name: _activeItem!.sender.name,
                                     avatarUrl: _activeItem!.sender.avatarUrl,
                                     frameId: _activeItem!.sender.avatarFrame,
@@ -321,6 +322,7 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
                                     child: Center(
                                       child: AvatarInitials(
                                         _activeItem!.sender.name,
+                                        accountId: _activeItem!.sender.uid,
                                         style: TextStyle(
                                           color: isDark
                                               ? Colors.white

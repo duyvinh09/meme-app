@@ -3556,6 +3556,7 @@ class _FriendMentionSuggestionsCard extends StatelessWidget {
                               child: Row(
                                 children: [
                                   AvatarWithFrame(
+                                    accountId: (friend['uid'] ?? '').toString(),
                                     name: name,
                                     avatarUrl: avatarUrl,
                                     frameId: avatarFrame,
@@ -3912,7 +3913,7 @@ class _CaptureAudienceSelectorRow extends StatelessWidget {
         name.isNotEmpty ? name : (username.isNotEmpty ? username : 'User');
     const textSecondary = Colors.white60;
 
-    final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : '?';
+    final accountId = (friend['uid'] ?? '').toString();
 
     return GestureDetector(
       onTap: () {
@@ -3955,9 +3956,9 @@ class _CaptureAudienceSelectorRow extends StatelessWidget {
                           height: 36,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) =>
-                              _buildFallbackInitial(initial),
+                              _buildFallbackInitial(name, accountId),
                         )
-                      : _buildFallbackInitial(initial),
+                      : _buildFallbackInitial(name, accountId),
                 ),
               ),
 
@@ -4030,28 +4031,14 @@ class _CaptureAudienceSelectorRow extends StatelessWidget {
     );
   }
 
-  Widget _buildFallbackInitial(String initial) {
-    final colors = [
-      const Color(0xFF00796B),
-      const Color(0xFF1E88E5),
-      const Color(0xFF5E35B1),
-      const Color(0xFFD81B60),
-      const Color(0xFF3949AB),
-      const Color(0xFF00897B),
-      const Color(0xFF43A047),
-      const Color(0xFFFB8C00),
-    ];
-    final color = colors[initial.codeUnitAt(0) % colors.length];
-
-    return Container(
+  Widget _buildFallbackInitial(String name, String accountId) {
+    return SizedBox(
       width: 36,
       height: 36,
-      color: color,
-      alignment: Alignment.center,
-      child: Text(
-        initial,
+      child: AvatarInitials(
+        name,
+        accountId: accountId,
         style: const TextStyle(
-          color: Colors.white,
           fontSize: 15,
           fontWeight: FontWeight.w800,
         ),

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../profile/widgets/avatar_with_frame.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/extensions/localization_extension.dart';
 import '../../../core/routes/app_routes.dart';
@@ -2666,7 +2667,7 @@ class _AudienceSelectorRow extends StatelessWidget {
         name.isNotEmpty ? name : (username.isNotEmpty ? username : 'User');
     final textSecondary = isDark ? Colors.white60 : const Color(0xFF6B7280);
 
-    final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : '?';
+    final accountId = (friend['uid'] ?? '').toString();
 
     return GestureDetector(
       onTap: () {
@@ -2709,9 +2710,9 @@ class _AudienceSelectorRow extends StatelessWidget {
                           height: 46,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) =>
-                              _buildFallbackInitial(initial, isDark),
+                              _buildFallbackInitial(name, accountId),
                         )
-                      : _buildFallbackInitial(initial, isDark),
+                      : _buildFallbackInitial(name, accountId),
                 ),
               ),
 
@@ -2786,28 +2787,14 @@ class _AudienceSelectorRow extends StatelessWidget {
     );
   }
 
-  Widget _buildFallbackInitial(String initial, bool isDark) {
-    final colors = [
-      const Color(0xFF00796B),
-      const Color(0xFF1E88E5),
-      const Color(0xFF5E35B1),
-      const Color(0xFFD81B60),
-      const Color(0xFF3949AB),
-      const Color(0xFF00897B),
-      const Color(0xFF43A047),
-      const Color(0xFFFB8C00),
-    ];
-    final color = colors[initial.codeUnitAt(0) % colors.length];
-
-    return Container(
+  Widget _buildFallbackInitial(String name, String accountId) {
+    return SizedBox(
       width: 46,
       height: 46,
-      color: color,
-      alignment: Alignment.center,
-      child: Text(
-        initial,
+      child: AvatarInitials(
+        name,
+        accountId: accountId,
         style: const TextStyle(
-          color: Colors.white,
           fontSize: 18,
           fontWeight: FontWeight.w800,
         ),

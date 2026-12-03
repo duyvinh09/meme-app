@@ -1,7 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../constants/app_colors.dart';
 import '../constants/app_sizes.dart';
+
+final usernameLowercaseFormatter = TextInputFormatter.withFunction(
+  (oldValue, newValue) {
+    if (!newValue.composing.isCollapsed) return newValue;
+    // The username alphabet is ASCII. Keep cursor offsets intact on paste.
+    final text = newValue.text.replaceAllMapped(
+      RegExp(r'[A-Z]'),
+      (match) => match.group(0)!.toLowerCase(),
+    );
+    return newValue.copyWith(text: text);
+  },
+);
 
 class CustomTextField extends StatelessWidget {
   final TextEditingController controller;
@@ -17,6 +30,7 @@ class CustomTextField extends StatelessWidget {
   final bool readOnly;
   final bool enabled;
   final String? errorText;
+  final List<TextInputFormatter>? inputFormatters;
 
   const CustomTextField({
     super.key,
@@ -33,6 +47,7 @@ class CustomTextField extends StatelessWidget {
     this.readOnly = false,
     this.enabled = true,
     this.errorText,
+    this.inputFormatters,
   });
 
   @override
@@ -45,6 +60,7 @@ class CustomTextField extends StatelessWidget {
       keyboardType: keyboardType,
       maxLines: obscureText ? 1 : maxLines,
       textInputAction: textInputAction,
+      inputFormatters: inputFormatters,
       onChanged: onChanged,
       onTap: onTap,
       readOnly: readOnly,
@@ -61,10 +77,10 @@ class CustomTextField extends StatelessWidget {
         prefixIcon: prefixIcon == null
             ? null
             : Icon(
-          prefixIcon,
-          color: AppColors.textSecondary(context),
-          size: 21,
-        ),
+                prefixIcon,
+                color: AppColors.textSecondary(context),
+                size: 21,
+              ),
         suffixIcon: suffixIcon,
         filled: true,
         fillColor: isDark ? AppColors.darkSurface : AppColors.lightSurface,

@@ -236,6 +236,7 @@ class PostActivityBar extends StatelessWidget {
                             errorBuilder: (_, __, ___) => Center(
                               child: AvatarInitials(
                                 name,
+                                accountId: preview.userId,
                                 style: TextStyle(
                                   color: isDark ? Colors.white : Colors.black87,
                                   fontSize: 11,
@@ -247,6 +248,7 @@ class PostActivityBar extends StatelessWidget {
                         : Center(
                             child: AvatarInitials(
                               name,
+                              accountId: preview.userId,
                               style: TextStyle(
                                 color: isDark ? Colors.white : Colors.black87,
                                 fontSize: 11,

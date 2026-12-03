@@ -225,6 +225,7 @@ class _PollVotersSheetState extends State<PollVotersSheet> {
                               child: Row(
                                 children: [
                                   AvatarWithFrame(
+                                    accountId: uid,
                                     name: user?.name,
                                     avatarUrl: user?.avatarUrl ?? '',
                                     frameId: user?.avatarFrame,

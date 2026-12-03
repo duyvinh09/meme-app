@@ -1094,6 +1094,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                       children: [
                         if (liveFriend.avatarUrl.isNotEmpty)
                           AvatarWithFrame(
+                            accountId: liveFriend.uid,
                             name: liveFriend.name,
                             avatarUrl: liveFriend.avatarUrl,
                             frameId: liveFriend.avatarFrame,
@@ -1112,6 +1113,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                             child: Center(
                               child: AvatarInitials(
                                 liveFriend.name,
+                                accountId: liveFriend.uid,
                                 style: TextStyle(
                                   color: isDark
                                       ? Colors.white
@@ -1339,6 +1341,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                                                 if (liveFriend
                                                     .avatarUrl.isNotEmpty)
                                                   AvatarWithFrame(
+                                                    accountId: liveFriend.uid,
                                                     name: liveFriend.name,
                                                     avatarUrl:
                                                         liveFriend.avatarUrl,
@@ -1361,6 +1364,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                                                     child: Center(
                                                       child: AvatarInitials(
                                                         liveFriend.name,
+                                                        accountId:
+                                                            liveFriend.uid,
                                                         style: TextStyle(
                                                           color: isDark
                                                               ? Colors.white
@@ -2828,6 +2833,7 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
         padding: const EdgeInsets.only(right: 8),
         child: widget.friend.avatarUrl.isNotEmpty
             ? AvatarWithFrame(
+                accountId: widget.friend.uid,
                 name: widget.friend.name,
                 avatarUrl: widget.friend.avatarUrl,
                 frameId: widget.friend.avatarFrame,
@@ -2845,6 +2851,7 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                 child: Center(
                   child: AvatarInitials(
                     widget.friend.name,
+                    accountId: widget.friend.uid,
                     style: TextStyle(
                       color: widget.isDark
                           ? Colors.white
@@ -3094,6 +3101,7 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                             children: [
                               if (displayAuthorAvatar.isNotEmpty)
                                 AvatarWithFrame(
+                                  accountId: widget.message.postOwnerId,
                                   name: displayAuthorName,
                                   avatarUrl: displayAuthorAvatar,
                                   frameId: displayAuthorFrame,
@@ -3110,6 +3118,7 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                                   child: Center(
                                     child: AvatarInitials(
                                       displayAuthorName,
+                                      accountId: widget.message.postOwnerId,
                                       style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 9.5,
@@ -3547,6 +3556,7 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                   child: Center(
                     child: AvatarInitials(
                       widget.friend.name,
+                      accountId: widget.friend.uid,
                       style: const TextStyle(
                         fontSize: 8,
                         fontWeight: FontWeight.w800,

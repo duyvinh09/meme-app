@@ -849,6 +849,7 @@ class _GroupChatConversationScreenState
                     ),
                     const SizedBox(height: 18),
                     AvatarWithFrame(
+                      accountId: user.uid,
                       name: user.name,
                       avatarUrl: user.avatarUrl,
                       frameId: user.avatarFrame,
@@ -2426,6 +2427,7 @@ class _GroupChatConversationScreenState
                                                             left: 3),
                                                     child: avatarUrl.isNotEmpty
                                                         ? AvatarWithFrame(
+                                                            accountId: uid,
                                                             name: name,
                                                             avatarUrl:
                                                                 avatarUrl,
@@ -2446,6 +2448,7 @@ class _GroupChatConversationScreenState
                                                               child:
                                                                   AvatarInitials(
                                                                 name,
+                                                                accountId: uid,
                                                                 style:
                                                                     const TextStyle(
                                                                   color: Colors
@@ -3770,6 +3773,7 @@ class _GroupChatConversationScreenState
               child: Row(
                 children: [
                   AvatarWithFrame(
+                    accountId: member.uid,
                     name: member.name,
                     avatarUrl: member.avatarUrl,
                     frameId: member.avatarFrame,
@@ -4413,6 +4417,7 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
         padding: const EdgeInsets.only(right: 8),
         child: widget.friend.avatarUrl.isNotEmpty
             ? AvatarWithFrame(
+                accountId: widget.friend.uid,
                 name: widget.friend.name,
                 avatarUrl: widget.friend.avatarUrl,
                 frameId: widget.friend.avatarFrame,
@@ -4430,6 +4435,7 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
                 child: Center(
                   child: AvatarInitials(
                     widget.friend.name,
+                    accountId: widget.friend.uid,
                     style: TextStyle(
                       color: widget.isDark
                           ? Colors.white
@@ -4886,6 +4892,7 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
                         children: [
                           if (authorAvatar.isNotEmpty)
                             AvatarWithFrame(
+                              accountId: widget.message.postOwnerId,
                               name: authorName,
                               avatarUrl: authorAvatar,
                               frameId: authorFrame,
@@ -4902,6 +4909,7 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
                               child: Center(
                                 child: AvatarInitials(
                                   authorName,
+                                  accountId: widget.message.postOwnerId,
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 9.5,

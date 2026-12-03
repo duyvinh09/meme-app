@@ -318,6 +318,7 @@ class _MessageReactionsDetailSheetState
                                   // User Avatar
                                   if (user != null && user.avatarUrl.isNotEmpty)
                                     AvatarWithFrame(
+                                      accountId: uid,
                                       name: displayName,
                                       avatarUrl: user.avatarUrl,
                                       frameId: user.avatarFrame,
@@ -336,6 +337,7 @@ class _MessageReactionsDetailSheetState
                                       child: Center(
                                         child: AvatarInitials(
                                           displayName,
+                                          accountId: uid,
                                           style: TextStyle(
                                             color: isDark
                                                 ? Colors.white

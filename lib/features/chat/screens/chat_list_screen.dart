@@ -365,6 +365,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                                   clipBehavior: Clip.none,
                                   children: [
                                     AvatarWithFrame(
+                                      accountId: myUid,
                                       name: myProfile?.name,
                                       avatarUrl: myAvatar,
                                       frameId: myFrame,
@@ -506,6 +507,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                                 clipBehavior: Clip.none,
                                 children: [
                                   AvatarWithFrame(
+                                    accountId: friend['uid'] as String?,
                                     name: friendName,
                                     avatarUrl: avatarUrl,
                                     frameId: avatarFrame,
@@ -1380,6 +1382,7 @@ class _ConversationItemTile extends StatelessWidget {
 
                 // Avatar with Frame
                 AvatarWithFrame(
+                  accountId: otherUid,
                   name: otherUser?.name,
                   avatarUrl: avatarUrl,
                   frameId: avatarFrame,
@@ -2133,6 +2136,7 @@ class _NewChatFriendsSheetState extends State<_NewChatFriendsSheet> {
                             vertical: 4,
                           ),
                           leading: AvatarWithFrame(
+                            accountId: friendUid,
                             name: friendName,
                             avatarUrl: avatarUrl,
                             frameId: avatarFrame,
@@ -2328,6 +2332,7 @@ class _ActiveStatusPrivacySheetState extends State<_ActiveStatusPrivacySheet> {
                     children: [
                       if (avatarUrl.isNotEmpty)
                         AvatarWithFrame(
+                          accountId: widget.myUid,
                           name: user?.name,
                           avatarUrl: avatarUrl,
                           frameId: avatarFrame,
@@ -2344,6 +2349,7 @@ class _ActiveStatusPrivacySheetState extends State<_ActiveStatusPrivacySheet> {
                           child: Center(
                             child: AvatarInitials(
                               user?.name,
+                              accountId: widget.myUid,
                               style: const TextStyle(
                                 fontSize: 34,
                                 fontWeight: FontWeight.w800,
@@ -2937,6 +2943,7 @@ class _MyNoteViewerModalState extends State<_MyNoteViewerModal> {
                                       Positioned(
                                         bottom: 0,
                                         child: AvatarWithFrame(
+                                          accountId: widget.myUid,
                                           name: myName,
                                           avatarUrl: myAvatar,
                                           frameId: myFrame,
@@ -3179,6 +3186,7 @@ class _MyNoteViewerModalState extends State<_MyNoteViewerModal> {
                                                   clipBehavior: Clip.none,
                                                   children: [
                                                     AvatarWithFrame(
+                                                      accountId: r.reactorId,
                                                       name: r.reactorName,
                                                       avatarUrl:
                                                           r.reactorAvatar,
@@ -3472,6 +3480,7 @@ class _NewNoteModalState extends State<_NewNoteModal> {
                                     Positioned(
                                       bottom: 0,
                                       child: AvatarWithFrame(
+                                        accountId: widget.myUid,
                                         name: myName,
                                         avatarUrl: myAvatar,
                                         frameId: myFrame,
@@ -3927,6 +3936,8 @@ class _NoteViewerModalState extends State<_NoteViewerModal> {
                                 child: Row(
                                   children: [
                                     AvatarWithFrame(
+                                      accountId:
+                                          widget.friend['uid'] as String?,
                                       name: friendName,
                                       avatarUrl: avatarUrl,
                                       frameId: avatarFrame,
@@ -3985,6 +3996,8 @@ class _NoteViewerModalState extends State<_NoteViewerModal> {
                                       Positioned(
                                         bottom: 0,
                                         child: AvatarWithFrame(
+                                          accountId:
+                                              widget.friend['uid'] as String?,
                                           name: friendName,
                                           avatarUrl: avatarUrl,
                                           frameId: avatarFrame,
@@ -4200,6 +4213,8 @@ class _NoteViewerModalState extends State<_NoteViewerModal> {
                                                   clipBehavior: Clip.none,
                                                   children: [
                                                     AvatarWithFrame(
+                                                      accountId: _reactions[i]
+                                                          .reactorId,
                                                       name: _reactions[i]
                                                           .reactorName,
                                                       avatarUrl: _reactions[i]

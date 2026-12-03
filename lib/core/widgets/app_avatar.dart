@@ -40,41 +40,41 @@ class AppAvatar extends StatelessWidget {
         shape: BoxShape.circle,
         border: showBorder
             ? Border.all(
-          color: borderColor ?? AppColors.border(context),
-          width: 1.2,
-        )
+                color: borderColor ?? AppColors.border(context),
+                width: 1.2,
+              )
             : null,
       ),
       child: ClipOval(
         child: cleanUrl.isEmpty
             ? _AvatarFallback(
-          radius: radius,
-          initial: _initial,
-          backgroundColor: backgroundColor,
-        )
+                radius: radius,
+                initial: _initial,
+                backgroundColor: backgroundColor,
+              )
             : Image.network(
-          cleanUrl,
-          width: radius * 2,
-          height: radius * 2,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) {
-            return _AvatarFallback(
-              radius: radius,
-              initial: _initial,
-              backgroundColor: backgroundColor,
-            );
-          },
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) return child;
+                cleanUrl,
+                width: radius * 2,
+                height: radius * 2,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) {
+                  return _AvatarFallback(
+                    radius: radius,
+                    initial: _initial,
+                    backgroundColor: backgroundColor,
+                  );
+                },
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
 
-            return _AvatarFallback(
-              radius: radius,
-              initial: _initial,
-              backgroundColor: backgroundColor,
-              isLoading: true,
-            );
-          },
-        ),
+                  return _AvatarFallback(
+                    radius: radius,
+                    initial: _initial,
+                    backgroundColor: backgroundColor,
+                    isLoading: true,
+                  );
+                },
+              ),
       ),
     );
   }
@@ -104,25 +104,56 @@ class _AvatarFallback extends StatelessWidget {
       alignment: Alignment.center,
       child: isLoading
           ? SizedBox(
-        width: radius * 0.72,
-        height: radius * 0.72,
-        child: const CircularProgressIndicator(
-          strokeWidth: 2,
-        ),
-      )
+              width: radius * 0.72,
+              height: radius * 0.72,
+              child: const CircularProgressIndicator(
+                strokeWidth: 2,
+              ),
+            )
           : initial.isNotEmpty
-          ? Text(
-        initial,
-        style: TextStyle(
-          color: AppColors.textPrimary(context),
-          fontSize: radius * 0.82,
-          fontWeight: FontWeight.w900,
+              ? AvatarInitialLabel(
+                  initial,
+                  style: TextStyle(
+                    color: AppColors.textPrimary(context),
+                    fontSize: radius * 0.82,
+                    fontWeight: FontWeight.w900,
+                  ),
+                )
+              : Icon(
+                  Icons.person_rounded,
+                  color: AppColors.textSecondary(context),
+                  size: radius * 1.05,
+                ),
+    );
+  }
+}
+
+/// Centers the visible capitals rather than the font's full line box.
+class AvatarInitialLabel extends StatelessWidget {
+  const AvatarInitialLabel(this.initials, {super.key, this.style});
+
+  final String initials;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final textStyle = DefaultTextStyle.of(context).style.merge(style);
+    final fontSize = textStyle.fontSize ?? 14;
+    return Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Padding(
+          padding: EdgeInsets.only(top: fontSize * 0.1),
+          child: Text(
+            initials,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            style: textStyle.copyWith(height: 1),
+            textHeightBehavior: const TextHeightBehavior(
+              leadingDistribution: TextLeadingDistribution.even,
+            ),
+          ),
         ),
-      )
-          : Icon(
-        Icons.person_rounded,
-        color: AppColors.textSecondary(context),
-        size: radius * 1.05,
       ),
     );
   }

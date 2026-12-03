@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/services/local_settings_service.dart';
 import '../../../core/services/notification_service.dart';
+import '../../../core/utils/validators.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/user_repository.dart';
@@ -23,6 +24,7 @@ class AuthController extends ChangeNotifier {
   User? user;
   bool isLoading = false;
   String? error;
+  bool _registering = false;
 
   StreamSubscription<User?>? _authSub;
 
@@ -30,6 +32,7 @@ class AuthController extends ChangeNotifier {
     _authSub?.cancel();
 
     _authSub = authRepository.authStateChanges().listen((firebaseUser) {
+      if (_registering) return;
       user = firebaseUser;
       if (user != null) {
         userRepository.updateUserPresence(user!.uid, isOnline: true);
@@ -107,6 +110,9 @@ class AuthController extends ChangeNotifier {
     required String password,
     DateTime? dateOfBirth,
   }) async {
+    if (isLoading) return false;
+    User? newlyRegistered;
+    _registering = true;
     try {
       isLoading = true;
       error = null;
@@ -121,78 +127,94 @@ class AuthController extends ChangeNotifier {
         return false;
       }
 
-      if (cleanedUsername.isEmpty) {
-        error = 'Vui lòng nhập username';
+      if (AppValidators.username(cleanedUsername) != null) {
+        error = 'invalid-username';
         return false;
       }
-
-      final existed = await userRepository.isUsernameTaken(cleanedUsername);
-
-      if (existed) {
-        error = 'Username đã tồn tại';
-        return false;
-      }
+      await userRepository.checkUsernameSetup();
 
       final credential = await authRepository.register(
         email: cleanedEmail,
         password: password,
       );
 
-      user = credential.user;
+      newlyRegistered = credential.user;
+      final registered = newlyRegistered;
+      if (registered == null) return false;
 
-      if (user != null) {
-        try {
-          await user!.updateDisplayName(cleanedName);
-        } catch (_) {}
+      try {
+        await registered.updateDisplayName(cleanedName);
+      } catch (_) {}
 
-        final now = DateTime.now();
+      final now = DateTime.now();
 
-        await userRepository.createUserProfile(
-          UserModel(
-            uid: user!.uid,
-            name: cleanedName,
-            username: cleanedUsername,
-            email: cleanedEmail,
-            avatarUrl: '',
-            currency: 'VND',
-            language: 'vi',
-            themeMode: 'system',
-            currentStreak: 0,
-            bestStreak: 0,
-            createdAt: now,
-            lastActiveDate: now,
-            isOnline: true,
-            lastSeen: now,
-            chatBubbleTheme: 'default',
-            cameraTheme: 'classic_dark',
-            dateOfBirth: dateOfBirth,
-          ),
+      await userRepository.createUserProfile(
+        UserModel(
+          uid: registered.uid,
+          name: cleanedName,
+          username: cleanedUsername,
+          email: cleanedEmail,
+          avatarUrl: '',
+          currency: 'VND',
+          language: 'vi',
+          themeMode: 'system',
+          currentStreak: 0,
+          bestStreak: 0,
+          createdAt: now,
+          lastActiveDate: now,
+          isOnline: true,
+          lastSeen: now,
+          chatBubbleTheme: 'default',
+          cameraTheme: 'classic_dark',
+          dateOfBirth: dateOfBirth,
+        ),
+      );
+      user = registered;
+      localSettingsService.setActiveUser(registered.uid);
+      unawaited(NotificationService.instance.syncTokenForUser(registered.uid));
+
+      if (dateOfBirth != null) {
+        NotificationService.instance.scheduleBirthdayReminder(
+          dateOfBirth: dateOfBirth,
+          name: cleanedName,
+          language: 'vi',
         );
-        localSettingsService.setActiveUser(user!.uid);
-
-        if (dateOfBirth != null) {
-          NotificationService.instance.scheduleBirthdayReminder(
-            dateOfBirth: dateOfBirth,
-            name: cleanedName,
-            language: 'vi',
-          );
-        }
       }
 
       return true;
     } on FirebaseAuthException catch (e) {
-      debugPrint('FirebaseAuthException during register: ${e.code} - ${e.message}');
+      debugPrint(
+          'FirebaseAuthException during register: ${e.code} - ${e.message}');
       error = _firebaseErrorMessage(e, fallback: 'Đăng ký thất bại');
       return false;
     } on FirebaseException catch (e) {
+      if (e.code == 'username-taken' || e.code == 'permission-denied') {
+        try {
+          await newlyRegistered?.delete();
+        } on FirebaseAuthException {
+          await authRepository.logout();
+        }
+        error = e.code == 'username-taken' ? e.code : 'username-unavailable';
+        return false;
+      }
+      if (e.code == 'username-setup-pending') {
+        error = e.code;
+        return false;
+      }
+      if (e.code == 'unavailable' || e.code == 'deadline-exceeded') {
+        error = 'username-network-error';
+        return false;
+      }
       debugPrint('FirebaseException during register: ${e.code} - ${e.message}');
-      error = _firebaseErrorMessage(e, fallback: 'Lỗi lưu trữ dữ liệu tài khoản');
+      error =
+          _firebaseErrorMessage(e, fallback: 'Lỗi lưu trữ dữ liệu tài khoản');
       return false;
     } catch (e) {
       debugPrint('register error: $e');
       error = 'Đăng ký thất bại: $e';
       return false;
     } finally {
+      _registering = false;
       isLoading = false;
       notifyListeners();
     }
@@ -224,10 +246,12 @@ class AuthController extends ChangeNotifier {
       await authRepository.sendPasswordReset(email.trim());
       return true;
     } on FirebaseAuthException catch (e) {
-      error = _firebaseErrorMessage(e, fallback: 'Gửi email đặt lại mật khẩu thất bại');
+      error = _firebaseErrorMessage(e,
+          fallback: 'Gửi email đặt lại mật khẩu thất bại');
       return false;
     } on FirebaseException catch (e) {
-      error = _firebaseErrorMessage(e, fallback: 'Gửi email đặt lại mật khẩu thất bại');
+      error = _firebaseErrorMessage(e,
+          fallback: 'Gửi email đặt lại mật khẩu thất bại');
       return false;
     } catch (e) {
       debugPrint('sendResetPassword error: $e');
@@ -240,9 +264,9 @@ class AuthController extends ChangeNotifier {
   }
 
   String _firebaseErrorMessage(
-      dynamic e, {
-        required String fallback,
-      }) {
+    dynamic e, {
+    required String fallback,
+  }) {
     if (e is FirebaseAuthException) {
       switch (e.code) {
         case 'invalid-email':

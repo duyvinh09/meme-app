@@ -212,6 +212,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get username => 'Username';
 
   @override
+  String get usernameTaken =>
+      'This username is already in use. Please choose another.';
+
+  @override
+  String get usernameSaveFailed =>
+      'Could not save the username. Please try again.';
+
+  @override
+  String get usernameSetupPending =>
+      'Registration is temporarily unavailable while username setup is pending.';
+
+  @override
+  String get usernameNetworkError =>
+      'Could not reach the registration service. Check your connection and try again.';
+
+  @override
   String get usernameHint => 'Use 3-20 characters: lowercase, numbers, . or _';
 
   @override
@@ -3359,6 +3375,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unsavedChangesLabel => 'Unsaved';
+
+  @override
+  String get profileChangesSaved => 'Changes saved';
+
+  @override
+  String get discardProfileChangesTitle => 'Discard unsaved changes?';
+
+  @override
+  String get discardProfileChangesMessage => 'Your unsaved edits will be lost.';
+
+  @override
+  String get keepEditingProfile => 'Keep editing';
+
+  @override
+  String get discardProfileChanges => 'Discard changes';
 
   @override
   String get cropAvatarTitle => 'Crop Avatar';
