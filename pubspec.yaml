@@ -93,6 +93,17 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/icons/memeapp_icon2.png"
+  image_path: "assets/icons/memeapp_icon.png"
   adaptive_icon_background: "#79AFFF"
-  adaptive_icon_foreground: "assets/icons/memeapp_icon2.png"
+  adaptive_icon_foreground: "assets/icons/memeapp_icon.png"
+  remove_alpha_ios: true
+  web:
+    generate: true
+    image_path: "assets/icons/memeapp_icon.png"
+  windows:
+    generate: true
+    image_path: "assets/icons/memeapp_icon.png"
+    icon_size: 256
+  macos:
+    generate: true
+    image_path: "assets/icons/memeapp_icon.png"
