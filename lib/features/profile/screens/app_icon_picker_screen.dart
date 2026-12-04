@@ -102,7 +102,6 @@ class _AppIconPickerScreenState extends State<AppIconPickerScreen> {
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
     final textPrimary = AppColors.textPrimary(context);
-    final textSecondary = AppColors.textSecondary(context);
     final l10n = context.l10n;
 
     return Scaffold(
@@ -121,11 +120,6 @@ class _AppIconPickerScreenState extends State<AppIconPickerScreen> {
                       builder: (context, constraints) {
                         final width = constraints.maxWidth;
                         final isSmall = width < 370;
-                        final isTablet = width >= 600;
-                        final cols = isTablet ? 3 : 2;
-                        final aspectRatio =
-                            isTablet ? 0.9 : (isSmall ? 0.76 : 0.80);
-
                         return GridView.builder(
                           controller: _scrollController,
                           physics: const BouncingScrollPhysics(),
@@ -137,10 +131,12 @@ class _AppIconPickerScreenState extends State<AppIconPickerScreen> {
                           ),
                           gridDelegate:
                               SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: cols,
-                            crossAxisSpacing: 14,
-                            mainAxisSpacing: 14,
-                            childAspectRatio: aspectRatio,
+                            crossAxisCount: 3,
+                            crossAxisSpacing: 8,
+                            mainAxisSpacing: 8,
+                            mainAxisExtent: (isSmall ? 70 : 80) +
+                                MediaQuery.textScalerOf(context).scale(14) *
+                                    2.6,
                           ),
                           itemCount: AppIconService.availableIcons.length,
                           itemBuilder: (context, index) {
@@ -153,7 +149,6 @@ class _AppIconPickerScreenState extends State<AppIconPickerScreen> {
                               isDark: isDark,
                               isSmall: isSmall,
                               textPrimary: textPrimary,
-                              textSecondary: textSecondary,
                               onTap: () => _selectIcon(option),
                             );
                           },
@@ -218,7 +213,6 @@ class _IconGridCard extends StatelessWidget {
   final bool isDark;
   final bool isSmall;
   final Color textPrimary;
-  final Color textSecondary;
   final VoidCallback onTap;
 
   const _IconGridCard({
@@ -227,139 +221,81 @@ class _IconGridCard extends StatelessWidget {
     required this.isDark,
     this.isSmall = false,
     required this.textPrimary,
-    required this.textSecondary,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final iconBoxSize = isSmall ? 70.0 : 82.0;
+    final iconBoxSize = isSmall ? 50.0 : 60.0;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: EdgeInsets.symmetric(
-          horizontal: isSmall ? 10 : 14,
-          vertical: isSmall ? 12 : 16,
-        ),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1B1E2B) : AppColors.card(context),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color:
-                isSelected ? AppColors.primaryBlue : AppColors.border(context),
-            width: isSelected ? 2.2 : 1.1,
-          ),
-          boxShadow: [
-            if (isSelected)
-              BoxShadow(
-                color: AppColors.primaryBlue.withValues(alpha: 0.25),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Preview of Icon Image
-            Container(
-              width: iconBoxSize,
-              height: iconBoxSize,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.22),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: Image.asset(
-                  option.assetPath,
-                  fit: BoxFit.cover,
-                ),
-              ),
+    return Semantics(
+        selected: isSelected,
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 4,
+              vertical: 5,
             ),
-
-            const SizedBox(height: 14),
-
-            // Icon Name
-            Text(
-              option.getName(context),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: textPrimary,
-                letterSpacing: -0.2,
-              ),
-            ),
-
-            const SizedBox(height: 10),
-
-            // Active Badge / Radio Check
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 4,
-              ),
-              decoration: BoxDecoration(
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1B1E2B) : AppColors.card(context),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
                 color: isSelected
-                    ? AppColors.primaryBlue.withValues(alpha: 0.16)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-                border: Border.all(
-                  color: isSelected
-                      ? AppColors.primaryBlue
-                      : textSecondary.withValues(alpha: 0.25),
-                  width: isSelected ? 1.4 : 1.0,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (isSelected) ...[
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      size: 14,
-                      color: AppColors.primaryBlue,
-                    ),
-                    const SizedBox(width: 4),
-                  ],
-                  Text(
-                    isSelected ? l10n.appIconInUse : '',
-                    style: TextStyle(
-                      color: isSelected
-                          ? AppColors.primaryBlue
-                          : textSecondary.withValues(alpha: 0.6),
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  if (!isSelected)
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: textSecondary.withValues(alpha: 0.3),
-                      ),
-                    ),
-                ],
+                    ? AppColors.primaryBlue
+                    : AppColors.border(context),
+                width: isSelected ? 2.2 : 1.1,
               ),
             ),
-          ],
-        ),
-      ),
-    );
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Preview of Icon Image
+                Container(
+                  width: iconBoxSize,
+                  height: iconBoxSize,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.22),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Image.asset(
+                      option.assetPath,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 5),
+
+                // Icon Name
+                Text(
+                  option.getName(context).replaceFirst(
+                      RegExp(r'^meme\s+', caseSensitive: false), ''),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.2,
+                    fontWeight: FontWeight.w800,
+                    color: textPrimary,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ));
   }
 }

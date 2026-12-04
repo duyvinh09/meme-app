@@ -159,6 +159,12 @@ flutter gen-l10n
 flutter run
 ```
 
+### Bản đồ giao dịch trên Android
+
+Trong tệp `.env.json` ở thư mục gốc, đặt `GOOGLE_MAPS_API_KEY` thành khóa của dự án Google Cloud đã bật **Maps SDK for Android** và thanh toán. Giới hạn khóa cho ứng dụng Android `com.duyvinh09.memeapp` và SHA-1 của chứng chỉ ký bản đang chạy. Có thể lấy SHA-1 của bản debug bằng `.\gradlew.bat signingReport` trong thư mục `android`.
+
+Chạy lại `flutter run --dart-define-from-file=.env.json` sau khi đổi khóa để Gradle đưa giá trị mới vào Android Manifest. Tệp `.env.example.json` chỉ chứa trường mẫu.
+
 ---
 
 ## 📄 Bản quyền (License)

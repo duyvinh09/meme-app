@@ -127,7 +127,7 @@ class _StreakDetailSheetState extends State<StreakDetailSheet> {
     final quoteIndex = currentStreak % quotesList.length;
     final genZQuote = quotesList[quoteIndex];
 
-    final sheetBg = isDark ? const Color(0xFF141722) : AppColors.card(context);
+    final sheetBg = isDark ? AppColors.darkCard : AppColors.card(context);
     final textPrimary = AppColors.textPrimary(context);
     final textSecondary = AppColors.textSecondary(context);
 
@@ -585,6 +585,8 @@ class _StreakDetailSheetState extends State<StreakDetailSheet> {
                                         Opacity(
                                           opacity: isUnlocked ? 1.0 : 0.42,
                                           child: AvatarWithFrame(
+                                            accountId: user?.uid,
+                                            name: user?.name,
                                             avatarUrl: avatarUrl,
                                             frameId: frame.id,
                                             size: 52,

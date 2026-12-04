@@ -24,7 +24,7 @@ class _ReceiptScanningOverlayState extends State<ReceiptScanningOverlay>
   void initState() {
     super.initState();
     _controller = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 600));
+        vsync: this, duration: const Duration(milliseconds: 720));
   }
 
   @override
@@ -77,11 +77,11 @@ class _ReceiptScanningOverlayState extends State<ReceiptScanningOverlay>
                                           end: Alignment.bottomCenter,
                                           colors: [
                                     widget.accent.withValues(alpha: 0),
-                                    widget.accent.withValues(alpha: 0.04),
-                                    widget.accent.withValues(alpha: 0.10),
-                                    Colors.white.withValues(alpha: 0.18),
-                                    widget.accent.withValues(alpha: 0.10),
-                                    widget.accent.withValues(alpha: 0.04),
+                                    widget.accent.withValues(alpha: 0.03),
+                                    widget.accent.withValues(alpha: 0.075),
+                                    Colors.white.withValues(alpha: 0.13),
+                                    widget.accent.withValues(alpha: 0.075),
+                                    widget.accent.withValues(alpha: 0.03),
                                     widget.accent.withValues(alpha: 0)
                                   ],
                                           stops: const [

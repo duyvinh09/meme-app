@@ -135,13 +135,14 @@ class StreakCard extends StatelessWidget {
                     width: 1.0,
                   ),
                   boxShadow: [
-                    BoxShadow(
-                      color: theme.shadowColor.withValues(
-                        alpha: isDark ? 0.16 : 0.12,
+                    if (!isDark)
+                      BoxShadow(
+                        color: theme.shadowColor.withValues(
+                          alpha: isDark ? 0.16 : 0.12,
+                        ),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
                       ),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
-                    ),
                   ],
                 ),
               ),
@@ -180,20 +181,33 @@ class StreakCard extends StatelessWidget {
               child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  gradient: theme.gradient,
+                  gradient: isDark
+                      ? LinearGradient(
+                          begin: theme.gradient.begin,
+                          end: theme.gradient.end,
+                          stops: theme.gradient.stops,
+                          colors: [
+                            for (final color in theme.gradient.colors)
+                              Color.lerp(color, AppColors.darkCard, 0.12)!
+                          ],
+                        )
+                      : theme.gradient,
                   borderRadius: BorderRadius.circular(26),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.45),
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : Colors.white.withValues(alpha: 0.45),
                     width: 1.2,
                   ),
                   boxShadow: [
-                    BoxShadow(
-                      color: theme.shadowColor.withValues(
-                        alpha: isDark ? 0.32 : 0.24,
+                    if (!isDark)
+                      BoxShadow(
+                        color: theme.shadowColor.withValues(
+                          alpha: isDark ? 0.32 : 0.24,
+                        ),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
                       ),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
                   ],
                 ),
                 child: ClipRRect(

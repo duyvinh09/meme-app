@@ -22,6 +22,7 @@
   "update": "Cập nhật",
   "profile": "Cá nhân",
   "user": "Người dùng",
+  "dateJoinedLabel": "Ngày tham gia",
   "joined": "Tham gia: {date}",
   "@joined": {
     "placeholders": {
@@ -101,6 +102,10 @@
   "registerSubtitle": "Tạo hồ sơ để quản lý chi tiêu, lưu ảnh và kết nối với bạn bè.",
   "displayName": "Tên hiển thị",
   "username": "Username",
+  "usernameTaken": "Username này đã được sử dụng. Vui lòng chọn tên khác.",
+  "usernameSaveFailed": "Chưa thể lưu username. Vui lòng thử lại.",
+  "usernameSetupPending": "Đăng ký đang tạm dừng vì hệ thống username chưa được cấu hình xong.",
+  "usernameNetworkError": "Không thể kết nối dịch vụ đăng ký. Hãy kiểm tra mạng rồi thử lại.",
   "usernameHint": "Dùng 3-20 ký tự: chữ thường, số, dấu . hoặc _",
   "passwordHint": "Mật khẩu tối thiểu 6 ký tự",
   "currentBalance": "Số dư hiện tại",
@@ -147,8 +152,8 @@
   },
   "budgetGoal": "Mục tiêu",
   "usedAmount": "Đã dùng",
-  "deleteBudgetQuestion": "Xoá ngân sách?",
-  "deleteBudgetWarning": "Bạn có chắc muốn xoá chủ đề \"{name}\" không? Các giao dịch đã tạo trước đó vẫn giữ nguyên, chỉ xoá mục tiêu ngân sách này.",
+  "deleteBudgetQuestion": "Xóa ngân sách?",
+  "deleteBudgetWarning": "Xóa ngân sách «{name}»? Giao dịch vẫn được giữ.",
   "@deleteBudgetWarning": {
     "placeholders": {
       "name": {
@@ -947,7 +952,7 @@
   "categoryDeleteFailed": "Không thể xoá danh mục",
   "categoriesExpenseEmpty": "Chưa có danh mục chi tiêu tùy chỉnh. Chạm + để thêm.",
   "categoriesIncomeEmpty": "Chưa có danh mục thu nhập tùy chỉnh. Chạm + để thêm.",
-  "builtinCategoriesHeading": "Danh mục mặc định (không chỉnh sửa)",
+  "builtinCategoriesHeading": "Danh mục mặc định",
   "yourCategoriesHeading": "Danh mục của bạn",
   "editCustomCategory": "Sửa danh mục",
   "categoryUpdated": "Đã cập nhật danh mục",
@@ -1132,6 +1137,7 @@
     }
   },
   "closeFriendBadge": "Bạn thân",
+  "closeFriendUpdateFailed": "Chưa thể cập nhật trạng thái Bạn thân. Vui lòng thử lại.",
   "viewSentRequests": "Xem lời mời đã gửi",
   "sentRequestsTitle": "Lời mời đã gửi",
   "sentRequestsCount": "Đã gửi {count} lời mời",
@@ -1861,6 +1867,7 @@
   "photoCaption": "Tiêu đề ảnh (Caption)",
   "photoCaptionHint": "Thêm chữ hiển thị trên ảnh...",
   "photoCaptionSub": "Chữ hiển thị trực tiếp đè lên ảnh khoảnh khắc (hỗ trợ @tag)",
+  "aiAnalyzing": "Đang phân tích...",
   "expenseNote": "Ghi chú thu chi",
   "expenseNoteHint": "Ghi chú chi tiết cho sổ thu chi...",
   "expenseNoteSub": "Lưu vào sổ thu chi, không hiển thị đè lên ảnh",
@@ -2080,6 +2087,11 @@
     }
   },
   "unsavedChangesLabel": "Chưa lưu",
+  "profileChangesSaved": "Đã lưu thay đổi",
+  "discardProfileChangesTitle": "Bỏ thay đổi chưa lưu?",
+  "discardProfileChangesMessage": "Những thay đổi chưa lưu sẽ bị mất.",
+  "keepEditingProfile": "Tiếp tục chỉnh sửa",
+  "discardProfileChanges": "Bỏ thay đổi",
   "cropAvatarTitle": "Cắt ảnh đại diện",
   "tapToChangePhoto": "Chạm để đổi ảnh đại diện",
   "changePhoto": "Đổi ảnh",
@@ -2090,7 +2102,7 @@
   "usernameLabel": "Tên người dùng",
   "usernameReadOnlyHelper": "Tên người dùng định danh tài khoản của bạn.",
   "emailLabel": "Email đăng nhập",
-  "changeEmailAction": "Đổi email",
+  "changeEmailAction": "Sửa",
   "categoryPreviewTitle": "Xem trước danh mục",
   "categoryPreviewSubtitle": "Giao diện hiển thị thực tế trên ứng dụng",
   "totalCategoriesCount": "{count} danh mục",

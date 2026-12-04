@@ -39,7 +39,7 @@ android {
             } catch (_: Exception) {}
         }
     }
-    if (googleMapsApiKey.isEmpty()) {
+    if (googleMapsApiKey.isBlank()) {
         val envFile = rootProject.file("../.env.json")
         if (envFile.exists()) {
             try {
@@ -52,6 +52,10 @@ android {
             } catch (_: Exception) {}
         }
     }
+    if (googleMapsApiKey.isBlank()) {
+        googleMapsApiKey = providers.environmentVariable("GOOGLE_MAPS_API_KEY").orNull.orEmpty()
+    }
+    googleMapsApiKey = googleMapsApiKey.trim()
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).

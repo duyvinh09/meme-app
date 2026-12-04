@@ -177,24 +177,11 @@ class _ChangeEmailHeader extends StatelessWidget {
         _RoundBackButton(onTap: onBack),
         const SizedBox(width: 14),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.changeEmailTitle,
-                style: AppTextStyles.sectionTitle(context).copyWith(
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                l10n.changeEmailSubtitle,
-                style: AppTextStyles.caption(context).copyWith(
-                  height: 1.3,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+          child: Text(
+            l10n.changeEmailTitle,
+            style: AppTextStyles.sectionTitle(context).copyWith(
+              fontWeight: FontWeight.w900,
+            ),
           ),
         ),
       ],

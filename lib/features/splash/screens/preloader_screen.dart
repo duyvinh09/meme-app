@@ -132,9 +132,8 @@ class _PreloaderScreenState extends State<PreloaderScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final backgroundColor = isDark
-        ? const Color(0xFF090A0F)
-        : const Color(0xFFFFFFFF);
+    final backgroundColor =
+        isDark ? AppColors.darkBackground : const Color(0xFFFFFFFF);
 
     final overlayStyle = isDark
         ? SystemUiOverlayStyle.light.copyWith(
@@ -165,15 +164,17 @@ class _PreloaderScreenState extends State<PreloaderScreen>
                     height: 320,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          AppColors.primaryBlue.withValues(
-                            alpha: isDark ? 0.08 : 0.04,
-                          ),
-                          Colors.transparent,
-                        ],
-                        stops: const [0.0, 1.0],
-                      ),
+                      gradient: isDark
+                          ? null
+                          : RadialGradient(
+                              colors: [
+                                AppColors.primaryBlue.withValues(
+                                  alpha: isDark ? 0.08 : 0.04,
+                                ),
+                                Colors.transparent,
+                              ],
+                              stops: const [0.0, 1.0],
+                            ),
                     ),
                   ),
                 ),
@@ -182,7 +183,8 @@ class _PreloaderScreenState extends State<PreloaderScreen>
               // Center: meme_wordmark.png logo
               Center(
                 child: AnimatedBuilder(
-                  animation: Listenable.merge([_entranceController, _pulseController]),
+                  animation:
+                      Listenable.merge([_entranceController, _pulseController]),
                   builder: (context, child) {
                     final pulseScale = 1.0 + (_pulseController.value * 0.022);
                     return FadeTransition(
@@ -333,12 +335,15 @@ class _FacebookStyleLoadingIndicatorState
                     height: 2.5,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(2),
-                      gradient: const LinearGradient(
-                        colors: [
-                          Color(0xFF50ADFE),
-                          Color(0xFF8B7CFF),
-                        ],
-                      ),
+                      color: widget.isDark ? AppColors.primaryBlue : null,
+                      gradient: widget.isDark
+                          ? null
+                          : const LinearGradient(
+                              colors: [
+                                Color(0xFF50ADFE),
+                                Color(0xFF8B7CFF),
+                              ],
+                            ),
                     ),
                   ),
                 );

@@ -59,6 +59,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get user => 'Người dùng';
 
   @override
+  String get dateJoinedLabel => 'Ngày tham gia';
+
+  @override
   String joined(String date) {
     return 'Tham gia: $date';
   }
@@ -209,6 +212,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get username => 'Username';
 
   @override
+  String get usernameTaken =>
+      'Username này đã được sử dụng. Vui lòng chọn tên khác.';
+
+  @override
+  String get usernameSaveFailed => 'Chưa thể lưu username. Vui lòng thử lại.';
+
+  @override
+  String get usernameSetupPending =>
+      'Đăng ký đang tạm dừng vì hệ thống username chưa được cấu hình xong.';
+
+  @override
+  String get usernameNetworkError =>
+      'Không thể kết nối dịch vụ đăng ký. Hãy kiểm tra mạng rồi thử lại.';
+
+  @override
   String get usernameHint => 'Dùng 3-20 ký tự: chữ thường, số, dấu . hoặc _';
 
   @override
@@ -282,11 +300,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get usedAmount => 'Đã dùng';
 
   @override
-  String get deleteBudgetQuestion => 'Xoá ngân sách?';
+  String get deleteBudgetQuestion => 'Xóa ngân sách?';
 
   @override
   String deleteBudgetWarning(String name) {
-    return 'Bạn có chắc muốn xoá chủ đề \"$name\" không? Các giao dịch đã tạo trước đó vẫn giữ nguyên, chỉ xoá mục tiêu ngân sách này.';
+    return 'Xóa ngân sách «$name»? Giao dịch vẫn được giữ.';
   }
 
   @override
@@ -1550,7 +1568,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chưa có danh mục thu nhập tùy chỉnh. Chạm + để thêm.';
 
   @override
-  String get builtinCategoriesHeading => 'Danh mục mặc định (không chỉnh sửa)';
+  String get builtinCategoriesHeading => 'Danh mục mặc định';
 
   @override
   String get yourCategoriesHeading => 'Danh mục của bạn';
@@ -1900,6 +1918,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get closeFriendBadge => 'Bạn thân';
+
+  @override
+  String get closeFriendUpdateFailed =>
+      'Chưa thể cập nhật trạng thái Bạn thân. Vui lòng thử lại.';
 
   @override
   String get viewSentRequests => 'Xem lời mời đã gửi';
@@ -2907,6 +2929,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chữ hiển thị trực tiếp đè lên ảnh khoảnh khắc (hỗ trợ @tag)';
 
   @override
+  String get aiAnalyzing => 'Đang gợi ý…';
+
+  @override
   String get expenseNote => 'Ghi chú thu chi';
 
   @override
@@ -3339,6 +3364,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String get unsavedChangesLabel => 'Chưa lưu';
 
   @override
+  String get profileChangesSaved => 'Đã lưu thay đổi';
+
+  @override
+  String get discardProfileChangesTitle => 'Bỏ thay đổi chưa lưu?';
+
+  @override
+  String get discardProfileChangesMessage =>
+      'Những thay đổi chưa lưu sẽ bị mất.';
+
+  @override
+  String get keepEditingProfile => 'Tiếp tục chỉnh sửa';
+
+  @override
+  String get discardProfileChanges => 'Bỏ thay đổi';
+
+  @override
   String get cropAvatarTitle => 'Cắt ảnh đại diện';
 
   @override
@@ -3371,7 +3412,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get emailLabel => 'Email đăng nhập';
 
   @override
-  String get changeEmailAction => 'Đổi email';
+  String get changeEmailAction => 'Sửa';
 
   @override
   String get categoryPreviewTitle => 'Xem trước danh mục';
@@ -3673,7 +3714,4 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get memeStarRepoDescription =>
       'Ghé repo trên GitHub nhé. Nếu thích Meme, một ngôi sao của bạn sẽ là động lực lớn cho cả nhóm.';
-
-  @override
-  String get aiAnalyzing => 'Đang gợi ý…';
 }

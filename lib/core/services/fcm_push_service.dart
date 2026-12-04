@@ -249,72 +249,18 @@ class FcmPushService {
       );
 
       if (response.statusCode == 200) {
-        debugPrint(
-            'FCM push sent successfully to token: ${token.substring(0, 10)}...');
         return true;
       } else {
-        debugPrint(
-            'FCM push failed with status ${response.statusCode}: ${response.body}');
+        debugPrint('FCM push failed with status ${response.statusCode}.');
         return false;
       }
-    } catch (e) {
-      debugPrint('Error dispatching FCM HTTP v1: $e');
+    } catch (_) {
+      debugPrint('Error dispatching FCM HTTP v1.');
       return false;
     }
   }
 
   // --- Convenience Helper Methods with Bilingual Support ---
-
-  /// 1. Send Chat Notification
-  Future<void> sendChatMessageNotification({
-    required String senderId,
-    required String receiverId,
-    required String senderName,
-    String? senderAvatar,
-    required String messageText,
-    String type = 'text',
-    String? reactionEmoji,
-  }) async {
-    final bodyVi = _formatChatBodyVi(type, reactionEmoji, messageText);
-    final bodyEn = _formatChatBodyEn(type, reactionEmoji, messageText);
-
-    await sendLocalizedNotificationToUser(
-      targetUserId: receiverId,
-      titleVi: senderName,
-      titleEn: senderName,
-      bodyVi: bodyVi,
-      bodyEn: bodyEn,
-      channelId: 'chat_messages_channel_v4',
-      data: {
-        'type': 'chat',
-        'senderUid': senderId,
-        'senderName': senderName,
-        'senderAvatar': senderAvatar ?? '',
-      },
-    );
-  }
-
-  String _formatChatBodyVi(String type, String? reactionEmoji, String text) {
-    if (type == 'reaction') {
-      return 'Đã thả cảm xúc: ${reactionEmoji ?? "❤️"}';
-    } else if (type == 'post_reply') {
-      return 'Đã phản hồi bài viết: "$text"';
-    } else if (type == 'note_reply') {
-      return 'Đã phản hồi ghi chú của bạn: ${text.isNotEmpty ? text : (reactionEmoji ?? "❤️")}';
-    }
-    return text.isNotEmpty ? text : 'Đã gửi một tin nhắn';
-  }
-
-  String _formatChatBodyEn(String type, String? reactionEmoji, String text) {
-    if (type == 'reaction') {
-      return 'Reacted: ${reactionEmoji ?? "❤️"}';
-    } else if (type == 'post_reply') {
-      return 'Replied to post: "$text"';
-    } else if (type == 'note_reply') {
-      return 'Replied to your note: ${text.isNotEmpty ? text : (reactionEmoji ?? "❤️")}';
-    }
-    return text.isNotEmpty ? text : 'Sent a message';
-  }
 
   /// 2. Send Group Chat Notification
   Future<void> sendGroupChatMessageNotification({

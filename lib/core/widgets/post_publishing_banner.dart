@@ -8,7 +8,8 @@ class PostPublishingBannerHost extends StatefulWidget {
   const PostPublishingBannerHost({super.key});
 
   @override
-  State<PostPublishingBannerHost> createState() => _PostPublishingBannerHostState();
+  State<PostPublishingBannerHost> createState() =>
+      _PostPublishingBannerHostState();
 }
 
 class _PostPublishingBannerHostState extends State<PostPublishingBannerHost>
@@ -80,7 +81,7 @@ class _PostPublishingBannerHostState extends State<PostPublishingBannerHost>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final locale = Localizations.maybeLocaleOf(context);
     final isEn = locale?.languageCode.toLowerCase() == 'en';
-    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final isCollapsed = service.isNavbarCollapsed;
     final hasRightFab = service.hasRightFab;
 
@@ -89,64 +90,82 @@ class _PostPublishingBannerHostState extends State<PostPublishingBannerHost>
     // - Phía bên phải:
     //   + Nếu ở tab Trang chủ (index == 0): có nút FAB tròn (right 20, width 55) => bannerRight = 83.0 (để nằm giữa 2 nút)
     //   + Nếu ở tab khác (Thống kê, Bạn bè, Ví, Cá nhân): KHÔNG CÓ nút FAB => bannerRight = 16.0 (kéo dài đều sang phải đẹp mắt)
-    final bannerBottom = bottomInset + (isCollapsed ? 24.0 : 104.0);
+    final bannerBottom = bottomInset + 104.0;
     final bannerLeft = isCollapsed ? 74.0 : 16.0;
     final bannerRight = isCollapsed ? (hasRightFab ? 83.0 : 16.0) : 16.0;
     final bannerHeight = isCollapsed ? 52.0 : null;
 
-    return AnimatedPositioned(
-      duration: Duration(milliseconds: isCollapsed ? 280 : 240),
-      curve: isCollapsed ? Curves.easeInOutCubic : Curves.easeOutCubic,
-      left: bannerLeft,
-      right: bannerRight,
-      bottom: bannerBottom,
-      height: bannerHeight,
-      child: SlideTransition(
-        position: _slideAnimation,
-        child: FadeTransition(
-          opacity: _fadeAnimation,
-          child: Dismissible(
-            key: const Key('post_publishing_banner_dismissible'),
-            direction: DismissDirection.down,
-            onDismissed: (_) {
-              service.dismiss();
-            },
-            child: Material(
-              color: Colors.transparent,
-              child: Center(
-                child: Container(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(isCollapsed ? 25 : 26),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                      child: AnimatedContainer(
-                        duration: Duration(milliseconds: isCollapsed ? 280 : 240),
-                        curve: isCollapsed ? Curves.easeInOutCubic : Curves.easeOutCubic,
-                        decoration: BoxDecoration(
-                          // Popup trong suốt hơn với hiệu ứng frosted glass / blur
-                          color: isDark
-                              ? const Color(0xFF161922).withValues(alpha: 0.70)
-                              : const Color(0xFF141720).withValues(alpha: 0.66),
-                          borderRadius: BorderRadius.circular(isCollapsed ? 25 : 26),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: isDark ? 0.18 : 0.22),
-                            width: 1.1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.32),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
+    return ValueListenableBuilder<double>(
+      valueListenable: service.bannerDockProgress,
+      builder: (_, progress, child) => Positioned(
+        left: 0,
+        right: 0,
+        bottom: bannerBottom - progress * 80,
+        height: bannerHeight,
+        child: child!,
+      ),
+      child: AnimatedPadding(
+        duration: Duration(milliseconds: isCollapsed ? 280 : 240),
+        curve: isCollapsed ? Curves.easeInOutCubic : Curves.easeOutCubic,
+        padding: EdgeInsets.only(left: bannerLeft, right: bannerRight),
+        child: SlideTransition(
+          position: _slideAnimation,
+          child: FadeTransition(
+            opacity: _fadeAnimation,
+            child: Dismissible(
+              key: const Key('post_publishing_banner_dismissible'),
+              direction: DismissDirection.down,
+              onDismissed: (_) {
+                service.dismiss();
+              },
+              child: Material(
+                color: Colors.transparent,
+                child: Center(
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: ClipRRect(
+                      borderRadius:
+                          BorderRadius.circular(isCollapsed ? 25 : 26),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                        child: AnimatedContainer(
+                          duration:
+                              Duration(milliseconds: isCollapsed ? 280 : 240),
+                          curve: isCollapsed
+                              ? Curves.easeInOutCubic
+                              : Curves.easeOutCubic,
+                          decoration: BoxDecoration(
+                            // Popup trong suốt hơn với hiệu ứng frosted glass / blur
+                            color: isDark
+                                ? const Color(0xFF161922)
+                                    .withValues(alpha: 0.70)
+                                : const Color(0xFF141720)
+                                    .withValues(alpha: 0.66),
+                            borderRadius:
+                                BorderRadius.circular(isCollapsed ? 25 : 26),
+                            border: Border.all(
+                              color: Colors.white
+                                  .withValues(alpha: isDark ? 0.18 : 0.22),
+                              width: 1.1,
                             ),
-                          ],
-                        ),
-                        child: AnimatedSize(
-                          duration: Duration(milliseconds: isCollapsed ? 280 : 240),
-                          curve: isCollapsed ? Curves.easeInOutCubic : Curves.easeOutCubic,
-                          child: isCollapsed
-                              ? _buildCollapsedContent(service, isEn)
-                              : _buildExpandedContent(service, isEn),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.32),
+                                blurRadius: 16,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: AnimatedSize(
+                            duration:
+                                Duration(milliseconds: isCollapsed ? 280 : 240),
+                            curve: isCollapsed
+                                ? Curves.easeInOutCubic
+                                : Curves.easeOutCubic,
+                            child: isCollapsed
+                                ? _buildCollapsedContent(service, isEn)
+                                : _buildExpandedContent(service, isEn),
+                          ),
                         ),
                       ),
                     ),
@@ -536,9 +555,10 @@ class _PostPublishingBannerHostState extends State<PostPublishingBannerHost>
     },
   };
 
-  Widget _buildMediaThumbnailWithClip(PostPublishingService service, {bool isMini = false}) {
-    final displayFile = service.thumbnailFile ??
-        (!service.isVideo ? service.mediaFile : null);
+  Widget _buildMediaThumbnailWithClip(PostPublishingService service,
+      {bool isMini = false}) {
+    final displayFile =
+        service.thumbnailFile ?? (!service.isVideo ? service.mediaFile : null);
 
     final double size = isMini ? 34.0 : 42.0;
     final double radius = isMini ? 8.0 : 10.0;
@@ -576,14 +596,14 @@ class _PostPublishingBannerHostState extends State<PostPublishingBannerHost>
               fit: StackFit.expand,
               alignment: Alignment.center,
               children: [
-                if (displayFile != null && displayFile.existsSync())
+                if (displayFile != null)
                   Image.file(
                     displayFile,
                     width: size,
                     height: size,
                     fit: BoxFit.cover,
-                    cacheWidth: isMini ? 80 : 120,
-                    cacheHeight: isMini ? 80 : 120,
+                    cacheWidth: 120,
+                    cacheHeight: 120,
                     errorBuilder: (_, __, ___) =>
                         _buildFallbackThumbnail(service, isMini: isMini),
                   )
@@ -631,7 +651,8 @@ class _PostPublishingBannerHostState extends State<PostPublishingBannerHost>
     );
   }
 
-  Widget _buildFallbackThumbnail(PostPublishingService service, {bool isMini = false}) {
+  Widget _buildFallbackThumbnail(PostPublishingService service,
+      {bool isMini = false}) {
     final double size = isMini ? 34.0 : 42.0;
 
     if (service.isVideo) {
@@ -657,7 +678,8 @@ class _PostPublishingBannerHostState extends State<PostPublishingBannerHost>
           catColor = Color(int.parse(cleaned, radix: 16));
         } catch (_) {}
       }
-    } else if (service.category != null && service.category!.trim().isNotEmpty) {
+    } else if (service.category != null &&
+        service.category!.trim().isNotEmpty) {
       final meta = _defaultCategoryMeta[service.category!.trim()];
       if (meta != null && meta['color'] is Color) {
         catColor = meta['color'] as Color;
@@ -668,7 +690,8 @@ class _PostPublishingBannerHostState extends State<PostPublishingBannerHost>
     if (service.categoryIconCodePoint != null &&
         service.categoryIconCodePoint! > 0) {
       catIcon = AppIconRegistry.fromCodePoint(service.categoryIconCodePoint!);
-    } else if (service.category != null && service.category!.trim().isNotEmpty) {
+    } else if (service.category != null &&
+        service.category!.trim().isNotEmpty) {
       final meta = _defaultCategoryMeta[service.category!.trim()];
       if (meta != null && meta['icon'] is IconData) {
         catIcon = meta['icon'] as IconData;

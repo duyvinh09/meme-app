@@ -317,6 +317,7 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen>
 
     showModalBottomSheet<void>(
       context: context,
+      useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) {
@@ -448,12 +449,10 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen>
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
                 child: _CategoriesHeader(
                   title: context.l10n.manageCategories,
-                  totalCount: currentTotalCount,
                   onBack: () {
                     HapticFeedback.lightImpact();
                     Navigator.pop(context);
                   },
-                  onAdd: _showAddSheet,
                 ),
               ),
               const SizedBox(height: 14),
@@ -600,15 +599,11 @@ class _ManageCategoriesScreenState extends State<ManageCategoriesScreen>
 
 class _CategoriesHeader extends StatelessWidget {
   final String title;
-  final int totalCount;
   final VoidCallback onBack;
-  final VoidCallback onAdd;
 
   const _CategoriesHeader({
     required this.title,
-    required this.totalCount,
     required this.onBack,
-    required this.onAdd,
   });
 
   @override
@@ -621,64 +616,14 @@ class _CategoriesHeader extends StatelessWidget {
         ),
         const SizedBox(width: 14),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.pageTitle(context).copyWith(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                context.l10n.totalCategoriesCount(totalCount),
-                style: AppTextStyles.caption(context).copyWith(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary(context),
-                ),
-              ),
-            ],
-          ),
-        ),
-        InkWell(
-          onTap: () {
-            HapticFeedback.lightImpact();
-            onAdd();
-          },
-          borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: AppColors.card(context),
-              borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-              border: Border.all(
-                color: AppColors.border(context),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.add_rounded,
-                  size: 18,
-                  color: AppColors.primaryBlue,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  context.l10n.addCustomCategory,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.primaryBlue,
-                  ),
-                ),
-              ],
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.pageTitle(context).copyWith(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.3,
             ),
           ),
         ),
@@ -1086,63 +1031,113 @@ class _CategoryListPane extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: filteredBuiltins.map((i) {
-              final label = builtinLabels[i];
-              final icon = builtinIcons[i];
-              final color = builtinColors[i];
-
-              return Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.card(context),
-                  borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-                  border: Border.all(
-                    color: AppColors.border(context),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: AppColors.isDark(context) ? 0.12 : 0.03,
-                      ),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: color.withValues(alpha: 0.15),
-                      ),
-                      child: Icon(
-                        icon,
-                        size: 15,
-                        color: color,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      label,
-                      style: AppTextStyles.caption(context).copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const spacing = 6.0;
+              const horizontalPadding = 6.0;
+              const iconSize = 28.0;
+              const iconGap = 4.0;
+              final textStyle = AppTextStyles.caption(context).copyWith(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
               );
-            }).toList(),
+              final painter = TextPainter(
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+                maxLines: 1,
+              );
+              var longestLabel = 0.0;
+              for (final label in builtinLabels) {
+                painter.text = TextSpan(text: label, style: textStyle);
+                painter.layout();
+                if (painter.width > longestLabel) longestLabel = painter.width;
+              }
+              painter.dispose();
+
+              final available = constraints.maxWidth;
+              final minimumLabelWidth =
+                  longestLabel + horizontalPadding * 2 + 2;
+              // Keep the usual three-column layout when there is room for a
+              // readable label, even if a long translation needs ellipsis.
+              final tileMinimum =
+                  96 * MediaQuery.textScalerOf(context).scale(1);
+              final columnMinimum = minimumLabelWidth < tileMinimum
+                  ? minimumLabelWidth
+                  : tileMinimum;
+              final columns =
+                  ((available + spacing) / (columnMinimum + spacing))
+                      .floor()
+                      .clamp(1, 3);
+              final tileWidth = (available - spacing * (columns - 1)) / columns;
+              final inline =
+                  tileWidth >= minimumLabelWidth + iconSize + iconGap;
+
+              return Wrap(
+                spacing: spacing,
+                runSpacing: 8,
+                children: filteredBuiltins.map((i) {
+                  final label = builtinLabels[i];
+                  final color = builtinColors[i];
+                  final badge = Container(
+                    width: iconSize,
+                    height: iconSize,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: color.withValues(alpha: 0.15),
+                    ),
+                    child: Icon(builtinIcons[i], size: 15, color: color),
+                  );
+                  final title = Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: inline ? TextAlign.start : TextAlign.center,
+                    style: textStyle,
+                  );
+
+                  return Tooltip(
+                    message: label,
+                    excludeFromSemantics: true,
+                    child: Container(
+                      width: tileWidth,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: horizontalPadding,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.card(context),
+                        borderRadius:
+                            BorderRadius.circular(AppSizes.radiusPill),
+                        border: Border.all(color: AppColors.border(context)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(
+                              alpha: AppColors.isDark(context) ? 0.12 : 0.03,
+                            ),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: inline
+                          ? Row(children: [
+                              badge,
+                              const SizedBox(width: iconGap),
+                              Expanded(child: title),
+                            ])
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                badge,
+                                const SizedBox(height: iconGap),
+                                title,
+                              ],
+                            ),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
           ),
           const SizedBox(height: 20),
         ],
@@ -1607,6 +1602,43 @@ class _AddCategorySheetState extends State<_AddCategorySheet> {
         ? _nameController.text.trim()
         : context.l10n.categoryNameHint;
 
+    final header = Container(
+        decoration: BoxDecoration(
+          color: AppColors.card(context),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        ),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Handle
+            Center(
+              child: Container(
+                width: 44,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: AppColors.border(context),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Title
+            Text(
+              isEditing
+                  ? context.l10n.editCustomCategory
+                  : context.l10n.addCustomCategory,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.pageTitle(context).copyWith(
+                fontSize: 21,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+        ));
+
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: () => FocusScope.of(context).unfocus(),
@@ -1634,414 +1666,399 @@ class _AddCategorySheetState extends State<_AddCategorySheet> {
               ),
             ],
           ),
-          child: SingleChildScrollView(
+          child: CustomScrollView(
+            shrinkWrap: true,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Handle
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: AppColors.border(context),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Title
-                Text(
-                  isEditing
-                      ? context.l10n.editCustomCategory
-                      : context.l10n.addCustomCategory,
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.pageTitle(context).copyWith(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // LIVE CATEGORY CARD PREVIEW
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        _pickedColor.withValues(
-                          alpha: AppColors.isDark(context) ? 0.22 : 0.12,
-                        ),
-                        _pickedColor.withValues(
-                          alpha: AppColors.isDark(context) ? 0.08 : 0.03,
-                        ),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(
-                      color: _pickedColor.withValues(alpha: 0.30),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _pickedColor.withValues(alpha: 0.22),
-                          border: Border.all(
-                            color: _pickedColor,
-                            width: 2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: _pickedColor.withValues(alpha: 0.25),
-                              blurRadius: 12,
+            slivers: [
+              if (isEditing)
+                SliverToBoxAdapter(child: header)
+              else
+                PinnedHeaderSliver(child: header),
+              SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+                  sliver: SliverList.list(children: [
+                    // LIVE CATEGORY CARD PREVIEW
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            _pickedColor.withValues(
+                              alpha: AppColors.isDark(context) ? 0.22 : 0.12,
+                            ),
+                            _pickedColor.withValues(
+                              alpha: AppColors.isDark(context) ? 0.08 : 0.03,
                             ),
                           ],
                         ),
-                        child: Icon(
-                          _pickedIcon,
-                          color: _pickedColor,
-                          size: 26,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: _pickedColor.withValues(alpha: 0.30),
                         ),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              displayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.body(context).copyWith(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              _draftType == 'expense'
-                                  ? context.l10n.expense
-                                  : context.l10n.income,
-                              style: AppTextStyles.caption(context).copyWith(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: _pickedColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.card(context),
-                          borderRadius:
-                              BorderRadius.circular(AppSizes.radiusPill),
-                          border: Border.all(
-                            color: _pickedColor.withValues(alpha: 0.30),
-                          ),
-                        ),
-                        child: Text(
-                          context.l10n.categoryPreviewTitle,
-                          style: TextStyle(
-                            color: _pickedColor,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // NAME INPUT
-                Text(
-                  context.l10n.displayNameLabel,
-                  style: AppTextStyles.caption(context).copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.surface(context),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: _nameFocusNode.hasFocus
-                          ? _pickedColor
-                          : AppColors.innerBorder(context),
-                      width: _nameFocusNode.hasFocus ? 1.4 : 1.0,
-                    ),
-                  ),
-                  child: TextField(
-                    controller: _nameController,
-                    focusNode: _nameFocusNode,
-                    maxLength: 50,
-                    cursorColor: _pickedColor,
-                    style: AppTextStyles.body(context).copyWith(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: context.l10n.categoryNameHint,
-                      counterText: '',
-                      prefixIcon: Icon(
-                        Icons.edit_note_rounded,
-                        color: _nameFocusNode.hasFocus
-                            ? _pickedColor
-                            : AppColors.textSecondary(context),
-                      ),
-                      suffixIcon: _nameController.text.isNotEmpty
-                          ? GestureDetector(
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                _nameController.clear();
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.all(10),
-                                child: Icon(
-                                  Icons.cancel_rounded,
-                                  color: AppColors.textSecondary(context),
-                                  size: 18,
-                                ),
-                              ),
-                            )
-                          : null,
-                      hintStyle: AppTextStyles.bodySecondary(context).copyWith(
-                        fontSize: 14,
-                        color: AppColors.textSecondary(context)
-                            .withValues(alpha: 0.65),
-                      ),
-                      filled: false,
-                      fillColor: Colors.transparent,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      disabledBorder: InputBorder.none,
-                      errorBorder: InputBorder.none,
-                      focusedErrorBorder: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 13,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // TYPE SELECTOR
-                Text(
-                  context.l10n.categoryTypeLabel,
-                  style: AppTextStyles.caption(context).copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface(context),
-                    borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-                    border: Border.all(
-                      color: AppColors.innerBorder(context),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      _SheetTypeOption(
-                        selected: _draftType == 'expense',
-                        label: context.l10n.expense,
-                        icon: Icons.north_east_rounded,
-                        color: AppColors.expense,
-                        onTap: () => _setDraftType('expense'),
-                      ),
-                      _SheetTypeOption(
-                        selected: _draftType == 'income',
-                        label: context.l10n.income,
-                        icon: Icons.south_west_rounded,
-                        color: AppColors.income,
-                        onTap: () => _setDraftType('income'),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // ICON PICKER GRID
-                Text(
-                  context.l10n.categoryIconLabel,
-                  style: AppTextStyles.caption(context).copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface(context),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: AppColors.innerBorder(context),
-                    ),
-                  ),
-                  child: GridView.builder(
-                    itemCount: widget.iconOptions.length,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 6,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                    ),
-                    itemBuilder: (context, i) {
-                      final icon = widget.iconOptions[i];
-                      final selected = icon.codePoint == _pickedIcon.codePoint;
-
-                      return Material(
-                        color: selected
-                            ? _pickedColor.withValues(alpha: 0.22)
-                            : AppColors.card(context),
-                        borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() {
-                              _pickedIcon = icon;
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(14),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: selected
-                                    ? _pickedColor
-                                    : Colors.transparent,
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Icon(
-                              icon,
-                              color: selected
-                                  ? _pickedColor
-                                  : AppColors.textSecondary(context),
-                              size: 22,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // COLOR PALETTE (6 columns x 2 rows = 12 colors, perfectly balanced!)
-                Text(
-                  context.l10n.categoryColorLabel,
-                  style: AppTextStyles.caption(context).copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface(context),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: AppColors.innerBorder(context),
-                    ),
-                  ),
-                  child: GridView.builder(
-                    itemCount: widget.colorOptions.length,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 6,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      childAspectRatio: 1.0,
-                    ),
-                    itemBuilder: (context, i) {
-                      final c = widget.colorOptions[i];
-                      final selected = c.toARGB32() == _pickedColor.toARGB32();
-
-                      return GestureDetector(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          setState(() {
-                            _pickedColor = c;
-                          });
-                        },
-                        child: Center(
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            width: 40,
-                            height: 40,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 52,
+                            height: 52,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: c,
+                              color: _pickedColor.withValues(alpha: 0.22),
                               border: Border.all(
-                                color: selected
-                                    ? Colors.white
-                                    : Colors.transparent,
-                                width: 2.8,
+                                color: _pickedColor,
+                                width: 2,
                               ),
-                              boxShadow: selected
-                                  ? [
-                                      BoxShadow(
-                                        color: c.withValues(alpha: 0.45),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ]
-                                  : null,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: _pickedColor.withValues(alpha: 0.25),
+                                  blurRadius: 12,
+                                ),
+                              ],
                             ),
-                            child: selected
-                                ? const Icon(
-                                    Icons.check_rounded,
-                                    color: Colors.white,
-                                    size: 20,
-                                  )
-                                : null,
+                            child: Icon(
+                              _pickedIcon,
+                              color: _pickedColor,
+                              size: 26,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.body(context).copyWith(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  _draftType == 'expense'
+                                      ? context.l10n.expense
+                                      : context.l10n.income,
+                                  style:
+                                      AppTextStyles.caption(context).copyWith(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _pickedColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.card(context),
+                              borderRadius:
+                                  BorderRadius.circular(AppSizes.radiusPill),
+                              border: Border.all(
+                                color: _pickedColor.withValues(alpha: 0.30),
+                              ),
+                            ),
+                            child: Text(
+                              context.l10n.categoryPreviewTitle,
+                              style: TextStyle(
+                                color: _pickedColor,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // NAME INPUT
+                    Text(
+                      context.l10n.displayNameLabel,
+                      style: AppTextStyles.caption(context).copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.surface(context),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: _nameFocusNode.hasFocus
+                              ? _pickedColor
+                              : AppColors.innerBorder(context),
+                          width: _nameFocusNode.hasFocus ? 1.4 : 1.0,
+                        ),
+                      ),
+                      child: TextField(
+                        controller: _nameController,
+                        focusNode: _nameFocusNode,
+                        maxLength: 50,
+                        cursorColor: _pickedColor,
+                        style: AppTextStyles.body(context).copyWith(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: context.l10n.categoryNameHint,
+                          counterText: '',
+                          prefixIcon: Icon(
+                            Icons.edit_note_rounded,
+                            color: _nameFocusNode.hasFocus
+                                ? _pickedColor
+                                : AppColors.textSecondary(context),
+                          ),
+                          suffixIcon: _nameController.text.isNotEmpty
+                              ? GestureDetector(
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    _nameController.clear();
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(10),
+                                    child: Icon(
+                                      Icons.cancel_rounded,
+                                      color: AppColors.textSecondary(context),
+                                      size: 18,
+                                    ),
+                                  ),
+                                )
+                              : null,
+                          hintStyle:
+                              AppTextStyles.bodySecondary(context).copyWith(
+                            fontSize: 14,
+                            color: AppColors.textSecondary(context)
+                                .withValues(alpha: 0.65),
+                          ),
+                          filled: false,
+                          fillColor: Colors.transparent,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          focusedErrorBorder: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 13,
                           ),
                         ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 22),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
 
-                // SUBMIT BUTTON
-                CustomButton(
-                  height: 52,
-                  borderRadius: AppSizes.radiusPill,
-                  text: context.l10n.saveCategory,
-                  backgroundColor: _pickedColor,
-                  foregroundColor: AppColors.foregroundOnAccent(_pickedColor),
-                  onPressedAsync: _saveEnabled ? _save : null,
-                ),
-              ],
-            ),
+                    // TYPE SELECTOR
+                    Text(
+                      context.l10n.categoryTypeLabel,
+                      style: AppTextStyles.caption(context).copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface(context),
+                        borderRadius:
+                            BorderRadius.circular(AppSizes.radiusPill),
+                        border: Border.all(
+                          color: AppColors.innerBorder(context),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          _SheetTypeOption(
+                            selected: _draftType == 'expense',
+                            label: context.l10n.expense,
+                            icon: Icons.north_east_rounded,
+                            color: AppColors.expense,
+                            onTap: () => _setDraftType('expense'),
+                          ),
+                          _SheetTypeOption(
+                            selected: _draftType == 'income',
+                            label: context.l10n.income,
+                            icon: Icons.south_west_rounded,
+                            color: AppColors.income,
+                            onTap: () => _setDraftType('income'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // ICON PICKER GRID
+                    Text(
+                      context.l10n.categoryIconLabel,
+                      style: AppTextStyles.caption(context).copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface(context),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: AppColors.innerBorder(context),
+                        ),
+                      ),
+                      child: GridView.builder(
+                        itemCount: widget.iconOptions.length,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 6,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                        ),
+                        itemBuilder: (context, i) {
+                          final icon = widget.iconOptions[i];
+                          final selected =
+                              icon.codePoint == _pickedIcon.codePoint;
+
+                          return Material(
+                            color: selected
+                                ? _pickedColor.withValues(alpha: 0.22)
+                                : AppColors.card(context),
+                            borderRadius: BorderRadius.circular(14),
+                            child: InkWell(
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() {
+                                  _pickedIcon = icon;
+                                });
+                              },
+                              borderRadius: BorderRadius.circular(14),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: selected
+                                        ? _pickedColor
+                                        : Colors.transparent,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: Icon(
+                                  icon,
+                                  color: selected
+                                      ? _pickedColor
+                                      : AppColors.textSecondary(context),
+                                  size: 22,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // COLOR PALETTE (6 columns x 2 rows = 12 colors, perfectly balanced!)
+                    Text(
+                      context.l10n.categoryColorLabel,
+                      style: AppTextStyles.caption(context).copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface(context),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: AppColors.innerBorder(context),
+                        ),
+                      ),
+                      child: GridView.builder(
+                        itemCount: widget.colorOptions.length,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 6,
+                          mainAxisSpacing: 10,
+                          crossAxisSpacing: 10,
+                          childAspectRatio: 1.0,
+                        ),
+                        itemBuilder: (context, i) {
+                          final c = widget.colorOptions[i];
+                          final selected =
+                              c.toARGB32() == _pickedColor.toARGB32();
+
+                          return GestureDetector(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() {
+                                _pickedColor = c;
+                              });
+                            },
+                            child: Center(
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 160),
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: c,
+                                  border: Border.all(
+                                    color: selected
+                                        ? Colors.white
+                                        : Colors.transparent,
+                                    width: 2.8,
+                                  ),
+                                  boxShadow: selected
+                                      ? [
+                                          BoxShadow(
+                                            color: c.withValues(alpha: 0.45),
+                                            blurRadius: 10,
+                                            offset: const Offset(0, 3),
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                                child: selected
+                                    ? const Icon(
+                                        Icons.check_rounded,
+                                        color: Colors.white,
+                                        size: 20,
+                                      )
+                                    : null,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+
+                    // SUBMIT BUTTON
+                    CustomButton(
+                      height: 52,
+                      borderRadius: AppSizes.radiusPill,
+                      text: context.l10n.saveCategory,
+                      backgroundColor: _pickedColor,
+                      foregroundColor:
+                          AppColors.foregroundOnAccent(_pickedColor),
+                      onPressedAsync: _saveEnabled ? _save : null,
+                    ),
+                  ])),
+            ],
           ),
         ),
       ),

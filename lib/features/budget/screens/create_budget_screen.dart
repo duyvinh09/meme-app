@@ -9,11 +9,9 @@ import '../../../core/constants/app_icon_registry.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_text_styles.dart';
 import '../../../core/extensions/localization_extension.dart';
-import '../../../core/utils/budget_name_localizer.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/money_input_formatter.dart';
 import '../../../core/widgets/custom_button.dart';
-import '../../../core/widgets/custom_text_field.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../../profile/controllers/user_category_controller.dart';
@@ -107,11 +105,6 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
     super.dispose();
   }
 
-  String get displayName {
-    final text = nameController.text.trim();
-    return text.isEmpty ? context.l10n.budgetNamePreview : text;
-  }
-
   double _parseMoneyInput({
     required String raw,
     required String currency,
@@ -123,94 +116,22 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
     return double.tryParse(cleaned) ?? 0;
   }
 
-  String displayAmount(BuildContext context) {
-    final currency = context.watch<ProfileController>().currency;
-    final raw = amountController.text.trim();
-
-    if (raw.isEmpty) {
-      return AppCurrencyFormatter.formatFromVnd(
-        amountVnd: 0,
-        currency: currency,
-      );
-    }
-
-    final inputAmount = _parseMoneyInput(
-      raw: raw,
-      currency: currency,
-    );
-
-    final amountVnd = AppCurrencyFormatter.toVnd(
-      inputAmount: inputAmount,
-      currency: currency,
-    );
-
-    return AppCurrencyFormatter.formatFromVnd(
-      amountVnd: amountVnd,
-      currency: currency,
-    );
-  }
-
-  String get displayPeriodText {
-    if (period == 'custom') {
-      final s =
-          '${startDate.day.toString().padLeft(2, '0')}/${startDate.month.toString().padLeft(2, '0')}';
-      final e =
-          '${endDate.day.toString().padLeft(2, '0')}/${endDate.month.toString().padLeft(2, '0')}';
-      return '$s - $e';
-    }
-
-    switch (period) {
-      case 'daily':
-        return context.l10n.daily;
-      case 'weekly':
-        return context.l10n.weekly;
-      case 'biweekly':
-        return context.l10n.biweekly;
-      case 'monthly':
-        return context.l10n.monthly;
-      case 'yearly':
-        return context.l10n.yearly;
-      default:
-        return context.l10n.monthly;
-    }
-  }
-
-  String get displayTypeText {
-    if (budgetType == 'total') {
-      return context.l10n.total;
-    }
-    if (selectedCategoryKey != null && selectedCategoryKey!.isNotEmpty) {
-      return '${context.l10n.category}: ${BudgetNameLocalizer.display(context, selectedCategoryKey!)}';
-    }
-    return context.l10n.category;
-  }
-
   String _periodDescription(String p) {
     final isEn = Localizations.localeOf(context).languageCode == 'en';
     switch (p) {
       case 'daily':
-        return isEn
-            ? 'Resets at 00:00 every day'
-            : 'Làm mới vào 00:00 mỗi ngày';
+        return isEn ? 'Resets at midnight' : 'Làm mới lúc 0 giờ';
       case 'weekly':
-        return isEn
-            ? 'Monday to Sunday every week'
-            : 'Thứ Hai đến Chủ Nhật hàng tuần';
+        return isEn ? 'Mon – Sun' : 'Thứ Hai – Chủ Nhật';
       case 'biweekly':
-        return isEn ? 'Repeats every 14 days' : 'Chu kỳ lặp lại mỗi 14 ngày';
+        return isEn ? 'Every 14 days' : 'Mỗi 14 ngày';
       case 'yearly':
-        return isEn
-            ? 'From Jan 1st to Dec 31st each year'
-            : 'Từ 01/01 đến 31/12 hàng năm';
+        return isEn ? 'Jan 1 – Dec 31' : '01/01 – 31/12';
       case 'custom':
-        return isEn
-            ? 'Fixed period between chosen dates'
-            : 'Khoảng ngày cố định được chọn';
+        return isEn ? 'Selected date range' : 'Theo ngày đã chọn';
       case 'monthly':
       default:
-        return isEn
-            ? 'From 1st to the last day of each month'
-            : 'Từ ngày 1 đến ngày cuối cùng của tháng';
+        return isEn ? 'Day 1 – month end' : 'Ngày 1 – cuối tháng';
     }
   }
 
@@ -360,7 +281,13 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
         ? NumberFormat('#,##0.##', 'en_US')
         : NumberFormat.decimalPattern('vi_VN');
     setState(() {
-      amountController.text = formatter.format(amount);
+      final total =
+          _parseMoneyInput(raw: amountController.text, currency: currency) +
+              amount;
+      if (total >= (currency == 'USD' ? 10000000 : 1000000000000)) return;
+      final text = formatter.format(total);
+      amountController.value = TextEditingValue(
+          text: text, selection: TextSelection.collapsed(offset: text.length));
     });
   }
 
@@ -468,6 +395,12 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
     final isEn = Localizations.localeOf(context).languageCode == 'en';
     final categories = _buildCategoryOptions(context);
     final currency = context.watch<ProfileController>().currency;
+    final cardEnd = Color.lerp(selectedColor,
+        AppColors.isDark(context) ? Colors.black : Colors.white, .35)!;
+    final ink =
+        Color.lerp(selectedColor, cardEnd, .5)!.computeLuminance() > .179
+            ? Colors.black87
+            : Colors.white;
 
     return Scaffold(
       backgroundColor: AppColors.background(context),
@@ -486,97 +419,145 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
-                  // 1. Live Hero Card Preview
-                  _HeroBudgetCardPreview(
-                    color: selectedColor,
-                    icon: selectedIcon,
-                    title: displayName,
-                    amount: displayAmount(context),
-                    periodText: displayPeriodText,
-                    typeText: displayTypeText,
-                    currency: currency,
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // 2. Budget Limit Amount Section
-                  _SectionHeader(
-                    icon: Icons.payments_rounded,
-                    title: context.l10n.budgetAmountLabel,
-                    badgeText: isEn ? 'Target' : 'Hạn mức',
-                    accentColor: selectedColor,
-                  ),
-                  const SizedBox(height: 10),
-                  _AmountInputCard(
-                    controller: amountController,
-                    focusNode: amountFocusNode,
-                    selectedColor: selectedColor,
-                    currency: currency,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: 10),
-                  _QuickAmountPresets(
-                    currency: currency,
-                    selectedColor: selectedColor,
-                    onSelectAmount: (val) => _applyPresetAmount(val, currency),
-                  ),
-
-                  const SizedBox(height: 22),
-
-                  // 3. Budget Scope / Type Section
-                  _SectionHeader(
-                    icon: Icons.layers_rounded,
-                    title: context.l10n.budgetType,
-                    accentColor: selectedColor,
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _BudgetTypeOptionCard(
-                          title: context.l10n.category,
-                          subtitle: isEn
-                              ? 'Specific spending wallet'
-                              : 'Giới hạn theo từng danh mục',
-                          icon: Icons.folder_special_rounded,
-                          selected: budgetType == 'category',
-                          selectedColor: selectedColor,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() {
-                              budgetType = 'category';
-                              if (categories.isNotEmpty &&
-                                  selectedCategoryKey == null) {
-                                _onCategorySelected(categories.first);
-                              }
-                            });
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _BudgetTypeOptionCard(
-                          title: context.l10n.total,
-                          subtitle: isEn
-                              ? 'All categories combined'
-                              : 'Toàn bộ khoản chi tiêu',
-                          icon: Icons.public_rounded,
-                          selected: budgetType == 'total',
-                          selectedColor: selectedColor,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() {
-                              budgetType = 'total';
-                              selectedCategoryKey = null;
-                              if (nameController.text.isEmpty) {
-                                nameController.text =
-                                    isEn ? 'Total Expenses' : 'Tổng chi tiêu';
-                              }
-                            });
-                          },
-                        ),
-                      ),
-                    ],
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(24),
+                        gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [selectedColor, cardEnd])),
+                    child: Stack(children: [
+                      Positioned(
+                          right: -15,
+                          bottom: -25,
+                          child: ExcludeSemantics(
+                              child: Icon(selectedIcon,
+                                  size: 140,
+                                  color: Colors.white.withValues(alpha: .12)))),
+                      Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color:
+                                          Colors.white.withValues(alpha: .22),
+                                      border:
+                                          Border.all(color: Colors.white38)),
+                                  child:
+                                      Icon(selectedIcon, color: ink, size: 22)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                  flex: 3,
+                                  child: _CardField(
+                                      controller: nameController,
+                                      hint: context.l10n.budgetNamePreview,
+                                      ink: ink,
+                                      onChanged: (_) => setState(() {}))),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                  flex: 2,
+                                  child: _BudgetCardMenu(
+                                    ink: ink,
+                                    icon: Icons.repeat_rounded,
+                                    iconSize: 14,
+                                    value: period,
+                                    label: periodOptions
+                                        .firstWhere(
+                                            (option) => option.value == period)
+                                        .label,
+                                    choices: {
+                                      for (final option in periodOptions)
+                                        option.value: option.label
+                                    },
+                                    onSelected: (value) =>
+                                        setState(() => period = value),
+                                  )),
+                            ]),
+                            const SizedBox(height: 4),
+                            Align(
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  _periodDescription(period),
+                                  textAlign: TextAlign.end,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: ink,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600),
+                                )),
+                            const SizedBox(height: 24),
+                            Text(context.l10n.budgetAmountLabel,
+                                style: TextStyle(
+                                    color: ink,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12)),
+                            Row(children: [
+                              Flexible(
+                                  child: IntrinsicWidth(
+                                      child: _CardField(
+                                          controller: amountController,
+                                          focusNode: amountFocusNode,
+                                          currency: currency,
+                                          hint: '0',
+                                          ink: ink,
+                                          onChanged: (_) => setState(() {})))),
+                              const SizedBox(width: 4),
+                              Text(AppCurrencyFormatter.symbol(currency),
+                                  style: TextStyle(
+                                      color: ink,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 20))
+                            ]),
+                            const SizedBox(height: 8),
+                            Row(children: [
+                              Expanded(
+                                  flex: 2,
+                                  child: _QuickAmountPresets(
+                                    currency: currency,
+                                    onSelectAmount: (value) =>
+                                        _applyPresetAmount(value, currency),
+                                  )),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                  child: _BudgetCardMenu(
+                                ink: ink,
+                                icon: Icons.arrow_drop_down,
+                                value: budgetType,
+                                label: budgetType == 'total'
+                                    ? context.l10n.total
+                                    : (isEn ? 'By category' : 'Theo mục'),
+                                choices: {
+                                  'category': context.l10n.category,
+                                  'total': context.l10n.total
+                                },
+                                onSelected: (value) {
+                                  setState(() {
+                                    budgetType = value;
+                                    if (value == 'category') {
+                                      if (categories.isNotEmpty &&
+                                          selectedCategoryKey == null) {
+                                        _onCategorySelected(categories.first);
+                                      }
+                                    } else {
+                                      selectedCategoryKey = null;
+                                      if (nameController.text.isEmpty) {
+                                        nameController.text = isEn
+                                            ? 'Total Expenses'
+                                            : 'Tổng chi tiêu';
+                                      }
+                                    }
+                                  });
+                                },
+                              )),
+                            ]),
+                          ]),
+                    ]),
                   ),
 
                   if (budgetType == 'category') ...[
@@ -587,49 +568,6 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
                       onSelected: _onCategorySelected,
                     ),
                   ],
-
-                  const SizedBox(height: 22),
-
-                  // 4. Budget Name Field
-                  _SectionHeader(
-                    icon: Icons.label_important_rounded,
-                    title: context.l10n.budgetNameLabel,
-                    accentColor: selectedColor,
-                  ),
-                  const SizedBox(height: 10),
-                  CustomTextField(
-                    controller: nameController,
-                    hintText: context.l10n.budgetNameHint,
-                    textInputAction: TextInputAction.done,
-                    prefixIcon: Icons.drive_file_rename_outline_rounded,
-                    onChanged: (_) => setState(() {}),
-                  ),
-
-                  const SizedBox(height: 22),
-
-                  // 5. Repeat Period & Timeline
-                  _SectionHeader(
-                    icon: Icons.schedule_rounded,
-                    title: context.l10n.period,
-                    accentColor: selectedColor,
-                  ),
-                  const SizedBox(height: 10),
-                  _PeriodGridSelector(
-                    periodOptions: periodOptions,
-                    selectedPeriod: period,
-                    selectedColor: selectedColor,
-                    onSelected: (val) {
-                      HapticFeedback.selectionClick();
-                      setState(() {
-                        period = val;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  _CycleInfoBanner(
-                    description: _periodDescription(period),
-                    color: selectedColor,
-                  ),
 
                   if (period == 'custom') ...[
                     const SizedBox(height: 14),
@@ -705,7 +643,7 @@ class _CreateBudgetTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = AppColors.isDark(context);
+    const backButtonWidth = 48.0;
 
     return Container(
       height: 56,
@@ -721,251 +659,40 @@ class _CreateBudgetTopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          InkWell(
-            onTap: () {
-              HapticFeedback.lightImpact();
-              onCancel();
-            },
-            borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.black.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-                border: Border.all(
-                  color: AppColors.innerBorder(context),
-                ),
+          SizedBox(
+            width: backButtonWidth,
+            child: Center(
+                child: IconButton(
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(backButtonWidth),
+                backgroundColor: AppColors.card(context),
+                shape: CircleBorder(
+                    side: BorderSide(color: AppColors.border(context))),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: 13,
-                    color: AppColors.textPrimary(context),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    context.l10n.cancelLabel,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary(context),
-                    ),
-                  ),
-                ],
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              icon: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: 20,
+                color: AppColors.textPrimary(context),
               ),
-            ),
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                onCancel();
+              },
+            )),
           ),
-          const Spacer(),
-          Text(
+          Expanded(
+              child: Text(
             context.l10n.addBudget,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AppTextStyles.pageTitle(context).copyWith(
               fontSize: 17,
               fontWeight: FontWeight.w900,
             ),
-          ),
-          const Spacer(),
-          const SizedBox(width: 60), // Optical balance for back button
-        ],
-      ),
-    );
-  }
-}
-
-class _HeroBudgetCardPreview extends StatelessWidget {
-  final Color color;
-  final IconData icon;
-  final String title;
-  final String amount;
-  final String periodText;
-  final String typeText;
-  final String currency;
-
-  const _HeroBudgetCardPreview({
-    required this.color,
-    required this.icon,
-    required this.title,
-    required this.amount,
-    required this.periodText,
-    required this.typeText,
-    required this.currency,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = AppColors.isDark(context);
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeInOut,
-      height: 170,
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(
-          colors: [
-            color,
-            Color.lerp(color, isDark ? Colors.black : Colors.white, 0.35) ??
-                color,
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.35),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          // Subtle card pattern watermark
-          Positioned(
-            right: -15,
-            bottom: -25,
-            child: Icon(
-              icon,
-              size: 140,
-              color: Colors.white.withValues(alpha: 0.12),
-            ),
-          ),
-
-          // Content
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // Top Row: Badges & Icon
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.22),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.40),
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Icon(
-                      icon,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                typeText,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.repeat_rounded,
-                          size: 12,
-                          color: Colors.white,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          periodText,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-
-              // Bottom Row: Limit Amount Display
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.l10n.budgetLimitLegend,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    amount,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.5,
-                      height: 1.1,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+          )),
+          const SizedBox(width: backButtonWidth),
         ],
       ),
     );
@@ -975,13 +702,11 @@ class _HeroBudgetCardPreview extends StatelessWidget {
 class _SectionHeader extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String? badgeText;
   final Color accentColor;
 
   const _SectionHeader({
     required this.icon,
     required this.title,
-    this.badgeText,
     required this.accentColor,
   });
 
@@ -1010,108 +735,212 @@ class _SectionHeader extends StatelessWidget {
             fontWeight: FontWeight.w800,
           ),
         ),
-        if (badgeText != null) ...[
-          const SizedBox(width: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              badgeText!,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                color: accentColor,
-              ),
-            ),
-          ),
-        ],
       ],
     );
   }
 }
 
-class _AmountInputCard extends StatelessWidget {
+class _CardField extends StatelessWidget {
+  const _CardField(
+      {required this.controller,
+      required this.hint,
+      required this.ink,
+      required this.onChanged,
+      this.currency,
+      this.focusNode});
   final TextEditingController controller;
-  final FocusNode focusNode;
-  final Color selectedColor;
-  final String currency;
-  final ValueChanged<String>? onChanged;
-
-  const _AmountInputCard({
-    required this.controller,
-    required this.focusNode,
-    required this.selectedColor,
-    required this.currency,
-    this.onChanged,
-  });
+  final String hint;
+  final Color ink;
+  final ValueChanged<String> onChanged;
+  final String? currency;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: focusNode.hasFocus ? selectedColor : AppColors.border(context),
-          width: focusNode.hasFocus ? 1.5 : 1,
-        ),
-      ),
-      child: TextField(
+    final amount = currency != null;
+    final style = TextStyle(
+        color: ink, fontSize: amount ? 27 : 16.5, fontWeight: FontWeight.w900);
+    return TextField(
         controller: controller,
         focusNode: focusNode,
         onChanged: onChanged,
-        keyboardType: TextInputType.numberWithOptions(
-          decimal: currency == 'USD',
-        ),
-        textAlign: TextAlign.center,
-        cursorColor: selectedColor,
-        inputFormatters: [
-          MoneyInputFormatter(
-            allowDecimal: currency == 'USD',
-            maxDigits: currency == 'USD' ? 7 : 12,
-          ),
-        ],
-        style: TextStyle(
-          color: AppColors.textPrimary(context),
-          fontSize: 30,
-          fontWeight: FontWeight.w900,
-          letterSpacing: -0.5,
-        ),
+        cursorColor: ink,
+        style: style,
+        keyboardType: amount
+            ? TextInputType.numberWithOptions(decimal: currency == 'USD')
+            : TextInputType.text,
+        inputFormatters: amount
+            ? [
+                MoneyInputFormatter(
+                    allowDecimal: currency == 'USD',
+                    maxDigits: currency == 'USD' ? 7 : 12)
+              ]
+            : null,
+        textInputAction: amount ? TextInputAction.done : TextInputAction.next,
         decoration: InputDecoration(
-          hintText: AppCurrencyFormatter.formatInputHint(currency),
-          hintStyle: TextStyle(
-            color: AppColors.textSecondary(context).withValues(alpha: 0.35),
-            fontSize: 28,
-            fontWeight: FontWeight.w800,
-          ),
-          suffixIcon: Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(
-              widthFactor: 1.0,
+            isCollapsed: true,
+            hintText: hint,
+            hintStyle: style,
+            filled: false,
+            contentPadding: EdgeInsets.zero,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none));
+  }
+}
+
+class _BudgetCardMenu extends StatelessWidget {
+  const _BudgetCardMenu({
+    required this.ink,
+    required this.icon,
+    this.iconSize = 24,
+    required this.value,
+    required this.label,
+    required this.choices,
+    required this.onSelected,
+  });
+
+  final Color ink;
+  final IconData icon;
+  final double iconSize;
+  final String value;
+  final String label;
+  final Map<String, String> choices;
+  final ValueChanged<String> onSelected;
+
+  static const _radius = 12.0;
+
+  Future<void> _open(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
+    final button = context.findRenderObject()! as RenderBox;
+    final anchor =
+        button.localToGlobal(Offset.zero, ancestor: overlay) & button.size;
+    final media = MediaQuery.of(context);
+    final available = media.padding
+        .deflateRect(
+          media.viewInsets.deflateRect(Offset.zero & overlay.size),
+        )
+        .deflate(8);
+    final style = DefaultTextStyle.of(context).style.copyWith(
+          color: AppColors.textPrimary(context),
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        );
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: media.textScaler,
+      maxLines: 1,
+    );
+    var labelWidth = 0.0;
+    var labelHeight = 0.0;
+    for (final label in choices.values) {
+      painter.text = TextSpan(text: label, style: style);
+      painter.layout();
+      if (painter.width > labelWidth) labelWidth = painter.width;
+      if (painter.height > labelHeight) labelHeight = painter.height;
+    }
+    painter.dispose();
+    const verticalPadding = 4.0;
+    final width = (labelWidth.ceilToDouble() + 46).clamp(0.0, available.width);
+    final rowHeight = (labelHeight + 12).clamp(44.0, double.infinity);
+    final menuHeight = choices.length * rowHeight + 2 * verticalPadding;
+    if (available.height <= 0 || width == 0) return;
+    final left =
+        (anchor.right - width).clamp(available.left, available.right - width);
+    final below = available.bottom - anchor.bottom;
+    final above = anchor.top - available.top;
+    final visibleHeight = menuHeight.clamp(0.0, available.height);
+    final preferredTop = below >= menuHeight || below >= above
+        ? anchor.bottom
+        : anchor.top - visibleHeight;
+    final top =
+        preferredTop.clamp(available.top, available.bottom - visibleHeight);
+
+    final selected = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromSize(
+        Rect.fromLTWH(left, top, width, 0),
+        overlay.size,
+      ),
+      constraints: BoxConstraints(
+        minWidth: width,
+        maxWidth: width,
+        maxHeight: available.height,
+      ),
+      menuPadding: const EdgeInsets.symmetric(vertical: verticalPadding),
+      color: AppColors.card(context).withValues(alpha: .96),
+      surfaceTintColor: Colors.transparent,
+      elevation: 4,
+      shape:
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(_radius)),
+      clipBehavior: Clip.antiAlias,
+      items: [
+        for (final choice in choices.entries)
+          PopupMenuItem(
+            value: choice.key,
+            height: rowHeight,
+            padding: EdgeInsets.zero,
+            child: Semantics(
+              selected: choice.key == value,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: selectedColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  AppCurrencyFormatter.symbol(currency),
-                  style: TextStyle(
-                    color: selectedColor,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
+                height: rowHeight,
+                color: choice.key == value
+                    ? AppColors.primaryBlue.withValues(alpha: .14)
+                    : null,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(children: [
+                  Expanded(
+                      child: Text(choice.value,
+                          style: style,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                      width: 16,
+                      child: choice.key == value
+                          ? const Icon(Icons.check_rounded,
+                              size: 16, color: AppColors.primaryBlueDark)
+                          : null),
+                ]),
               ),
             ),
           ),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 14,
+      ],
+    );
+    if (!context.mounted || selected == null) return;
+    HapticFeedback.selectionClick();
+    onSelected(selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(_radius);
+    return Material(
+      color: AppColors.surface(context).withValues(alpha: .30),
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(
+            color: AppColors.innerBorder(context).withValues(alpha: .45)),
+      ),
+      child: InkWell(
+        borderRadius: radius,
+        onTap: () => _open(context),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(children: [
+              Expanded(
+                  child: Text(label,
+                      style: TextStyle(
+                          color: ink,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis)),
+              Icon(icon, size: iconSize, color: ink),
+            ]),
           ),
         ),
       ),
@@ -1121,20 +950,18 @@ class _AmountInputCard extends StatelessWidget {
 
 class _QuickAmountPresets extends StatelessWidget {
   final String currency;
-  final Color selectedColor;
   final ValueChanged<double> onSelectAmount;
 
   const _QuickAmountPresets({
     required this.currency,
-    required this.selectedColor,
     required this.onSelectAmount,
   });
 
   @override
   Widget build(BuildContext context) {
     final presets = currency == 'USD'
-        ? [50.0, 100.0, 200.0, 500.0, 1000.0]
-        : [500000.0, 1000000.0, 2000000.0, 5000000.0, 10000000.0];
+        ? [50.0, 100.0, 200.0, 500.0]
+        : [500000.0, 1000000.0, 2000000.0, 5000000.0];
 
     String formatPreset(double val) {
       if (currency == 'USD') {
@@ -1146,18 +973,18 @@ class _QuickAmountPresets extends StatelessWidget {
       return '${(val / 1000).toInt()}k';
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: presets.map((amount) {
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: InkWell(
+    return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 4,
+          children: presets.map((amount) {
+            return InkWell(
               onTap: () => onSelectAmount(amount),
               borderRadius: BorderRadius.circular(AppSizes.radiusPill),
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
                 decoration: BoxDecoration(
                   color: AppColors.surface(context),
                   borderRadius: BorderRadius.circular(AppSizes.radiusPill),
@@ -1168,11 +995,8 @@ class _QuickAmountPresets extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.add_rounded,
-                      size: 12,
-                      color: selectedColor,
-                    ),
+                    Icon(Icons.add_rounded,
+                        size: 12, color: AppColors.textPrimary(context)),
                     const SizedBox(width: 3),
                     Text(
                       formatPreset(amount),
@@ -1185,105 +1009,9 @@ class _QuickAmountPresets extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-}
-
-class _BudgetTypeOptionCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final bool selected;
-  final Color selectedColor;
-  final VoidCallback onTap;
-
-  const _BudgetTypeOptionCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.selected,
-    required this.selectedColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: selected
-              ? selectedColor.withValues(alpha: 0.12)
-              : AppColors.card(context),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: selected ? selectedColor : AppColors.border(context),
-            width: selected ? 1.8 : 1,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color:
-                        selected ? selectedColor : AppColors.surface(context),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 17,
-                    color: selected
-                        ? Colors.white
-                        : AppColors.textSecondary(context),
-                  ),
-                ),
-                const Spacer(),
-                if (selected)
-                  Icon(
-                    Icons.check_circle_rounded,
-                    color: selectedColor,
-                    size: 18,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              style: TextStyle(
-                color: selected
-                    ? (AppColors.isDark(context) ? Colors.white : selectedColor)
-                    : AppColors.textPrimary(context),
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: AppColors.textSecondary(context),
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                height: 1.2,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+            );
+          }).toList(),
+        ));
   }
 }
 
@@ -1323,185 +1051,79 @@ class _CategoryGridSelector extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: categories.map((cat) {
-              final isSelected = selectedKey != null &&
-                  (selectedKey == cat.key ||
-                      selectedKey!.toLowerCase() == cat.key.toLowerCase());
+          LayoutBuilder(
+              builder: (context, constraints) => Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: categories.map((cat) {
+                      final isSelected = selectedKey != null &&
+                          (selectedKey == cat.key ||
+                              selectedKey!.toLowerCase() ==
+                                  cat.key.toLowerCase());
 
-              return InkWell(
-                onTap: () => onSelected(cat),
-                borderRadius: BorderRadius.circular(12),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? cat.color.withValues(alpha: 0.18)
-                        : AppColors.surface(context),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isSelected
-                          ? cat.color
-                          : AppColors.innerBorder(context),
-                      width: isSelected ? 1.6 : 1,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        cat.icon,
-                        size: 15,
-                        color: isSelected
-                            ? cat.color
-                            : AppColors.textSecondary(context),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        cat.displayName,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight:
-                              isSelected ? FontWeight.w800 : FontWeight.w600,
-                          color: isSelected
-                              ? (AppColors.isDark(context)
-                                  ? Colors.white
-                                  : cat.color)
-                              : AppColors.textPrimary(context),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PeriodGridSelector extends StatelessWidget {
-  final List<_PeriodOption> periodOptions;
-  final String selectedPeriod;
-  final Color selectedColor;
-  final ValueChanged<String> onSelected;
-
-  const _PeriodGridSelector({
-    required this.periodOptions,
-    required this.selectedPeriod,
-    required this.selectedColor,
-    required this.onSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GridView.builder(
-      itemCount: periodOptions.length,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 2.2,
-      ),
-      itemBuilder: (context, index) {
-        final item = periodOptions[index];
-        final selected = selectedPeriod == item.value;
-
-        return InkWell(
-          onTap: () => onSelected(item.value),
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            decoration: BoxDecoration(
-              color: selected
-                  ? selectedColor.withValues(alpha: 0.14)
-                  : AppColors.card(context),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: selected ? selectedColor : AppColors.border(context),
-                width: selected ? 1.6 : 1,
-              ),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  item.icon,
-                  color: selected
-                      ? selectedColor
-                      : AppColors.textSecondary(context),
-                  size: 16,
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  item.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: selected
-                        ? (AppColors.isDark(context)
-                            ? Colors.white
-                            : selectedColor)
-                        : AppColors.textPrimary(context),
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _CycleInfoBanner extends StatelessWidget {
-  final String description;
-  final Color color;
-
-  const _CycleInfoBanner({
-    required this.description,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: color.withValues(alpha: 0.20),
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.info_outline_rounded,
-            size: 15,
-            color: color,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              description,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary(context),
-              ),
-            ),
-          ),
+                      return Semantics(
+                          label: cat.displayName,
+                          selected: isSelected,
+                          button: true,
+                          child: InkWell(
+                            onTap: () => onSelected(cat),
+                            borderRadius: BorderRadius.circular(12),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              width: (constraints.maxWidth - 16) / 3,
+                              height:
+                                  (MediaQuery.textScalerOf(context).scale(12) +
+                                          16)
+                                      .clamp(44.0, double.infinity),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 5),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? cat.color.withValues(alpha: 0.18)
+                                    : AppColors.surface(context),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? cat.color
+                                      : AppColors.innerBorder(context),
+                                  width: isSelected ? 1.6 : 1,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    cat.icon,
+                                    size: 15,
+                                    color: isSelected
+                                        ? cat.color
+                                        : AppColors.textSecondary(context),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                      child: ExcludeSemantics(
+                                          child: Text(
+                                    cat.displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      color: isSelected
+                                          ? (AppColors.isDark(context)
+                                              ? Colors.white
+                                              : cat.color)
+                                          : AppColors.textPrimary(context),
+                                    ),
+                                  ))),
+                                ],
+                              ),
+                            ),
+                          ));
+                    }).toList(),
+                  )),
         ],
       ),
     );

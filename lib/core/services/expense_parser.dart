@@ -87,7 +87,7 @@ class ExpenseParser {
     final lower = raw.toLowerCase();
 
     // 1. Parse Amount, Currency, and Matched money span
-    final amountResult = _parseAmount(lower, defaultCurrency);
+    final amountResult = _parseExpenseAmounts(lower, defaultCurrency);
     final double amount = amountResult.amount;
     final String currency = amountResult.currency;
     final bool hasAmount = amountResult.hasAmount;
@@ -130,6 +130,30 @@ class ExpenseParser {
       hasCategory: hasCategory,
       originalTranscript: raw,
     );
+  }
+
+  static final _itemSeparator = RegExp(
+    r'\s+(?:và|rồi|and)\s+|[;!?]\s*|[.,]\s+(?!\d)|\s+(?=(?:mua|trả|chi|ăn|đổ|uống)\s)',
+  );
+
+  static _AmountParseResult _parseExpenseAmounts(
+      String text, String defaultCurrency) {
+    final clauses = text.split(_itemSeparator);
+    if (clauses.length > 1) {
+      final amounts = clauses
+          .where((clause) => clause.isNotEmpty)
+          .map((clause) => _parseAmount(clause, defaultCurrency))
+          .where((item) => item.hasAmount)
+          .toList();
+      if (amounts.length > 1 &&
+          amounts.every((item) => item.currency == amounts.first.currency)) {
+        return _AmountParseResult(
+            amount: amounts.fold<double>(0, (sum, item) => sum + item.amount),
+            currency: amounts.first.currency,
+            hasAmount: true);
+      }
+    }
+    return _parseAmount(text, defaultCurrency);
   }
 
   static _AmountParseResult _parseAmount(String text, String defaultCurrency) {

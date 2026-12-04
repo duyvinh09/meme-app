@@ -14,7 +14,6 @@ import '../../../core/routes/route_names.dart';
 import '../../../core/services/local_settings_service.dart';
 import '../../../core/services/sound_effect_service.dart';
 import '../../../core/utils/app_toast.dart';
-import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/budget_name_localizer.dart';
 import '../../../data/models/chat_bubble_theme.dart';
 import '../../../data/models/chat_message_model.dart';
@@ -24,7 +23,7 @@ import '../../../data/repositories/chat_repository.dart';
 import '../../../data/repositories/transaction_repository.dart';
 import '../../../data/repositories/user_repository.dart';
 import '../../auth/controllers/auth_controller.dart';
-import '../../feed/controllers/feed_controller.dart';
+import '../../home/screens/moment_viewer_screen.dart';
 import '../../profile/screens/group_detail_screen.dart';
 import '../../profile/widgets/avatar_with_frame.dart';
 import '../controllers/chat_controller.dart';
@@ -36,6 +35,62 @@ import '../widgets/message_reactions_detail_sheet.dart';
 import '../widgets/nearby_place_bottom_sheet.dart';
 import '../widgets/mute_chat_sheet.dart';
 import '../widgets/typing_indicator_widget.dart';
+
+Future<void> openGroupChatMoment(
+  BuildContext context,
+  ChatMessageModel message, {
+  required TransactionRepository repository,
+  required String groupId,
+}) async {
+  final id = message.postId?.trim() ?? '';
+  final en = Localizations.localeOf(context).languageCode == 'en';
+  final uid = context.read<AuthController>().user?.uid;
+  if (id.isEmpty || id.contains('/')) {
+    AppToast.show(
+        context,
+        en
+            ? 'The message has no valid moment ID.'
+            : 'Tin nhắn thiếu mã khoảnh khắc hợp lệ.');
+    return;
+  }
+  try {
+    final tx = uid == null
+        ? null
+        : await repository.fetchSharedMoment(
+            postId: id,
+            viewerId: uid,
+            groupId: groupId,
+            ownerId: message.postOwnerId ??
+                (message.isSystem && message.senderId != 'system'
+                    ? message.senderId
+                    : null),
+          );
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    if (tx == null || context.read<AuthController>().user?.uid != uid) {
+      AppToast.show(
+          context,
+          en
+              ? 'This moment was deleted or you cannot view it.'
+              : 'Khoảnh khắc đã bị xóa hoặc bạn không có quyền xem.');
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<bool>(
+      builder: (_) => MomentViewerScreen(transactions: [tx], initialIndex: 0),
+    ));
+  } on FirebaseException catch (error) {
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    final denied = error.code == 'permission-denied';
+    AppToast.show(
+        context,
+        denied
+            ? (en
+                ? 'You cannot view this moment.'
+                : 'Bạn không có quyền xem khoảnh khắc này.')
+            : (en
+                ? 'Could not load the moment. Try again.'
+                : 'Chưa tải được khoảnh khắc. Hãy thử lại.'));
+  }
+}
 
 class GroupChatConversationScreen extends StatefulWidget {
   final String groupId;
@@ -191,7 +246,8 @@ class GroupChatConversationScreen extends StatefulWidget {
       if (createMatch != null) {
         return '${createMatch.group(1)} created group "${createMatch.group(2)}"';
       }
-      if (cleanText == 'Nhóm chi tiêu đã được tạo' || cleanText == 'Nhóm đã được tạo') {
+      if (cleanText == 'Nhóm chi tiêu đã được tạo' ||
+          cleanText == 'Nhóm đã được tạo') {
         return 'Group was created';
       }
     } else {
@@ -368,7 +424,8 @@ class MentionTextEditingController extends TextEditingController {
 class _GroupChatConversationScreenState
     extends State<GroupChatConversationScreen>
     with WidgetsBindingObserver, RouteAware {
-  final MentionTextEditingController _textController = MentionTextEditingController();
+  final MentionTextEditingController _textController =
+      MentionTextEditingController();
   final ScrollController _scrollController = ScrollController();
   final FocusNode _textFocusNode = FocusNode();
   final ChatRepository _chatRepo = ChatRepository();
@@ -405,8 +462,7 @@ class _GroupChatConversationScreenState
       ValueNotifier<_MentionPopupState>(const _MentionPopupState());
 
   final TransactionRepository _txRepo = TransactionRepository();
-  final Map<String, TransactionModel?> _resolvedExpensePosts = {};
-  final Set<String> _resolvingExpenseIds = {};
+  bool _openingMoment = false;
 
   Stream<List<Map<String, dynamic>>>? _activeFriendsStream;
   List<Map<String, dynamic>> _lastActiveFriends = [];
@@ -416,10 +472,38 @@ class _GroupChatConversationScreenState
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _membershipSub;
 
   static const List<String> emojiList = [
-    '🤣', '🥺', '😱', '🔥', '❤️', '👏', '😍', '🎉',
-    '😎', '💯', '👀', '💀', '😭', '🤯', '🥳', '✨',
-    '👍', '🙏', '🥰', '🤩', '💩', '🤑', '🤫', '🥱',
-    '🫶', '🚀', '💖', '🙈', '🤤', '😈', '💤', '🍕',
+    '🤣',
+    '🥺',
+    '😱',
+    '🔥',
+    '❤️',
+    '👏',
+    '😍',
+    '🎉',
+    '😎',
+    '💯',
+    '👀',
+    '💀',
+    '😭',
+    '🤯',
+    '🥳',
+    '✨',
+    '👍',
+    '🙏',
+    '🥰',
+    '🤩',
+    '💩',
+    '🤑',
+    '🤫',
+    '🥱',
+    '🫶',
+    '🚀',
+    '💖',
+    '🙈',
+    '🤤',
+    '😈',
+    '💤',
+    '🍕',
   ];
 
   @override
@@ -467,7 +551,9 @@ class _GroupChatConversationScreenState
         _currentPostAuthor = widget.initialPostAuthor;
         _memberCache[widget.initialPostAuthor!.uid] = widget.initialPostAuthor!;
       } else {
-        _userRepo.getUserProfile(widget.initialPostReply!.userId).then((author) {
+        _userRepo
+            .getUserProfile(widget.initialPostReply!.userId)
+            .then((author) {
           if (author != null && mounted) {
             setState(() {
               _currentPostAuthor = author;
@@ -479,7 +565,9 @@ class _GroupChatConversationScreenState
     }
 
     // Load unsent draft if available
-    final draft = context.read<LocalSettingsService>().getDraft('group_${widget.groupId}');
+    final draft = context
+        .read<LocalSettingsService>()
+        .getDraft('group_${widget.groupId}');
     if (draft != null && draft.isNotEmpty) {
       _textController.text = draft;
       _textController.selection = TextSelection.fromPosition(
@@ -507,7 +595,10 @@ class _GroupChatConversationScreenState
     List<String> participants = widget.memberUids ?? [];
     if (participants.isEmpty) {
       try {
-        final doc = await FirebaseFirestore.instance.collection('chats').doc(widget.groupId).get();
+        final doc = await FirebaseFirestore.instance
+            .collection('chats')
+            .doc(widget.groupId)
+            .get();
         if (doc.exists && doc.data() != null) {
           final list = doc.data()!['participants'] as List<dynamic>?;
           if (list != null) {
@@ -560,7 +651,9 @@ class _GroupChatConversationScreenState
       if (isValidPrefix && hasNoSpace) {
         final q = query.toLowerCase();
         final current = _mentionNotifier.value;
-        if (!current.show || current.query != q || current.startIndex != lastAtIndex) {
+        if (!current.show ||
+            current.query != q ||
+            current.startIndex != lastAtIndex) {
           _mentionNotifier.value = _MentionPopupState(
             show: true,
             query: q,
@@ -580,16 +673,22 @@ class _GroupChatConversationScreenState
     final mentionState = _mentionNotifier.value;
     final text = _textController.text;
     final selection = _textController.selection;
-    final cursorPosition = selection.baseOffset >= 0 ? selection.baseOffset : text.length;
+    final cursorPosition =
+        selection.baseOffset >= 0 ? selection.baseOffset : text.length;
 
-    if (mentionState.startIndex != -1 && mentionState.startIndex <= text.length) {
+    if (mentionState.startIndex != -1 &&
+        mentionState.startIndex <= text.length) {
       final before = text.substring(0, mentionState.startIndex);
-      final after = (cursorPosition <= text.length && cursorPosition >= mentionState.startIndex)
+      final after = (cursorPosition <= text.length &&
+              cursorPosition >= mentionState.startIndex)
           ? text.substring(cursorPosition)
           : '';
-      final mentionTag = member.username.isNotEmpty ? member.username : member.name.replaceAll(' ', '_');
+      final mentionTag = member.username.isNotEmpty
+          ? member.username
+          : member.name.replaceAll(' ', '_');
       final newText = '$before@$mentionTag $after';
-      final newCursorPos = (before.length + mentionTag.length + 2).clamp(0, newText.length);
+      final newCursorPos =
+          (before.length + mentionTag.length + 2).clamp(0, newText.length);
 
       _selectedTaggedUids.add(member.uid);
       _mentionNotifier.value = const _MentionPopupState();
@@ -609,16 +708,20 @@ class _GroupChatConversationScreenState
     final mentionState = _mentionNotifier.value;
     final text = _textController.text;
     final selection = _textController.selection;
-    final cursorPosition = selection.baseOffset >= 0 ? selection.baseOffset : text.length;
+    final cursorPosition =
+        selection.baseOffset >= 0 ? selection.baseOffset : text.length;
 
-    if (mentionState.startIndex != -1 && mentionState.startIndex <= text.length) {
+    if (mentionState.startIndex != -1 &&
+        mentionState.startIndex <= text.length) {
       final before = text.substring(0, mentionState.startIndex);
-      final after = (cursorPosition <= text.length && cursorPosition >= mentionState.startIndex)
+      final after = (cursorPosition <= text.length &&
+              cursorPosition >= mentionState.startIndex)
           ? text.substring(cursorPosition)
           : '';
       const mentionTag = 'all';
       final newText = '$before@$mentionTag $after';
-      final newCursorPos = (before.length + mentionTag.length + 2).clamp(0, newText.length);
+      final newCursorPos =
+          (before.length + mentionTag.length + 2).clamp(0, newText.length);
 
       _selectedTaggedUids.add('all');
       final myUid = context.read<AuthController>().user?.uid ?? '';
@@ -718,7 +821,7 @@ class _GroupChatConversationScreenState
             return Container(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E222D) : Colors.white,
+                color: isDark ? AppColors.darkCard : Colors.white,
                 borderRadius:
                     const BorderRadius.vertical(top: Radius.circular(28)),
                 boxShadow: [
@@ -746,15 +849,15 @@ class _GroupChatConversationScreenState
                     ),
                     const SizedBox(height: 18),
                     AvatarWithFrame(
+                      accountId: user.uid,
+                      name: user.name,
                       avatarUrl: user.avatarUrl,
                       frameId: user.avatarFrame,
                       size: 64,
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      user.name.isNotEmpty
-                          ? user.name
-                          : user.username,
+                      user.name.isNotEmpty ? user.name : user.username,
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -796,8 +899,7 @@ class _GroupChatConversationScreenState
                       ),
                     ] else ...[
                       FutureBuilder<AddFriendConnectionState>(
-                        future: _userRepo.checkConnectionState(
-                            myUid, user.uid),
+                        future: _userRepo.checkConnectionState(myUid, user.uid),
                         builder: (ctx, snap) {
                           if (snap.connectionState == ConnectionState.waiting) {
                             return const Center(
@@ -813,15 +915,16 @@ class _GroupChatConversationScreenState
                           final state =
                               snap.data ?? AddFriendConnectionState.canSend;
 
-                          if (state == AddFriendConnectionState.alreadyFriends) {
+                          if (state ==
+                              AddFriendConnectionState.alreadyFriends) {
                             return SizedBox(
                               width: double.infinity,
                               child: FilledButton.icon(
                                 style: FilledButton.styleFrom(
                                   backgroundColor: AppColors.primaryBlue,
                                   foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                      vertical: 13),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 13),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(16),
                                   ),
@@ -853,8 +956,7 @@ class _GroupChatConversationScreenState
                           if (state == AddFriendConnectionState.pendingSent) {
                             return Container(
                               width: double.infinity,
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 12),
+                              padding: const EdgeInsets.symmetric(vertical: 12),
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 color: isDark
@@ -1016,9 +1118,9 @@ class _GroupChatConversationScreenState
 
     // Persist draft in local settings
     context.read<LocalSettingsService>().setDraft(
-      'group_${widget.groupId}',
-      hasNow ? rawText : null,
-    );
+          'group_${widget.groupId}',
+          hasNow ? rawText : null,
+        );
 
     final myUid = context.read<AuthController>().user?.uid;
     if (myUid == null || myUid.isEmpty) return;
@@ -1087,10 +1189,12 @@ class _GroupChatConversationScreenState
     final maxScroll = _scrollController.position.maxScrollExtent;
 
     if (scrollOffset > 20) {
-      final stackBox = _listStackKey.currentContext?.findRenderObject() as RenderBox?;
-      final double listTopGlobalY = (stackBox != null && stackBox.hasSize && stackBox.attached)
-          ? stackBox.localToGlobal(Offset.zero).dy
-          : 0.0;
+      final stackBox =
+          _listStackKey.currentContext?.findRenderObject() as RenderBox?;
+      final double listTopGlobalY =
+          (stackBox != null && stackBox.hasSize && stackBox.attached)
+              ? stackBox.localToGlobal(Offset.zero).dy
+              : 0.0;
       const double floatingHeaderTriggerY = 10.0;
       final double triggerGlobalY = listTopGlobalY + floatingHeaderTriggerY;
 
@@ -1153,7 +1257,6 @@ class _GroupChatConversationScreenState
     }
   }
 
-
   String _formatFloatingDate(DateTime date) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -1185,7 +1288,8 @@ class _GroupChatConversationScreenState
     final isVi = Localizations.localeOf(context).languageCode == 'vi';
 
     if (isVi) {
-      final timeStr = DateFormat('h:mm a').format(date)
+      final timeStr = DateFormat('h:mm a')
+          .format(date)
           .replaceAll('AM', 'SA')
           .replaceAll('PM', 'CH');
       if (msgDay == today) {
@@ -1242,7 +1346,8 @@ class _GroupChatConversationScreenState
   }
 
   void _fetchSenderThemeIfNeeded(String senderId) {
-    if (senderId.isEmpty || _senderBubbleThemeCache.containsKey(senderId)) return;
+    if (senderId.isEmpty || _senderBubbleThemeCache.containsKey(senderId))
+      return;
     _senderBubbleThemeCache[senderId] = 'default';
     FirebaseFirestore.instance
         .collection('users')
@@ -1272,9 +1377,13 @@ class _GroupChatConversationScreenState
     // Persist or clean up draft when disposing
     final rawText = _textController.text;
     if (rawText.trim().isNotEmpty) {
-      context.read<LocalSettingsService>().setDraft('group_${widget.groupId}', rawText);
+      context
+          .read<LocalSettingsService>()
+          .setDraft('group_${widget.groupId}', rawText);
     } else {
-      context.read<LocalSettingsService>().clearDraft('group_${widget.groupId}');
+      context
+          .read<LocalSettingsService>()
+          .clearDraft('group_${widget.groupId}');
     }
 
     _membershipSub?.cancel();
@@ -1313,8 +1422,8 @@ class _GroupChatConversationScreenState
           [];
 
       // Only mark as kicked when participants list is non-empty and does not include us
-      final wasKicked = participants.isNotEmpty &&
-          !participants.contains(myUid);
+      final wasKicked =
+          participants.isNotEmpty && !participants.contains(myUid);
 
       if (wasKicked && !_isKickedFromGroup) {
         setState(() => _isKickedFromGroup = true);
@@ -1401,7 +1510,9 @@ class _GroupChatConversationScreenState
       if (author != null) {
         postAuthorName = author.name.trim().isNotEmpty
             ? author.name.trim()
-            : (author.username.trim().isNotEmpty ? author.username.trim() : 'Thành viên');
+            : (author.username.trim().isNotEmpty
+                ? author.username.trim()
+                : 'Thành viên');
         postAuthorAvatar = author.avatarUrl;
         postAuthorFrame = author.avatarFrame;
       }
@@ -1425,7 +1536,8 @@ class _GroupChatConversationScreenState
       }
     } else {
       for (final member in _allGroupMemberList) {
-        if (member.username.isNotEmpty && text.contains('@${member.username}')) {
+        if (member.username.isNotEmpty &&
+            text.contains('@${member.username}')) {
           taggedUids.add(member.uid);
         } else if (member.name.isNotEmpty && text.contains('@${member.name}')) {
           taggedUids.add(member.uid);
@@ -1575,7 +1687,9 @@ class _GroupChatConversationScreenState
       if (author != null) {
         postAuthorName = author.name.trim().isNotEmpty
             ? author.name.trim()
-            : (author.username.trim().isNotEmpty ? author.username.trim() : 'Thành viên');
+            : (author.username.trim().isNotEmpty
+                ? author.username.trim()
+                : 'Thành viên');
         postAuthorAvatar = author.avatarUrl;
         postAuthorFrame = author.avatarFrame;
       }
@@ -1635,7 +1749,8 @@ class _GroupChatConversationScreenState
     } catch (_) {}
   }
 
-  void _handleMessageAction(ChatMessageModel msg, MessageMenuAction action, bool isMe, String myUid) {
+  void _handleMessageAction(
+      ChatMessageModel msg, MessageMenuAction action, bool isMe, String myUid) {
     switch (action) {
       case MessageMenuAction.reply:
         setState(() {
@@ -1667,7 +1782,7 @@ class _GroupChatConversationScreenState
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E222D) : Colors.white,
+        backgroundColor: isDark ? AppColors.darkCard : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           l10n.unsendConfirm,
@@ -1697,11 +1812,13 @@ class _GroupChatConversationScreenState
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFFF4D4F),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () async {
               Navigator.pop(dialogCtx);
-              if (DateTime.now().difference(msg.createdAt).inSeconds > 15 * 60) {
+              if (DateTime.now().difference(msg.createdAt).inSeconds >
+                  15 * 60) {
                 AppToast.show(context, l10n.recallTimeExpired);
                 return;
               }
@@ -1710,7 +1827,8 @@ class _GroupChatConversationScreenState
                 messageId: msg.id,
               );
             },
-            child: Text(l10n.unsend, style: const TextStyle(fontWeight: FontWeight.w700)),
+            child: Text(l10n.unsend,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -1724,7 +1842,7 @@ class _GroupChatConversationScreenState
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E222D) : Colors.white,
+        backgroundColor: isDark ? AppColors.darkCard : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           l10n.deleteForMeConfirm,
@@ -1754,7 +1872,8 @@ class _GroupChatConversationScreenState
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFFF4D4F),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () async {
               Navigator.pop(dialogCtx);
@@ -1764,7 +1883,8 @@ class _GroupChatConversationScreenState
                 userId: myUid,
               );
             },
-            child: Text(l10n.deleteForMe, style: const TextStyle(fontWeight: FontWeight.w700)),
+            child: Text(l10n.deleteForMe,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -1789,7 +1909,7 @@ class _GroupChatConversationScreenState
       builder: (sheetCtx) {
         return Container(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E222D) : Colors.white,
+            color: isDark ? AppColors.darkCard : Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
@@ -1830,7 +1950,8 @@ class _GroupChatConversationScreenState
                 ...reasons.map((reason) {
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.radio_button_unchecked_rounded, size: 20),
+                    leading: const Icon(Icons.radio_button_unchecked_rounded,
+                        size: 20),
                     title: Text(
                       reason,
                       style: TextStyle(
@@ -1908,440 +2029,467 @@ class _GroupChatConversationScreenState
                 onTap: _unfocusKeyboard,
                 child: Stack(
                   key: _listStackKey,
-                children: [
-                  StreamBuilder<Map<String, dynamic>>(
-                    stream: _chatRepo.streamTypingStatus(widget.groupId),
-                    builder: (context, typingSnapshot) {
-                      final typingMap = typingSnapshot.data ?? {};
-                      final typingUids = typingMap.entries.where((e) {
-                        if (e.key == myUid) return false;
-                        return e.value == true || e.value is Timestamp;
-                      }).map((e) => e.key).toList();
+                  children: [
+                    StreamBuilder<Map<String, dynamic>>(
+                      stream: _chatRepo.streamTypingStatus(widget.groupId),
+                      builder: (context, typingSnapshot) {
+                        final typingMap = typingSnapshot.data ?? {};
+                        final typingUids = typingMap.entries
+                            .where((e) {
+                              if (e.key == myUid) return false;
+                              return e.value == true || e.value is Timestamp;
+                            })
+                            .map((e) => e.key)
+                            .toList();
 
-                      final bool isSomeoneTyping = typingUids.isNotEmpty;
-                      final List<UserModel> typingMembers = [];
-                      if (isSomeoneTyping) {
-                        for (final uid in typingUids) {
-                          final cached = _memberCache[uid];
-                          if (cached != null) {
-                            typingMembers.add(cached);
-                          } else {
-                            typingMembers.add(UserModel(
-                              uid: uid,
-                              email: '',
-                              name: 'Thành viên',
-                              username: 'member',
-                              avatarUrl: '',
-                              currency: 'VND',
-                              language: 'vi',
-                              themeMode: 'dark',
-                              currentStreak: 0,
-                              bestStreak: 0,
-                              createdAt: DateTime.now(),
-                              lastActiveDate: DateTime.now(),
-                            ));
-                            _userRepo.getUserProfile(uid).then((profile) {
-                              if (profile != null && mounted) {
-                                setState(() {
-                                  _memberCache[uid] = profile;
-                                });
-                              }
-                            });
+                        final bool isSomeoneTyping = typingUids.isNotEmpty;
+                        final List<UserModel> typingMembers = [];
+                        if (isSomeoneTyping) {
+                          for (final uid in typingUids) {
+                            final cached = _memberCache[uid];
+                            if (cached != null) {
+                              typingMembers.add(cached);
+                            } else {
+                              typingMembers.add(UserModel(
+                                uid: uid,
+                                email: '',
+                                name: 'Thành viên',
+                                username: 'member',
+                                avatarUrl: '',
+                                currency: 'VND',
+                                language: 'vi',
+                                themeMode: 'dark',
+                                currentStreak: 0,
+                                bestStreak: 0,
+                                createdAt: DateTime.now(),
+                                lastActiveDate: DateTime.now(),
+                              ));
+                              _userRepo.getUserProfile(uid).then((profile) {
+                                if (profile != null && mounted) {
+                                  setState(() {
+                                    _memberCache[uid] = profile;
+                                  });
+                                }
+                              });
+                            }
                           }
                         }
-                      }
 
-                      return StreamBuilder<List<ChatMessageModel>>(
-                        stream: _chatRepo.getMessagesStream(widget.groupId,
-                            limit: _messageLimit),
-                        builder: (context, snapshot) {
-                          if (snapshot.connectionState ==
-                                  ConnectionState.waiting &&
-                              !snapshot.hasData) {
-                            return const Center(
-                              child: CircularProgressIndicator(),
-                            );
-                          }
-
-                          final allMessages = snapshot.data ?? [];
-                          if (snapshot.hasData) {
-                            if (allMessages.length < _messageLimit) {
-                              _hasMoreMessages = false;
+                        return StreamBuilder<List<ChatMessageModel>>(
+                          stream: _chatRepo.getMessagesStream(widget.groupId,
+                              limit: _messageLimit),
+                          builder: (context, snapshot) {
+                            if (snapshot.connectionState ==
+                                    ConnectionState.waiting &&
+                                !snapshot.hasData) {
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
                             }
-                            _isLoadingMore = false;
-                          }
 
-                          final messages = allMessages
-                              .where((m) => !m.deletedFor.contains(myUid))
-                              .toList();
-
-                          if (messages.isNotEmpty && myUid.isNotEmpty) {
-                            final hasUnread = messages.any((m) =>
-                                !m.readBy.contains(myUid) &&
-                                m.senderId != myUid);
-                            if (hasUnread) {
-                              _chatRepo.markGroupChatAsRead(
-                                  widget.groupId, myUid);
+                            final allMessages = snapshot.data ?? [];
+                            if (snapshot.hasData) {
+                              if (allMessages.length < _messageLimit) {
+                                _hasMoreMessages = false;
+                              }
+                              _isLoadingMore = false;
                             }
-                          }
 
-                          if (messages.isEmpty && !isSomeoneTyping) {
-                            return _buildEmptyState(context, isDark);
-                          }
+                            final messages = allMessages
+                                .where((m) => !m.deletedFor.contains(myUid))
+                                .toList();
 
-                          // Compute latest read message for each member (Messenger Group Seen Avatars)
-                          final Map<String, List<String>> messageSeenUids = {};
-                          final Set<String> accountedMembers = {myUid};
-                          for (final m in messages) {
-                            for (final readerUid in m.readBy) {
-                              if (!accountedMembers.contains(readerUid)) {
-                                messageSeenUids
-                                    .putIfAbsent(m.id, () => [])
-                                    .add(readerUid);
-                                accountedMembers.add(readerUid);
+                            if (messages.isNotEmpty && myUid.isNotEmpty) {
+                              final hasUnread = messages.any((m) =>
+                                  !m.readBy.contains(myUid) &&
+                                  m.senderId != myUid);
+                              if (hasUnread) {
+                                _chatRepo.markGroupChatAsRead(
+                                    widget.groupId, myUid);
                               }
                             }
-                          }
 
-                          final bool showTopLoading =
-                              _isLoadingMore && _hasMoreMessages;
-                          final totalItemCount = messages.length +
-                              (isSomeoneTyping ? 1 : 0) +
-                              (showTopLoading ? 1 : 0);
+                            if (messages.isEmpty && !isSomeoneTyping) {
+                              return _buildEmptyState(context, isDark);
+                            }
 
-                          return NotificationListener<ScrollNotification>(
-                            onNotification: (notification) {
-                              if (notification is ScrollUpdateNotification ||
-                                  notification is UserScrollNotification) {
-                                _updateFloatingHeader(messages);
-                                _checkLoadMore();
-                              } else if (notification
-                                  is ScrollEndNotification) {
-                                _checkLoadMore();
-                              }
-                              return false;
-                            },
-                            child: ListView.builder(
-                              controller: _scrollController,
-                              reverse: true,
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.manual,
-                              physics: const BouncingScrollPhysics(),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 10,
-                              ),
-                              itemCount: totalItemCount,
-                              itemBuilder: (context, index) {
-                                if (isSomeoneTyping && index == 0) {
-                                  return ChatTypingBubble(
-                                    friends: typingMembers,
-                                    isDark: isDark,
-                                  );
+                            // Compute latest read message for each member (Messenger Group Seen Avatars)
+                            final Map<String, List<String>> messageSeenUids =
+                                {};
+                            final Set<String> accountedMembers = {myUid};
+                            for (final m in messages) {
+                              for (final readerUid in m.readBy) {
+                                if (!accountedMembers.contains(readerUid)) {
+                                  messageSeenUids
+                                      .putIfAbsent(m.id, () => [])
+                                      .add(readerUid);
+                                  accountedMembers.add(readerUid);
                                 }
+                              }
+                            }
 
-                                final msgIndex =
-                                    isSomeoneTyping ? index - 1 : index;
+                            final bool showTopLoading =
+                                _isLoadingMore && _hasMoreMessages;
+                            final totalItemCount = messages.length +
+                                (isSomeoneTyping ? 1 : 0) +
+                                (showTopLoading ? 1 : 0);
 
-                                if (showTopLoading &&
-                                    msgIndex == messages.length) {
-                                  return const Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 16),
-                                    child: Center(
-                                      child: SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2.2),
+                            return NotificationListener<ScrollNotification>(
+                              onNotification: (notification) {
+                                if (notification is ScrollUpdateNotification ||
+                                    notification is UserScrollNotification) {
+                                  _updateFloatingHeader(messages);
+                                  _checkLoadMore();
+                                } else if (notification
+                                    is ScrollEndNotification) {
+                                  _checkLoadMore();
+                                }
+                                return false;
+                              },
+                              child: ListView.builder(
+                                controller: _scrollController,
+                                reverse: true,
+                                keyboardDismissBehavior:
+                                    ScrollViewKeyboardDismissBehavior.manual,
+                                physics: const BouncingScrollPhysics(),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 10,
+                                ),
+                                itemCount: totalItemCount,
+                                itemBuilder: (context, index) {
+                                  if (isSomeoneTyping && index == 0) {
+                                    return ChatTypingBubble(
+                                      friends: typingMembers,
+                                      isDark: isDark,
+                                    );
+                                  }
+
+                                  final msgIndex =
+                                      isSomeoneTyping ? index - 1 : index;
+
+                                  if (showTopLoading &&
+                                      msgIndex == messages.length) {
+                                    return const Padding(
+                                      padding:
+                                          EdgeInsets.symmetric(vertical: 16),
+                                      child: Center(
+                                        child: SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                              strokeWidth: 2.2),
+                                        ),
                                       ),
+                                    );
+                                  }
+
+                                  final msg = messages[msgIndex];
+                                  final key = _itemKeys.putIfAbsent(
+                                    msg.id,
+                                    () => GlobalKey(debugLabel: msg.id),
+                                  );
+
+                                  if (msg.isSystem) {
+                                    return KeyedSubtree(
+                                      key: key,
+                                      child:
+                                          _buildSystemMessagePill(msg, isDark),
+                                    );
+                                  }
+
+                                  // Clustering calculations in reversed list
+                                  // prevMsg is newer (towards bottom, index - 1)
+                                  // nextMsg is older (towards top, index + 1)
+                                  final prevMsg = msgIndex > 0
+                                      ? messages[msgIndex - 1]
+                                      : null;
+                                  final nextMsg = msgIndex < messages.length - 1
+                                      ? messages[msgIndex + 1]
+                                      : null;
+
+                                  bool isSpecialMsg(ChatMessageModel m) {
+                                    final trimmed = m.text.trim();
+                                    if (trimmed.isEmpty) return false;
+                                    final emojiRegex = RegExp(
+                                      r'^(\u00a9|\u00ae|[\u2000-\u3300]|\ud83c[\ud000-\udfff]|\ud83d[\ud000-\udfff]|\ud83e[\ud000-\udfff])+$',
+                                    );
+                                    final isPureEmoji =
+                                        emojiRegex.hasMatch(trimmed) &&
+                                            trimmed.length <= 4;
+                                    return m.type == 'reaction' ||
+                                        (m.postImageUrl != null &&
+                                            m.postImageUrl!.isNotEmpty) ||
+                                        isPureEmoji;
+                                  }
+
+                                  final bool isThisSpecial = isSpecialMsg(msg);
+                                  final bool isPrevSpecial = prevMsg != null &&
+                                      !prevMsg.isSystem &&
+                                      isSpecialMsg(prevMsg);
+                                  final bool isNextSpecial = nextMsg != null &&
+                                      !nextMsg.isSystem &&
+                                      isSpecialMsg(nextMsg);
+
+                                  final bool isFirstInGroup = nextMsg == null ||
+                                      nextMsg.isSystem ||
+                                      nextMsg.senderId != msg.senderId ||
+                                      nextMsg.senderId != msg.senderId ||
+                                      isThisSpecial ||
+                                      isNextSpecial ||
+                                      msg.createdAt
+                                              .difference(nextMsg.createdAt)
+                                              .inMinutes >=
+                                          5;
+
+                                  final bool isLastInGroup = prevMsg == null ||
+                                      prevMsg.isSystem ||
+                                      prevMsg.senderId != msg.senderId ||
+                                      isThisSpecial ||
+                                      isPrevSpecial ||
+                                      prevMsg.createdAt
+                                              .difference(msg.createdAt)
+                                              .inMinutes >=
+                                          5;
+
+                                  final bool isDayBoundary = nextMsg == null ||
+                                      msg.createdAt.year !=
+                                          nextMsg.createdAt.year ||
+                                      msg.createdAt.month !=
+                                          nextMsg.createdAt.month ||
+                                      msg.createdAt.day !=
+                                          nextMsg.createdAt.day;
+
+                                  final bool showTimeHeader = isDayBoundary ||
+                                      msg.createdAt
+                                              .difference(nextMsg.createdAt)
+                                              .inMinutes >=
+                                          15;
+
+                                  final isMe = msg.senderId == myUid;
+                                  final senderName =
+                                      msg.senderName ?? 'Thành viên';
+                                  final senderAvatar = msg.senderAvatar ?? '';
+
+                                  final friendModel = _memberCache.putIfAbsent(
+                                    msg.senderId,
+                                    () => UserModel(
+                                      uid: msg.senderId,
+                                      email: '',
+                                      name: senderName,
+                                      username: senderName,
+                                      avatarUrl: senderAvatar,
+                                      currency: 'VND',
+                                      language: 'vi',
+                                      themeMode: 'dark',
+                                      currentStreak: 0,
+                                      bestStreak: 0,
+                                      createdAt: DateTime.now(),
+                                      lastActiveDate: DateTime.now(),
                                     ),
                                   );
-                                }
 
-                                final msg = messages[msgIndex];
-                                final key = _itemKeys.putIfAbsent(
-                                  msg.id,
-                                  () => GlobalKey(debugLabel: msg.id),
-                                );
+                                  final seenUids = messageSeenUids[msg.id];
 
-                                if (msg.isSystem) {
                                   return KeyedSubtree(
                                     key: key,
-                                    child: _buildSystemMessagePill(msg, isDark),
-                                  );
-                                }
-
-                                // Clustering calculations in reversed list
-                                // prevMsg is newer (towards bottom, index - 1)
-                                // nextMsg is older (towards top, index + 1)
-                                final prevMsg =
-                                    msgIndex > 0 ? messages[msgIndex - 1] : null;
-                                final nextMsg = msgIndex < messages.length - 1
-                                    ? messages[msgIndex + 1]
-                                    : null;
-
-                                bool isSpecialMsg(ChatMessageModel m) {
-                                  final trimmed = m.text.trim();
-                                  if (trimmed.isEmpty) return false;
-                                  final emojiRegex = RegExp(
-                                    r'^(\u00a9|\u00ae|[\u2000-\u3300]|\ud83c[\ud000-\udfff]|\ud83d[\ud000-\udfff]|\ud83e[\ud000-\udfff])+$',
-                                  );
-                                  final isPureEmoji =
-                                      emojiRegex.hasMatch(trimmed) &&
-                                          trimmed.length <= 4;
-                                  return m.type == 'reaction' ||
-                                      (m.postImageUrl != null &&
-                                          m.postImageUrl!.isNotEmpty) ||
-                                      isPureEmoji;
-                                }
-
-                                final bool isThisSpecial = isSpecialMsg(msg);
-                                final bool isPrevSpecial = prevMsg != null &&
-                                    !prevMsg.isSystem &&
-                                    isSpecialMsg(prevMsg);
-                                final bool isNextSpecial = nextMsg != null &&
-                                    !nextMsg.isSystem &&
-                                    isSpecialMsg(nextMsg);
-
-                                final bool isFirstInGroup = nextMsg == null ||
-                                    nextMsg.isSystem ||
-                                    nextMsg.senderId != msg.senderId ||
-                                    nextMsg.senderId != msg.senderId ||
-                                    isThisSpecial ||
-                                    isNextSpecial ||
-                                    msg.createdAt
-                                            .difference(nextMsg.createdAt)
-                                            .inMinutes >=
-                                        5;
-
-                                final bool isLastInGroup = prevMsg == null ||
-                                    prevMsg.isSystem ||
-                                    prevMsg.senderId != msg.senderId ||
-                                    isThisSpecial ||
-                                    isPrevSpecial ||
-                                    prevMsg.createdAt
-                                            .difference(msg.createdAt)
-                                            .inMinutes >=
-                                        5;
-
-                                final bool isDayBoundary = nextMsg == null ||
-                                    msg.createdAt.year != nextMsg.createdAt.year ||
-                                    msg.createdAt.month !=
-                                        nextMsg.createdAt.month ||
-                                    msg.createdAt.day != nextMsg.createdAt.day;
-
-                                final bool showTimeHeader = isDayBoundary ||
-                                    msg.createdAt
-                                            .difference(nextMsg.createdAt)
-                                            .inMinutes >=
-                                        15;
-
-                                final isMe = msg.senderId == myUid;
-                                final senderName =
-                                    msg.senderName ?? 'Thành viên';
-                                final senderAvatar = msg.senderAvatar ?? '';
-
-                                final friendModel = _memberCache.putIfAbsent(
-                                  msg.senderId,
-                                  () => UserModel(
-                                    uid: msg.senderId,
-                                    email: '',
-                                    name: senderName,
-                                    username: senderName,
-                                    avatarUrl: senderAvatar,
-                                    currency: 'VND',
-                                    language: 'vi',
-                                    themeMode: 'dark',
-                                    currentStreak: 0,
-                                    bestStreak: 0,
-                                    createdAt: DateTime.now(),
-                                    lastActiveDate: DateTime.now(),
-                                  ),
-                                );
-
-                                final seenUids = messageSeenUids[msg.id];
-
-                                return KeyedSubtree(
-                                  key: key,
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (showTimeHeader)
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 14),
-                                          child: Center(
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 13,
-                                                vertical: 4.5,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: isDark
-                                                    ? const Color(0xFF1E2430)
-                                                        .withValues(alpha: 0.70)
-                                                    : const Color(0xFFE5E7EB)
-                                                        .withValues(
-                                                            alpha: 0.85),
-                                                borderRadius:
-                                                    BorderRadius.circular(16),
-                                                border: Border.all(
-                                                  color: isDark
-                                                      ? Colors.white.withValues(
-                                                          alpha: 0.12)
-                                                      : Colors.black.withValues(
-                                                          alpha: 0.06),
-                                                  width: 0.8,
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (showTimeHeader)
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                vertical: 14),
+                                            child: Center(
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 13,
+                                                  vertical: 4.5,
                                                 ),
-                                              ),
-                                              child: Text(
-                                                _formatSeparatorTime(
-                                                    msg.createdAt),
-                                                style: TextStyle(
+                                                decoration: BoxDecoration(
                                                   color: isDark
-                                                      ? Colors.white.withValues(
-                                                          alpha: 0.80)
-                                                      : const Color(0xFF4B5563),
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.w600,
-                                                  letterSpacing: 0.2,
+                                                      ? const Color(0xFF1E2430)
+                                                          .withValues(
+                                                              alpha: 0.70)
+                                                      : const Color(0xFFE5E7EB)
+                                                          .withValues(
+                                                              alpha: 0.85),
+                                                  borderRadius:
+                                                      BorderRadius.circular(16),
+                                                  border: Border.all(
+                                                    color: isDark
+                                                        ? Colors.white
+                                                            .withValues(
+                                                                alpha: 0.12)
+                                                        : Colors.black
+                                                            .withValues(
+                                                                alpha: 0.06),
+                                                    width: 0.8,
+                                                  ),
+                                                ),
+                                                child: Text(
+                                                  _formatSeparatorTime(
+                                                      msg.createdAt),
+                                                  style: TextStyle(
+                                                    color: isDark
+                                                        ? Colors.white
+                                                            .withValues(
+                                                                alpha: 0.80)
+                                                        : const Color(
+                                                            0xFF4B5563),
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    letterSpacing: 0.2,
+                                                  ),
                                                 ),
                                               ),
                                             ),
                                           ),
+                                        _GroupChatMessageBubble(
+                                          key: ValueKey(msg.id),
+                                          message: msg,
+                                          isMe: isMe,
+                                          myUid: myUid,
+                                          friend: friendModel,
+                                          isDark: isDark,
+                                          isFirstInGroup: isFirstInGroup,
+                                          isLastInGroup: isLastInGroup,
+                                          timeText: DateFormat('HH:mm')
+                                              .format(msg.createdAt),
+                                          onDoubleTap: () =>
+                                              _toggleReaction(msg, '❤️', myUid),
+                                          onReactionTap: (emoji) =>
+                                              _toggleReaction(
+                                                  msg, emoji, myUid),
+                                          onActionSelected: (action) =>
+                                              _handleMessageAction(
+                                                  msg, action, isMe, myUid),
+                                          onSwipeToReply: (message) {
+                                            setState(() {
+                                              _replyingToMessage = message;
+                                              _currentPostReply = null;
+                                            });
+                                            _textFocusNode.requestFocus();
+                                          },
+                                          onTapReplySnippet: (replyMsgId) =>
+                                              _scrollToMessage(replyMsgId),
+                                          fetchSenderThemeIfNeeded:
+                                              _fetchSenderThemeIfNeeded,
+                                          senderBubbleThemeCache:
+                                              _senderBubbleThemeCache,
+                                          onTapPost: () =>
+                                              _openSharedMoment(msg),
+                                          memberCache: _memberCache,
+                                          fetchMemberIfNeeded:
+                                              _fetchMemberIfNeeded,
+                                          onTapMention: (tag) =>
+                                              _showUserMentionBottomSheet(tag),
                                         ),
-                                      _GroupChatMessageBubble(
-                                        key: ValueKey(msg.id),
-                                        message: msg,
-                                        isMe: isMe,
-                                        myUid: myUid,
-                                        friend: friendModel,
-                                        isDark: isDark,
-                                        isFirstInGroup: isFirstInGroup,
-                                        isLastInGroup: isLastInGroup,
-                                        timeText: DateFormat('HH:mm')
-                                            .format(msg.createdAt),
-                                        onDoubleTap: () =>
-                                            _toggleReaction(msg, '❤️', myUid),
-                                        onReactionTap: (emoji) =>
-                                            _toggleReaction(msg, emoji, myUid),
-                                        onActionSelected: (action) =>
-                                            _handleMessageAction(
-                                                msg, action, isMe, myUid),
-                                        onSwipeToReply: (message) {
-                                          setState(() {
-                                            _replyingToMessage = message;
-                                            _currentPostReply = null;
-                                          });
-                                          _textFocusNode.requestFocus();
-                                        },
-                                        onTapReplySnippet: (replyMsgId) =>
-                                            _scrollToMessage(replyMsgId),
-                                        fetchSenderThemeIfNeeded:
-                                            _fetchSenderThemeIfNeeded,
-                                        senderBubbleThemeCache:
-                                            _senderBubbleThemeCache,
-                                        onTapPost: (postId) =>
-                                            _handleSystemPostTap(postId, msg),
-                                        memberCache: _memberCache,
-                                        fetchMemberIfNeeded: _fetchMemberIfNeeded,
-                                        onTapMention: (tag) => _showUserMentionBottomSheet(tag),
-                                      ),
-                                      // Seen member avatars row (Messenger Group Seen Receipts)
-                                      if (seenUids != null && seenUids.isNotEmpty)
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: 2,
-                                            right: 6,
-                                            bottom: 3,
-                                          ),
-                                          child: Align(
-                                            alignment: Alignment.centerRight,
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: seenUids.map((uid) {
-                                                final member = _memberCache[uid];
-                                                if (member == null) {
-                                                  _userRepo
-                                                      .getUserProfile(uid)
-                                                      .then((p) {
-                                                    if (p != null && mounted) {
-                                                      setState(() =>
-                                                          _memberCache[uid] = p);
-                                                    }
-                                                  });
-                                                }
-                                                final avatarUrl =
-                                                    member?.avatarUrl ?? '';
-                                                final frameId =
-                                                    member?.avatarFrame ??
-                                                        'plain';
-                                                final name = member?.name ?? '';
-                                                return Container(
-                                                  margin: const EdgeInsets.only(
-                                                      left: 3),
-                                                  child: avatarUrl.isNotEmpty
-                                                      ? AvatarWithFrame(
-                                                          avatarUrl: avatarUrl,
-                                                          frameId: frameId,
-                                                          size: 14,
-                                                        )
-                                                      : Container(
-                                                          width: 14,
-                                                          height: 14,
-                                                          decoration:
-                                                              const BoxDecoration(
-                                                            shape:
-                                                                BoxShape.circle,
-                                                            color: Color(
-                                                                0xFF0084FF),
-                                                          ),
-                                                          child: Center(
-                                                            child: Text(
-                                                              name.isNotEmpty
-                                                                  ? name[0]
-                                                                      .toUpperCase()
-                                                                  : 'U',
-                                                              style:
-                                                                  const TextStyle(
-                                                                color: Colors
-                                                                    .white,
-                                                                fontSize: 7.5,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w800,
+                                        // Seen member avatars row (Messenger Group Seen Receipts)
+                                        if (seenUids != null &&
+                                            seenUids.isNotEmpty)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 2,
+                                              right: 6,
+                                              bottom: 3,
+                                            ),
+                                            child: Align(
+                                              alignment: Alignment.centerRight,
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: seenUids.map((uid) {
+                                                  final member =
+                                                      _memberCache[uid];
+                                                  if (member == null) {
+                                                    _userRepo
+                                                        .getUserProfile(uid)
+                                                        .then((p) {
+                                                      if (p != null &&
+                                                          mounted) {
+                                                        setState(() =>
+                                                            _memberCache[uid] =
+                                                                p);
+                                                      }
+                                                    });
+                                                  }
+                                                  final avatarUrl =
+                                                      member?.avatarUrl ?? '';
+                                                  final frameId =
+                                                      member?.avatarFrame ??
+                                                          'plain';
+                                                  final name =
+                                                      member?.name ?? '';
+                                                  return Container(
+                                                    margin:
+                                                        const EdgeInsets.only(
+                                                            left: 3),
+                                                    child: avatarUrl.isNotEmpty
+                                                        ? AvatarWithFrame(
+                                                            accountId: uid,
+                                                            name: name,
+                                                            avatarUrl:
+                                                                avatarUrl,
+                                                            frameId: frameId,
+                                                            size: 14,
+                                                          )
+                                                        : Container(
+                                                            width: 14,
+                                                            height: 14,
+                                                            decoration:
+                                                                const BoxDecoration(
+                                                              shape: BoxShape
+                                                                  .circle,
+                                                              color: Color(
+                                                                  0xFF0084FF),
+                                                            ),
+                                                            child: Center(
+                                                              child:
+                                                                  AvatarInitials(
+                                                                name,
+                                                                accountId: uid,
+                                                                style:
+                                                                    const TextStyle(
+                                                                  color: Colors
+                                                                      .white,
+                                                                  fontSize: 7.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w800,
+                                                                ),
                                                               ),
                                                             ),
                                                           ),
-                                                        ),
-                                                );
-                                              }).toList(),
+                                                  );
+                                                }).toList(),
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
 
-
-                  // Floating Sticky Date Header
-                  Positioned(
-                    top: 10,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: IgnorePointer(
-                        child: AnimatedOpacity(
-                          opacity: _showFloatingDate && _floatingDateText.isNotEmpty ? 1.0 : 0.0,
-                          duration: const Duration(milliseconds: 200),
+                    // Floating Sticky Date Header
+                    Positioned(
+                      top: 10,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: IgnorePointer(
+                          child: AnimatedOpacity(
+                            opacity: _showFloatingDate &&
+                                    _floatingDateText.isNotEmpty
+                                ? 1.0
+                                : 0.0,
+                            duration: const Duration(milliseconds: 200),
                             curve: Curves.easeOutCubic,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -2349,10 +2497,15 @@ class _GroupChatConversationScreenState
                                 vertical: 5.5,
                               ),
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF181C26).withValues(alpha: 0.92) : Colors.white.withValues(alpha: 0.92),
+                                color: isDark
+                                    ? const Color(0xFF181C26)
+                                        .withValues(alpha: 0.92)
+                                    : Colors.white.withValues(alpha: 0.92),
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
-                                  color: isDark ? Colors.white.withValues(alpha: 0.18) : Colors.black.withValues(alpha: 0.08),
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.18)
+                                      : Colors.black.withValues(alpha: 0.08),
                                   width: 1.0,
                                 ),
                                 boxShadow: [
@@ -2367,7 +2520,8 @@ class _GroupChatConversationScreenState
                                 duration: const Duration(milliseconds: 180),
                                 switchInCurve: Curves.easeOutCubic,
                                 switchOutCurve: Curves.easeInCubic,
-                                layoutBuilder: (currentChild, previousChildren) {
+                                layoutBuilder:
+                                    (currentChild, previousChildren) {
                                   return Stack(
                                     alignment: Alignment.center,
                                     children: <Widget>[
@@ -2376,7 +2530,8 @@ class _GroupChatConversationScreenState
                                     ],
                                   );
                                 },
-                                transitionBuilder: (Widget child, Animation<double> animation) {
+                                transitionBuilder: (Widget child,
+                                    Animation<double> animation) {
                                   final slide = Tween<Offset>(
                                     begin: const Offset(0, 0.10),
                                     end: Offset.zero,
@@ -2399,7 +2554,8 @@ class _GroupChatConversationScreenState
                                   _floatingDateText,
                                   key: ValueKey<String>(_floatingDateText),
                                   style: TextStyle(
-                                    color: isDark ? Colors.white : Colors.black87,
+                                    color:
+                                        isDark ? Colors.white : Colors.black87,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 0.2,
@@ -2412,74 +2568,75 @@ class _GroupChatConversationScreenState
                       ),
                     ),
 
-                  // Floating Scroll-to-Bottom Button (transforms into typing dots when someone is typing)
-                  Positioned(
-                    bottom: 12,
-                    right: 14,
-                    child: StreamBuilder<Map<String, dynamic>>(
-                      stream: _chatRepo.streamTypingStatus(widget.groupId),
-                      builder: (context, snapshot) {
-                        final typingMap = snapshot.data ?? {};
-                        final typingUsers = typingMap.entries.where((e) {
-                          if (e.key == myUid) return false;
-                          return e.value == true || e.value is Timestamp;
-                        }).toList();
+                    // Floating Scroll-to-Bottom Button (transforms into typing dots when someone is typing)
+                    Positioned(
+                      bottom: 12,
+                      right: 14,
+                      child: StreamBuilder<Map<String, dynamic>>(
+                        stream: _chatRepo.streamTypingStatus(widget.groupId),
+                        builder: (context, snapshot) {
+                          final typingMap = snapshot.data ?? {};
+                          final typingUsers = typingMap.entries.where((e) {
+                            if (e.key == myUid) return false;
+                            return e.value == true || e.value is Timestamp;
+                          }).toList();
 
-                        final isFriendTyping = typingUsers.isNotEmpty;
-                        final List<UserModel> typingFriends = [];
-                        for (final entry in typingUsers) {
-                          final uid = entry.key;
-                          final cached = _memberCache[uid];
-                          if (cached != null) {
-                            typingFriends.add(cached);
-                          } else {
-                            typingFriends.add(UserModel(
-                              uid: uid,
-                              email: '',
-                              name: 'Thành viên',
-                              username: 'member',
-                              avatarUrl: '',
-                              currency: 'VND',
-                              language: 'vi',
-                              themeMode: 'dark',
-                              currentStreak: 0,
-                              bestStreak: 0,
-                              createdAt: DateTime.now(),
-                              lastActiveDate: DateTime.now(),
-                            ));
-                            _userRepo.getUserProfile(uid).then((profile) {
-                              if (profile != null && mounted) {
-                                setState(() {
-                                  _memberCache[uid] = profile;
-                                });
-                              }
-                            });
+                          final isFriendTyping = typingUsers.isNotEmpty;
+                          final List<UserModel> typingFriends = [];
+                          for (final entry in typingUsers) {
+                            final uid = entry.key;
+                            final cached = _memberCache[uid];
+                            if (cached != null) {
+                              typingFriends.add(cached);
+                            } else {
+                              typingFriends.add(UserModel(
+                                uid: uid,
+                                email: '',
+                                name: 'Thành viên',
+                                username: 'member',
+                                avatarUrl: '',
+                                currency: 'VND',
+                                language: 'vi',
+                                themeMode: 'dark',
+                                currentStreak: 0,
+                                bestStreak: 0,
+                                createdAt: DateTime.now(),
+                                lastActiveDate: DateTime.now(),
+                              ));
+                              _userRepo.getUserProfile(uid).then((profile) {
+                                if (profile != null && mounted) {
+                                  setState(() {
+                                    _memberCache[uid] = profile;
+                                  });
+                                }
+                              });
+                            }
                           }
-                        }
 
-                        final bool shouldBeVisible = _showScrollToBottom ||
-                            (isFriendTyping &&
-                                _scrollController.hasClients &&
-                                _scrollController.offset > 40);
+                          final bool shouldBeVisible = _showScrollToBottom ||
+                              (isFriendTyping &&
+                                  _scrollController.hasClients &&
+                                  _scrollController.offset > 40);
 
-                        return ChatScrollToBottomButton(
-                          isVisible: shouldBeVisible,
-                          isFriendTyping: isFriendTyping,
-                          friends: typingFriends,
-                          isDark: isDark,
-                          onTap: _scrollToBottom,
-                        );
-                      },
+                          return ChatScrollToBottomButton(
+                            isVisible: shouldBeVisible,
+                            isFriendTyping: isFriendTyping,
+                            friends: typingFriends,
+                            isDark: isDark,
+                            onTap: _scrollToBottom,
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
 
             // Replying banner
             if (_replyingToMessage != null) _buildReplyBanner(context, isDark),
-            if (_currentPostReply != null) _buildPostReplyBanner(context, isDark),
+            if (_currentPostReply != null)
+              _buildPostReplyBanner(context, isDark),
 
             // Mention popup
             ValueListenableBuilder<_MentionPopupState>(
@@ -2711,7 +2868,8 @@ class _GroupChatConversationScreenState
                                                     true
                                                 ? user2!.username.trim()
                                                 : 'Thành viên');
-                                    typingText = '$name1 và $name2 đang soạn...';
+                                    typingText =
+                                        '$name1 và $name2 đang soạn...';
                                   } else {
                                     typingText =
                                         '${typingUids.length} người đang soạn tin...';
@@ -2756,8 +2914,8 @@ class _GroupChatConversationScreenState
                                     onlineCount == otherMembersCount) {
                                   activeText = context.l10n.everyoneActive;
                                 } else if (onlineCount >= 2) {
-                                  activeText =
-                                      context.l10n.groupActiveCount(onlineCount);
+                                  activeText = context.l10n
+                                      .groupActiveCount(onlineCount);
                                 } else {
                                   activeText = context.l10n.onePersonActive;
                                 }
@@ -2769,8 +2927,7 @@ class _GroupChatConversationScreenState
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
-                                    color:
-                                        AppColors.textSecondary(context),
+                                    color: AppColors.textSecondary(context),
                                   ),
                                 );
                               },
@@ -2877,663 +3034,22 @@ class _GroupChatConversationScreenState
     );
   }
 
-  void _resolveHistoricalExpensePost(ChatMessageModel msg) {
-    if (msg.postId != null && msg.postId!.isNotEmpty) return;
-    if (_resolvingExpenseIds.contains(msg.id)) return;
-    _resolvingExpenseIds.add(msg.id);
-
-    _txRepo
-        .findGroupExpenseTransaction(
-      groupId: widget.groupId,
-      messageTime: msg.createdAt,
-      actorUid: msg.senderId != 'system' ? msg.senderId : null,
-    )
-        .then((tx) {
-      if (mounted && tx != null) {
-        setState(() {
-          _resolvedExpensePosts[msg.id] = tx;
-        });
-      }
-    });
-  }
-
-  void _navigateToPost(String postId, {TransactionModel? transaction}) {
-    HapticFeedback.lightImpact();
-    context.read<FeedController>().setTargetPostId(
-          postId,
-          groupId: widget.groupId,
-          preloadedTx: transaction,
-        );
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      RouteNames.mainShell,
-      (route) => false,
-      arguments: {
-        'initialIndex': 2,
-        'targetPostId': postId,
-      },
-    );
-  }
-
-  Future<void> _handleSystemPostTap(String postId, ChatMessageModel msg) async {
-    HapticFeedback.lightImpact();
-    final myUid = context.read<AuthController>().user?.uid;
-    if (myUid == null) return;
-
-    TransactionModel? tx = _resolvedExpensePosts[msg.id];
-    if (tx == null) {
-      tx = await _txRepo.fetchTransactionById(postId, groupId: widget.groupId);
-      if (tx != null && mounted) {
-        setState(() {
-          _resolvedExpensePosts[msg.id] = tx;
-        });
-      }
+  Future<void> _openSharedMoment(ChatMessageModel message) async {
+    if (_openingMoment) return;
+    _openingMoment = true;
+    try {
+      await openGroupChatMoment(context, message,
+          repository: _txRepo, groupId: widget.groupId);
+    } finally {
+      _openingMoment = false;
     }
-
-    String? authorUid = (msg.senderId != 'system' && msg.senderId.isNotEmpty)
-        ? msg.senderId
-        : tx?.userId;
-
-    if (authorUid == null || authorUid.isEmpty) {
-      if (tx != null && tx.userId.isNotEmpty) {
-        authorUid = tx.userId;
-      }
-    }
-
-    final isMe = (authorUid == myUid);
-    bool isFriend = isMe;
-    if (!isFriend && authorUid != null && authorUid.isNotEmpty) {
-      isFriend = await _userRepo.areFriends(myUid, authorUid);
-    }
-
-    if (!mounted) return;
-
-    if (isFriend) {
-      _navigateToPost(postId, transaction: tx);
-    } else {
-      _showMomentDetailModal(
-        postId: postId,
-        msg: msg,
-        tx: tx,
-        authorUid: authorUid,
-      );
-    }
-  }
-
-  void _showMomentDetailModal({
-    required String postId,
-    required ChatMessageModel msg,
-    TransactionModel? tx,
-    String? authorUid,
-  }) async {
-    UserModel? author;
-    if (authorUid != null && authorUid.isNotEmpty) {
-      author = _memberCache[authorUid];
-      if (author == null) {
-        author = await _userRepo.getUserProfile(authorUid);
-        if (author != null && mounted) {
-          _memberCache[authorUid] = author;
-        }
-      }
-    }
-
-    if (!mounted) return;
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isEn = Localizations.localeOf(context).languageCode == 'en';
-    final l10n = context.l10n;
-
-    final authorName = author?.name.isNotEmpty == true
-        ? author!.name
-        : (author?.username.isNotEmpty == true
-            ? '@${author!.username}'
-            : (msg.postAuthorName ?? l10n.member));
-    final authorUsername = author?.username.isNotEmpty == true
-        ? '@${author!.username}'
-        : '';
-    final authorAvatar = author?.avatarUrl ?? msg.postAuthorAvatar ?? '';
-    final authorFrame = author?.avatarFrame ?? msg.postAuthorFrame;
-
-    final imageUrl = (tx?.imageUrl.isNotEmpty == true ? tx!.imageUrl : null) ??
-        (msg.postImageUrl?.isNotEmpty == true ? msg.postImageUrl : null) ??
-        (tx?.thumbnailUrl.isNotEmpty == true ? tx!.thumbnailUrl : null) ??
-        (tx?.mediaUrl.isNotEmpty == true ? tx!.mediaUrl : null);
-
-    final caption = tx?.caption.isNotEmpty == true
-        ? tx!.caption
-        : (msg.postCaption?.isNotEmpty == true ? msg.postCaption : tx?.note);
-
-    final postTime = tx?.createdAt ?? msg.postCreatedAt ?? msg.createdAt;
-    final timeStr = _formatFeedTime(context, postTime);
-
-    final rawTextLower = msg.text.toLowerCase();
-    final isFund = rawTextLower.contains('đóng góp') ||
-        rawTextLower.contains('nạp') ||
-        rawTextLower.contains('quỹ nhóm') ||
-        rawTextLower.contains('contributed') ||
-        rawTextLower.contains('deposited') ||
-        rawTextLower.contains('group fund') ||
-        (tx?.isGroupContribution == true);
-
-    final double amount = tx?.amount ?? 0;
-    final amountFormatted = amount > 0
-        ? AppCurrencyFormatter.formatFromVnd(amountVnd: amount, currency: 'VND')
-        : '';
-
-    final typeColor = isFund ? const Color(0xFF10B981) : const Color(0xFFF59E0B);
-    final typeLabel = isFund
-        ? (isEn ? 'Group Fund Deposit' : 'Nạp quỹ nhóm')
-        : (isEn ? 'Group Expense' : 'Chi tiêu nhóm');
-    final typeIcon = isFund ? Icons.savings_rounded : Icons.receipt_long_rounded;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            return Container(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.88,
-              ),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF181D26) : Colors.white,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 20,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
-              ),
-              child: SafeArea(
-                top: false,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Drag Handle
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4.5,
-                          decoration: BoxDecoration(
-                            color: isDark ? Colors.white24 : Colors.black12,
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Header Row
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(7),
-                            decoration: BoxDecoration(
-                              color: typeColor.withValues(alpha: 0.14),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              typeIcon,
-                              size: 18,
-                              color: typeColor,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              l10n.momentDetails,
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: isDark ? Colors.white : Colors.black87,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () => Navigator.pop(sheetCtx),
-                            icon: const Icon(Icons.close_rounded),
-                            color: isDark ? Colors.white60 : Colors.black54,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Notice Banner: You are not friends with the author
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF3B82F6).withValues(alpha: isDark ? 0.12 : 0.08),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: const Color(0xFF3B82F6).withValues(alpha: isDark ? 0.28 : 0.2),
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.info_outline_rounded,
-                              size: 18,
-                              color: Color(0xFF3B82F6),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                l10n.notFriendsGroupPostNotice,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8),
-                                  height: 1.35,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Author Info Row
-                      Row(
-                        children: [
-                          if (authorAvatar.isNotEmpty)
-                            AvatarWithFrame(
-                              avatarUrl: authorAvatar,
-                              frameId: authorFrame,
-                              size: 38,
-                            )
-                          else
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Color(0xFF374151),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  _getInitials(authorName),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  authorName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark ? Colors.white : Colors.black87,
-                                  ),
-                                ),
-                                if (authorUsername.isNotEmpty)
-                                  Text(
-                                    authorUsername,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: isDark ? Colors.white54 : Colors.black54,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              timeStr,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white70 : Colors.black54,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Image Card
-                      if (imageUrl != null && imageUrl.isNotEmpty) ...[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(20),
-                          child: AspectRatio(
-                            aspectRatio: 1.12,
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                Image.network(
-                                  imageUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => Container(
-                                    color: isDark ? const Color(0xFF252D3D) : const Color(0xFFF3F4F6),
-                                    child: const Center(
-                                      child: Icon(Icons.broken_image_rounded, color: Colors.grey, size: 40),
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 10,
-                                  left: 10,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.65),
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(typeIcon, color: typeColor, size: 13),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          typeLabel,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                      ],
-
-                      // Transaction Info Strip: Amount & Category
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: typeColor.withValues(alpha: isDark ? 0.12 : 0.08),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: typeColor.withValues(alpha: isDark ? 0.28 : 0.18),
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  typeLabel,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: typeColor,
-                                  ),
-                                ),
-                                if (tx != null && tx.category.isNotEmpty) ...[
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    BudgetNameLocalizer.display(context, tx.category),
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark ? Colors.white : Colors.black87,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            if (amountFormatted.isNotEmpty)
-                              Text(
-                                '${isFund ? '+' : '-'}$amountFormatted',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
-                                  color: typeColor,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-
-                      // Caption
-                      if (caption != null && caption.trim().isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF222834) : const Color(0xFFF3F4F6),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Text(
-                            caption.trim(),
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: isDark ? Colors.white.withValues(alpha: 0.9) : Colors.black87,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                      ],
-
-                      const SizedBox(height: 18),
-
-                      // Action Buttons: Reply to Moment & Friend Request
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: () {
-                                Navigator.pop(sheetCtx);
-                                setState(() {
-                                  _replyingToMessage = null;
-                                  _currentPostReply = tx ??
-                                      TransactionModel(
-                                        id: postId,
-                                        userId: authorUid ?? msg.postOwnerId ?? '',
-                                        amount: amount,
-                                        type: isFund ? 'income' : 'expense',
-                                        category: tx?.category ?? '',
-                                        caption: caption ?? '',
-                                        note: tx?.note ?? '',
-                                        imageUrl: imageUrl ?? '',
-                                        createdAt: postTime,
-                                        locationName: tx?.locationName ?? '',
-                                        sharedToFeed: tx?.sharedToFeed ?? true,
-                                        privacy: 'group',
-                                        groupId: widget.groupId,
-                                      );
-                                  _currentPostAuthor = author;
-                                });
-                                _textFocusNode.requestFocus();
-                              },
-                              icon: const Icon(Icons.reply_rounded, size: 18),
-                              label: Text(
-                                isEn ? 'Reply to post' : 'Trả lời bài viết',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primaryBlue,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (authorUid != null && authorUid.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            _buildMomentAddFriendButton(
-                              authorUid: authorUid,
-                              author: author,
-                              isDark: isDark,
-                              l10n: l10n,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  String _getInitials(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return 'U';
-    final parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
-    }
-    return trimmed.substring(0, trimmed.length >= 2 ? 2 : 1).toUpperCase();
-  }
-
-  String _formatFeedTime(BuildContext context, DateTime createdAt) {
-    final now = DateTime.now();
-    final diff = now.difference(createdAt);
-
-    if (diff.inSeconds < 60) {
-      return context.l10n.justNow;
-    }
-
-    if (diff.inMinutes < 60) {
-      return context.l10n.minutesAgo(diff.inMinutes);
-    }
-
-    if (diff.inHours < 24) {
-      return context.l10n.hoursAgo(diff.inHours);
-    }
-
-    if (diff.inDays <= 7) {
-      return context.l10n.daysAgo(diff.inDays);
-    }
-
-    final isVi = Localizations.localeOf(context).languageCode == 'vi';
-    if (now.year == createdAt.year) {
-      return isVi
-          ? '${createdAt.day} thg ${createdAt.month}'
-          : DateFormat('d MMM', 'en').format(createdAt);
-    }
-    return isVi
-        ? '${createdAt.day} thg ${createdAt.month}, ${createdAt.year}'
-        : DateFormat('d MMM, y', 'en').format(createdAt);
-  }
-
-  Widget _buildMomentAddFriendButton({
-    required String authorUid,
-    UserModel? author,
-    required bool isDark,
-    required dynamic l10n,
-  }) {
-    final myUid = context.read<AuthController>().user?.uid;
-    if (myUid == null || myUid == authorUid) return const SizedBox.shrink();
-
-    return FutureBuilder<AddFriendConnectionState>(
-      future: _userRepo.checkConnectionState(myUid, authorUid),
-      builder: (context, snapshot) {
-        final state = snapshot.data ?? AddFriendConnectionState.canSend;
-
-        if (state == AddFriendConnectionState.alreadyFriends) {
-          return const SizedBox.shrink();
-        }
-
-        if (state == AddFriendConnectionState.pendingSent) {
-          return Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.done_rounded, size: 16, color: isDark ? Colors.white70 : Colors.black54),
-                const SizedBox(width: 6),
-                Text(
-                  l10n.friendRequestSent,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13.5,
-                    color: isDark ? Colors.white70 : Colors.black54,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-
-        return ElevatedButton.icon(
-          onPressed: () async {
-            HapticFeedback.lightImpact();
-            try {
-              final target = author ?? await _userRepo.getUserProfile(authorUid);
-              if (target != null) {
-                await _userRepo.sendFriendRequest(
-                  myUid: myUid,
-                  targetUser: target,
-                );
-                if (context.mounted) {
-                  AppToast.show(context, l10n.friendRequestSent);
-                }
-              }
-            } catch (_) {}
-          },
-          icon: const Icon(Icons.person_add_rounded, size: 18),
-          label: Text(
-            l10n.addFriend,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-          ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primaryBlue,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            elevation: 0,
-          ),
-        );
-      },
-    );
   }
 
   Widget _buildSystemMessagePill(ChatMessageModel msg, bool isDark) {
     final isEn = Localizations.localeOf(context).languageCode == 'en';
     final timeStr = DateFormat('HH:mm').format(msg.createdAt);
-    final text = GroupChatConversationScreen.localizeGroupSystemText(context, msg.text);
+    final text =
+        GroupChatConversationScreen.localizeGroupSystemText(context, msg.text);
     final rawTextLower = msg.text.toLowerCase();
 
     Color badgeColor;
@@ -3551,8 +3067,9 @@ class _GroupChatConversationScreenState
         rawTextLower.contains('đã tiêu') ||
         rawTextLower.contains('expense') ||
         rawTextLower.contains('spending');
-    final isMemberAdd = (rawTextLower.contains('thêm') && rawTextLower.contains('nhóm')) ||
-        (rawTextLower.contains('added') && rawTextLower.contains('group'));
+    final isMemberAdd =
+        (rawTextLower.contains('thêm') && rawTextLower.contains('nhóm')) ||
+            (rawTextLower.contains('added') && rawTextLower.contains('group'));
     final isMemberRemove = rawTextLower.contains('xoá') ||
         rawTextLower.contains('rời khỏi nhóm') ||
         rawTextLower.contains('rời nhóm') ||
@@ -3594,34 +3111,18 @@ class _GroupChatConversationScreenState
       categoryLabel = isEn ? 'System' : 'Hệ thống';
     }
 
-    String? targetPostId = msg.postId;
-    String? postImageUrl = msg.postImageUrl;
-    String? postCaption = msg.postCaption;
-
-    if (isExpense || isFund) {
-      if (targetPostId == null || targetPostId.isEmpty) {
-        final resolved = _resolvedExpensePosts[msg.id];
-        if (resolved != null) {
-          targetPostId = resolved.id;
-          postImageUrl = resolved.imageUrl.isNotEmpty
-              ? resolved.imageUrl
-              : (resolved.thumbnailUrl.isNotEmpty
-                  ? resolved.thumbnailUrl
-                  : resolved.mediaUrl);
-          postCaption = resolved.caption.isNotEmpty ? resolved.caption : resolved.note;
-        } else {
-          _resolveHistoricalExpensePost(msg);
-        }
-      }
-    }
-
+    final targetPostId = msg.postId;
+    final postImageUrl = msg.postImageUrl;
+    final postCaption = msg.postCaption;
     final hasTargetPost = targetPostId != null && targetPostId.isNotEmpty;
     final hasPostImage = postImageUrl != null && postImageUrl.isNotEmpty;
 
     final pillWidget = Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: hasTargetPost ? () => _handleSystemPostTap(targetPostId!, msg) : null,
+        onTap: hasTargetPost || isExpense || isFund
+            ? () => _openSharedMoment(msg)
+            : null,
         borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -3698,8 +3199,10 @@ class _GroupChatConversationScreenState
       );
     }
 
-    final cardAccentColor = isFund ? const Color(0xFF10B981) : const Color(0xFFF59E0B);
-    final cardBadgeIcon = isFund ? Icons.savings_rounded : Icons.receipt_long_rounded;
+    final cardAccentColor =
+        isFund ? const Color(0xFF10B981) : const Color(0xFFF59E0B);
+    final cardBadgeIcon =
+        isFund ? Icons.savings_rounded : Icons.receipt_long_rounded;
     final cardBadgeText = isFund
         ? (isEn ? 'Group Fund' : 'Nạp quỹ nhóm')
         : (isEn ? 'Group Expense' : 'Chi tiêu nhóm');
@@ -3714,19 +3217,21 @@ class _GroupChatConversationScreenState
             pillWidget,
             const SizedBox(height: 6),
             GestureDetector(
-              onTap: () => _handleSystemPostTap(targetPostId!, msg),
+              onTap: () => _openSharedMoment(msg),
               child: Container(
                 width: 250,
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E2430) : Colors.white,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: cardAccentColor.withValues(alpha: isDark ? 0.35 : 0.25),
+                    color:
+                        cardAccentColor.withValues(alpha: isDark ? 0.35 : 0.25),
                     width: 1.2,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+                      color:
+                          Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -3813,7 +3318,8 @@ class _GroupChatConversationScreenState
                                 ),
                               ),
                             ),
-                            if (postCaption != null && postCaption.trim().isNotEmpty)
+                            if (postCaption != null &&
+                                postCaption.trim().isNotEmpty)
                               Positioned(
                                 left: 10,
                                 right: 10,
@@ -3845,7 +3351,9 @@ class _GroupChatConversationScreenState
                         decoration: BoxDecoration(
                           color: isDark
                               ? const Color(0xFF181D26)
-                              : (isFund ? const Color(0xFFECFDF5) : const Color(0xFFFFFBEB)),
+                              : (isFund
+                                  ? const Color(0xFFECFDF5)
+                                  : const Color(0xFFFFFBEB)),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3856,8 +3364,12 @@ class _GroupChatConversationScreenState
                                   Icons.visibility_rounded,
                                   size: 14,
                                   color: isDark
-                                      ? (isFund ? const Color(0xFF34D399) : const Color(0xFFFBBF24))
-                                      : (isFund ? const Color(0xFF059669) : const Color(0xFFD97706)),
+                                      ? (isFund
+                                          ? const Color(0xFF34D399)
+                                          : const Color(0xFFFBBF24))
+                                      : (isFund
+                                          ? const Color(0xFF059669)
+                                          : const Color(0xFFD97706)),
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
@@ -3866,8 +3378,12 @@ class _GroupChatConversationScreenState
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: isDark
-                                        ? (isFund ? const Color(0xFF34D399) : const Color(0xFFFBBF24))
-                                        : (isFund ? const Color(0xFF059669) : const Color(0xFFD97706)),
+                                        ? (isFund
+                                            ? const Color(0xFF34D399)
+                                            : const Color(0xFFFBBF24))
+                                        : (isFund
+                                            ? const Color(0xFF059669)
+                                            : const Color(0xFFD97706)),
                                   ),
                                 ),
                               ],
@@ -3876,8 +3392,12 @@ class _GroupChatConversationScreenState
                               Icons.arrow_forward_ios_rounded,
                               size: 11,
                               color: isDark
-                                  ? (isFund ? const Color(0xFF34D399) : const Color(0xFFFBBF24))
-                                  : (isFund ? const Color(0xFF059669) : const Color(0xFFD97706)),
+                                  ? (isFund
+                                      ? const Color(0xFF34D399)
+                                      : const Color(0xFFFBBF24))
+                                  : (isFund
+                                      ? const Color(0xFF059669)
+                                      : const Color(0xFFD97706)),
                             ),
                           ],
                         ),
@@ -3887,69 +3407,38 @@ class _GroupChatConversationScreenState
                 ),
               ),
             ),
-          if (isExpense && hasTargetPost) ...[                     
-            const SizedBox(height: 8),
-            _buildExploreButton(msg, isDark, isEn),
-          ],
+            if (isExpense && hasTargetPost) ...[
+              const SizedBox(height: 8),
+              _buildExploreButton(msg, isEn),
+            ],
           ],
         ),
       ),
     );
   }
 
-  /// "✨ Khám phá" action button shown below expense system message card.
-  /// Opens [NearbyPlaceBottomSheet] with the viewer's own location.
-  Widget _buildExploreButton(ChatMessageModel msg, bool isDark, bool isEn) {
+  Widget _buildExploreButton(ChatMessageModel msg, bool isEn) {
     final category = msg.transactionCategory;
     if (category == null || category.isEmpty) return const SizedBox.shrink();
+    final colors = Theme.of(context).colorScheme;
 
-    return GestureDetector(
-      onTap: () {
-        showNearbyPlaceBottomSheet(
-          context,
-          spendingCategory: category,
-        );
-      },
-      child: Container(
-        width: 250,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-          ),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF2563EB).withValues(alpha: 0.32),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
+    return SizedBox(
+      width: 250,
+      child: FilledButton.icon(
+        onPressed: () {
+          showNearbyPlaceBottomSheet(context, spendingCategory: category);
+        },
+        style: FilledButton.styleFrom(
+          backgroundColor: colors.primaryContainer,
+          foregroundColor: colors.onPrimaryContainer,
+          minimumSize: const Size(0, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('✨', style: TextStyle(fontSize: 14)),
-            const SizedBox(width: 6),
-            Text(
-              isEn ? 'Explore nearby' : 'Khám phá gần bạn',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 6),
-            const Icon(
-              Icons.explore_rounded,
-              size: 14,
-              color: Colors.white,
-            ),
-          ],
-        ),
+        icon: const Icon(Icons.explore_outlined, size: 18),
+        label: Text(isEn ? 'Explore nearby' : 'Khám phá gần bạn'),
       ),
     );
   }
@@ -4032,7 +3521,7 @@ class _GroupChatConversationScreenState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E212B) : const Color(0xFFEFF6FF),
+        color: isDark ? AppColors.darkCard : const Color(0xFFEFF6FF),
         border: Border(
           top: BorderSide(
             color: isDark
@@ -4151,7 +3640,7 @@ class _GroupChatConversationScreenState
       constraints: const BoxConstraints(maxHeight: 220),
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E222D) : Colors.white,
+        color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDark ? Colors.white12 : Colors.black12,
@@ -4214,7 +3703,9 @@ class _GroupChatConversationScreenState
                           Row(
                             children: [
                               Text(
-                                isEn ? 'Mention all members' : 'Nhắc tất cả mọi người',
+                                isEn
+                                    ? 'Mention all members'
+                                    : 'Nhắc tất cả mọi người',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -4228,7 +3719,8 @@ class _GroupChatConversationScreenState
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 5, vertical: 1.5),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFF5252).withValues(alpha: 0.15),
+                                  color: const Color(0xFFFF5252)
+                                      .withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: const Text(
@@ -4277,11 +3769,12 @@ class _GroupChatConversationScreenState
             onTapDown: (_) => _textFocusNode.requestFocus(),
             onTap: () => _selectMentionUser(member),
             child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
                   AvatarWithFrame(
+                    accountId: member.uid,
+                    name: member.name,
                     avatarUrl: member.avatarUrl,
                     frameId: member.avatarFrame,
                     size: 32,
@@ -4469,7 +3962,8 @@ class _GroupChatConversationScreenState
                     hintText: context.l10n.typeMessageHint,
                     hintStyle: TextStyle(
                       fontSize: 14.5,
-                      color: AppColors.textSecondary(context).withValues(alpha: 0.7),
+                      color: AppColors.textSecondary(context)
+                          .withValues(alpha: 0.7),
                     ),
                     filled: false,
                     fillColor: Colors.transparent,
@@ -4505,7 +3999,8 @@ class _GroupChatConversationScreenState
                     IconsaxPlusBold.send_2,
                     color: hasText
                         ? AppColors.primaryBlue
-                        : AppColors.textSecondary(context).withValues(alpha: 0.35),
+                        : AppColors.textSecondary(context)
+                            .withValues(alpha: 0.35),
                     size: 32,
                   ),
                 ),
@@ -4563,7 +4058,7 @@ class _GroupChatMessageBubble extends StatefulWidget {
   final ValueChanged<String> onTapReplySnippet;
   final void Function(String senderId) fetchSenderThemeIfNeeded;
   final Map<String, String> senderBubbleThemeCache;
-  final ValueChanged<String>? onTapPost;
+  final VoidCallback? onTapPost;
   final Map<String, UserModel>? memberCache;
   final ValueChanged<String>? fetchMemberIfNeeded;
   final ValueChanged<String>? onTapMention;
@@ -4592,7 +4087,8 @@ class _GroupChatMessageBubble extends StatefulWidget {
   });
 
   @override
-  State<_GroupChatMessageBubble> createState() => _GroupChatMessageBubbleState();
+  State<_GroupChatMessageBubble> createState() =>
+      _GroupChatMessageBubbleState();
 }
 
 class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
@@ -4881,16 +4377,6 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
     }
   }
 
-  String _getInitials(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return 'U';
-    final parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
-    }
-    return trimmed.substring(0, trimmed.length >= 2 ? 2 : 1).toUpperCase();
-  }
-
   String _formatFeedTime(BuildContext context, DateTime createdAt) {
     final now = DateTime.now();
     final diff = now.difference(createdAt);
@@ -4931,6 +4417,8 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
         padding: const EdgeInsets.only(right: 8),
         child: widget.friend.avatarUrl.isNotEmpty
             ? AvatarWithFrame(
+                accountId: widget.friend.uid,
+                name: widget.friend.name,
                 avatarUrl: widget.friend.avatarUrl,
                 frameId: widget.friend.avatarFrame,
                 size: 28,
@@ -4945,8 +4433,9 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
                       : const Color(0xFFE5E7EB),
                 ),
                 child: Center(
-                  child: Text(
-                    _getInitials(widget.friend.name),
+                  child: AvatarInitials(
+                    widget.friend.name,
+                    accountId: widget.friend.uid,
                     style: TextStyle(
                       color: widget.isDark
                           ? Colors.white
@@ -4990,7 +4479,8 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
               Text(
                 () {
                   final l10n = context.l10n;
-                  final senderName = widget.message.replyToSenderName ?? 'Thành viên';
+                  final senderName =
+                      widget.message.replyToSenderName ?? 'Thành viên';
                   if (isMe) {
                     final isReplyToSelf = senderName == 'chính mình' ||
                         senderName == 'yourself' ||
@@ -5006,16 +4496,22 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
                         senderName == widget.friend.name ||
                         senderName == widget.friend.username;
                     if (isReplyToThemself) {
-                      return l10n.userRepliedToThemself(widget.friend.name.isNotEmpty ? widget.friend.name : widget.friend.username);
+                      return l10n.userRepliedToThemself(
+                          widget.friend.name.isNotEmpty
+                              ? widget.friend.name
+                              : widget.friend.username);
                     } else {
-                      return l10n.userRepliedToYou(widget.friend.name.isNotEmpty ? widget.friend.name : widget.friend.username);
+                      return l10n.userRepliedToYou(widget.friend.name.isNotEmpty
+                          ? widget.friend.name
+                          : widget.friend.username);
                     }
                   }
                 }(),
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
-                  color: widget.isDark ? Colors.white54 : const Color(0xFF6B7280),
+                  color:
+                      widget.isDark ? Colors.white54 : const Color(0xFF6B7280),
                 ),
               ),
             ],
@@ -5052,7 +4548,8 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
     );
   }
 
-  Widget _buildPostReplyHeader(BuildContext context, String postAuthorDisplayName) {
+  Widget _buildPostReplyHeader(
+      BuildContext context, String postAuthorDisplayName) {
     final isMe = widget.isMe;
     final isDark = widget.isDark;
     final l10n = context.l10n;
@@ -5073,7 +4570,8 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
       } else if (widget.message.postOwnerId == widget.message.senderId) {
         headerText = '$senderDisplayName đã trả lời bài viết của họ';
       } else {
-        headerText = '$senderDisplayName đã trả lời bài viết của $postAuthorDisplayName';
+        headerText =
+            '$senderDisplayName đã trả lời bài viết của $postAuthorDisplayName';
       }
     }
 
@@ -5193,7 +4691,8 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
         ? context.read<LocalSettingsService>().chatBubbleTheme
         : (widget.message.bubbleTheme?.isNotEmpty == true
             ? widget.message.bubbleTheme!
-            : (widget.senderBubbleThemeCache[widget.message.senderId] ?? 'default'));
+            : (widget.senderBubbleThemeCache[widget.message.senderId] ??
+                'default'));
     final currentTheme = ChatBubbleTheme.getTheme(currentThemeId);
 
     if (currentThemeId == 'default' &&
@@ -5236,7 +4735,8 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary(context).withValues(alpha: 0.8),
+                      color: AppColors.textSecondary(context)
+                          .withValues(alpha: 0.8),
                     ),
                   ),
                 ],
@@ -5271,15 +4771,16 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
         cachedOwner = widget.memberCache![widget.message.postOwnerId!];
       }
 
-      final authorName = widget.message.postAuthorName?.trim().isNotEmpty == true
-          ? widget.message.postAuthorName!.trim()
-          : (cachedOwner?.name.trim().isNotEmpty == true
-              ? cachedOwner!.name.trim()
-              : (cachedOwner?.username.trim().isNotEmpty == true
-                  ? cachedOwner!.username.trim()
-                  : (widget.friend.name.trim().isNotEmpty
-                      ? widget.friend.name.trim()
-                      : widget.friend.username.trim())));
+      final authorName =
+          widget.message.postAuthorName?.trim().isNotEmpty == true
+              ? widget.message.postAuthorName!.trim()
+              : (cachedOwner?.name.trim().isNotEmpty == true
+                  ? cachedOwner!.name.trim()
+                  : (cachedOwner?.username.trim().isNotEmpty == true
+                      ? cachedOwner!.username.trim()
+                      : (widget.friend.name.trim().isNotEmpty
+                          ? widget.friend.name.trim()
+                          : widget.friend.username.trim())));
 
       final authorAvatar = widget.message.postAuthorAvatar ??
           cachedOwner?.avatarUrl ??
@@ -5320,13 +4821,7 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
 
           // Full Rounded Post Preview Card (tap to view post / double tap to heart)
           GestureDetector(
-            onTap: () {
-              if (widget.message.postId != null &&
-                  widget.message.postId!.isNotEmpty &&
-                  widget.onTapPost != null) {
-                widget.onTapPost!(widget.message.postId!);
-              }
-            },
+            onTap: widget.onTapPost,
             onDoubleTap: _handleDoubleTap,
             onLongPress: _openActionMenu,
             child: Container(
@@ -5397,6 +4892,8 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
                         children: [
                           if (authorAvatar.isNotEmpty)
                             AvatarWithFrame(
+                              accountId: widget.message.postOwnerId,
+                              name: authorName,
                               avatarUrl: authorAvatar,
                               frameId: authorFrame,
                               size: 24,
@@ -5410,8 +4907,9 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
                                 color: Color(0xFF374151),
                               ),
                               child: Center(
-                                child: Text(
-                                  _getInitials(authorName),
+                                child: AvatarInitials(
+                                  authorName,
+                                  accountId: widget.message.postOwnerId,
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 9.5,
@@ -5507,7 +5005,8 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  if (_isPureEmoji(widget.message.text) || widget.message.type == 'reaction') ...[
+                  if (_isPureEmoji(widget.message.text) ||
+                      widget.message.type == 'reaction') ...[
                     GestureDetector(
                       onDoubleTap: _handleDoubleTap,
                       onLongPress: _openActionMenu,
@@ -5853,7 +5352,8 @@ class _GroupChatMessageBubbleState extends State<_GroupChatMessageBubble>
     if (!shouldShow) return const SizedBox.shrink();
 
     if (!widget.isMe) {
-      if (!_showDetails && !widget.isLastInGroup) return const SizedBox.shrink();
+      if (!_showDetails && !widget.isLastInGroup)
+        return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.only(left: 36, top: 4),
         child: Text(

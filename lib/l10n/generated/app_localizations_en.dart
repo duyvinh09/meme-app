@@ -59,6 +59,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get user => 'User';
 
   @override
+  String get dateJoinedLabel => 'Date joined';
+
+  @override
   String joined(String date) {
     return 'Joined: $date';
   }
@@ -209,6 +212,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get username => 'Username';
 
   @override
+  String get usernameTaken =>
+      'This username is already in use. Please choose another.';
+
+  @override
+  String get usernameSaveFailed =>
+      'Could not save the username. Please try again.';
+
+  @override
+  String get usernameSetupPending =>
+      'Registration is temporarily unavailable while username setup is pending.';
+
+  @override
+  String get usernameNetworkError =>
+      'Could not reach the registration service. Check your connection and try again.';
+
+  @override
   String get usernameHint => 'Use 3-20 characters: lowercase, numbers, . or _';
 
   @override
@@ -286,7 +305,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deleteBudgetWarning(String name) {
-    return 'Are you sure you want to delete the theme \"$name\"? Previously created transactions will remain, only this budget goal will be deleted.';
+    return 'Delete the budget “$name”? Transactions will be kept.';
   }
 
   @override
@@ -1550,7 +1569,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'No custom income categories yet. Tap + to add one.';
 
   @override
-  String get builtinCategoriesHeading => 'App defaults (read-only)';
+  String get builtinCategoriesHeading => 'Default categories';
 
   @override
   String get yourCategoriesHeading => 'Your categories';
@@ -1897,6 +1916,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get closeFriendBadge => 'Close Friend';
+
+  @override
+  String get closeFriendUpdateFailed =>
+      'Could not update Close Friend status. Please try again.';
 
   @override
   String get viewSentRequests => 'View sent requests';
@@ -2911,6 +2934,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Text sticker displayed on moment photo (supports @tag)';
 
   @override
+  String get aiAnalyzing => 'Finding a category…';
+
+  @override
   String get expenseNote => 'Transaction note';
 
   @override
@@ -3355,6 +3381,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unsavedChangesLabel => 'Unsaved';
 
   @override
+  String get profileChangesSaved => 'Changes saved';
+
+  @override
+  String get discardProfileChangesTitle => 'Discard unsaved changes?';
+
+  @override
+  String get discardProfileChangesMessage => 'Your unsaved edits will be lost.';
+
+  @override
+  String get keepEditingProfile => 'Keep editing';
+
+  @override
+  String get discardProfileChanges => 'Discard changes';
+
+  @override
   String get cropAvatarTitle => 'Crop Avatar';
 
   @override
@@ -3387,7 +3428,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emailLabel => 'Login Email';
 
   @override
-  String get changeEmailAction => 'Change email';
+  String get changeEmailAction => 'Edit';
 
   @override
   String get categoryPreviewTitle => 'Category Preview';
@@ -3727,7 +3768,4 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get memeStarRepoDescription =>
       'Visit our GitHub repository. If you enjoy Meme, a star means a lot to the team.';
-
-  @override
-  String get aiAnalyzing => 'Finding a category…';
 }

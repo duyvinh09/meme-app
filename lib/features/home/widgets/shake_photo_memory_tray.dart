@@ -1583,6 +1583,10 @@ class _FlatPhotoCard extends StatelessWidget {
                   categoryColorHex: transaction.categoryColorHex,
                   isVideo: transaction.isVideo,
                   showVideoBadge: true,
+                  borderRadius:
+                      DateUtils.isSameDay(transaction.createdAt, DateTime.now())
+                          ? BorderRadius.zero
+                          : null,
                   fit: BoxFit.cover,
                 )
               // 2. Trường hợp không có ảnh: Hiển thị Thẻ Category với Vòng tròn bao quanh Icon giống trang chi tiết

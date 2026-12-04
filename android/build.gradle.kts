@@ -1,3 +1,7 @@
+import com.android.build.api.variant.LibraryAndroidComponentsExtension
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
 allprojects {
     repositories {
         google()
@@ -19,6 +23,20 @@ subprojects {
         plugins.apply("org.jetbrains.kotlin.android")
     }
     if (project.name == "tflite_flutter") {
+        plugins.withId("com.android.library") {
+            extensions.configure<LibraryAndroidComponentsExtension> {
+                // Override the plugin's Java 1.8 defaults after its DSL is evaluated.
+                finalizeDsl { library ->
+                    library.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
+                    library.compileOptions.targetCompatibility = JavaVersion.VERSION_17
+                }
+            }
+        }
+        plugins.withId("org.jetbrains.kotlin.android") {
+            tasks.withType<KotlinCompile>().configureEach {
+                compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
+            }
+        }
         project.configurations.configureEach {
             exclude(group = "org.tensorflow", module = "tensorflow-lite-gpu")
         }

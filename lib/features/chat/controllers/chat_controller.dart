@@ -84,14 +84,17 @@ class ChatController extends ChangeNotifier {
 
     bool isFirstChatsSnapshot = true;
     _incomingChatsSub?.cancel();
-    _incomingChatsSub = _chatRepository.streamUserChats(myUid).listen((snapshot) async {
+    _incomingChatsSub =
+        _chatRepository.streamUserChats(myUid).listen((snapshot) async {
       if (isFirstChatsSnapshot) {
         isFirstChatsSnapshot = false;
         for (final doc in snapshot.docs) {
           final data = doc.data();
           final updatedAt = (data['updatedAt'] as Timestamp?)?.toDate();
           if (updatedAt != null) {
-            _processedMessageKeys.add('${doc.id}_${updatedAt.millisecondsSinceEpoch}');
+            final messageId = data['lastMessageId'] as String?;
+            _processedMessageKeys.add(
+                '${doc.id}_${messageId ?? updatedAt.millisecondsSinceEpoch}');
           }
         }
         return;
@@ -131,12 +134,6 @@ class ChatController extends ChangeNotifier {
           continue;
         }
 
-        // Check if user has muted notifications for this chat (indefinite or timed)
-        final isMuted = _chatRepository.isChatMuted(data, myUid);
-        if (isMuted) {
-          continue;
-        }
-
         // Check if user already read the message
         final unreadBy = (data['unreadBy'] as List<dynamic>?)
             ?.map((e) => e.toString())
@@ -150,15 +147,19 @@ class ChatController extends ChangeNotifier {
         }
 
         // Only process messages updated during current app session
-        if (updatedAt.isBefore(_sessionStart.subtract(const Duration(seconds: 2)))) {
+        if (updatedAt
+            .isBefore(_sessionStart.subtract(const Duration(seconds: 2)))) {
           continue;
         }
 
-        final messageKey = '${change.doc.id}_${updatedAt.millisecondsSinceEpoch}';
+        final messageId = data['lastMessageId'] as String? ??
+            updatedAt.millisecondsSinceEpoch.toString();
+        final messageKey = '${change.doc.id}_$messageId';
         if (_processedMessageKeys.contains(messageKey)) {
           continue;
         }
         _processedMessageKeys.add(messageKey);
+        if (_chatRepository.isChatMuted(data, myUid)) continue;
 
         final participants = (data['participants'] as List<dynamic>?)
             ?.map((e) => e.toString())
@@ -166,12 +167,16 @@ class ChatController extends ChangeNotifier {
 
         final bool isAppResumed =
             WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-        final bool isCurrentlyInThisChat =
-            (isGroup && (_activeChatGroupId == groupId || _activeChatGroupId == change.doc.id)) ||
-            (!isGroup && (_activeChatFriendId == lastSenderId ||
-                (participants != null &&
-                    _activeChatFriendId != null &&
-                    participants.contains(_activeChatFriendId))));
+        // The system presents the server push for direct messages in the background.
+        if (!isGroup && !isAppResumed) continue;
+        final bool isCurrentlyInThisChat = (isGroup &&
+                (_activeChatGroupId == groupId ||
+                    _activeChatGroupId == change.doc.id)) ||
+            (!isGroup &&
+                (_activeChatFriendId == lastSenderId ||
+                    (participants != null &&
+                        _activeChatFriendId != null &&
+                        participants.contains(_activeChatFriendId))));
 
         // If user is actively looking at this conversation on screen, don't show notifications or sounds
         if (isCurrentlyInThisChat) {
@@ -197,7 +202,8 @@ class ChatController extends ChangeNotifier {
             : (await _userRepository.getUserProfile(lastSenderId) ??
                 UserModel.fromMap({
                   'uid': lastSenderId,
-                  'name': data['senderName'] ?? (isGroup ? 'Thành viên nhóm' : 'Bạn bè'),
+                  'name': data['senderName'] ??
+                      (isGroup ? 'Thành viên nhóm' : 'Bạn bè'),
                   'username': data['senderName'] ?? '',
                   'avatarUrl': '',
                 }));
@@ -211,6 +217,20 @@ class ChatController extends ChangeNotifier {
             : (isGroup && groupName != null && groupName.isNotEmpty
                 ? '$senderTitle • $groupName'
                 : senderTitle);
+
+        if (!isGroup) {
+          await NotificationService.instance.showDirectMessageNotification(
+            chatId: change.doc.id,
+            messageId: messageId,
+            receiverUid: myUid,
+            senderUid: lastSenderId,
+            title: displayTitle,
+            body: lastType == 'reaction'
+                ? 'Đã bày tỏ cảm xúc ${lastReactionEmoji ?? '❤️'}'
+                : lastMessage,
+          );
+          continue;
+        }
 
         if (isAppResumed) {
           InAppNotificationService.instance.showNotification(

@@ -365,6 +365,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                                   clipBehavior: Clip.none,
                                   children: [
                                     AvatarWithFrame(
+                                      accountId: myUid,
+                                      name: myProfile?.name,
                                       avatarUrl: myAvatar,
                                       frameId: myFrame,
                                       size: 54,
@@ -378,14 +380,19 @@ class _ChatListScreenState extends State<ChatListScreen> {
                                           height: 21,
                                           decoration: BoxDecoration(
                                             shape: BoxShape.circle,
-                                            gradient: const LinearGradient(
-                                              colors: [
-                                                Color(0xFF00E5FF),
-                                                Color(0xFF0084FF),
-                                              ],
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                            ),
+                                            color: AppColors.isDark(context)
+                                                ? AppColors.primaryBlue
+                                                : null,
+                                            gradient: AppColors.isDark(context)
+                                                ? null
+                                                : const LinearGradient(
+                                                    colors: [
+                                                      Color(0xFF00E5FF),
+                                                      Color(0xFF0084FF),
+                                                    ],
+                                                    begin: Alignment.topLeft,
+                                                    end: Alignment.bottomRight,
+                                                  ),
                                             border: Border.all(
                                               color:
                                                   AppColors.background(context),
@@ -500,6 +507,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                                 clipBehavior: Clip.none,
                                 children: [
                                   AvatarWithFrame(
+                                    accountId: friend['uid'] as String?,
+                                    name: friendName,
                                     avatarUrl: avatarUrl,
                                     frameId: avatarFrame,
                                     size: 54,
@@ -645,19 +654,23 @@ class _ChatListScreenState extends State<ChatListScreen> {
       backgroundColor: AppColors.background(context),
       floatingActionButton: FloatingActionButton(
         elevation: 6,
-        backgroundColor: const Color(0xFF00E5FF),
+        backgroundColor: AppColors.isDark(context)
+            ? AppColors.primaryBlue
+            : const Color(0xFF00E5FF),
         shape: const CircleBorder(),
         onPressed: () => _openNewChatSheet(context, myUid),
         child: Container(
           width: 56,
           height: 56,
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: LinearGradient(
-              colors: [Color(0xFF00E5FF), Color(0xFF00B0FF)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            gradient: AppColors.isDark(context)
+                ? null
+                : const LinearGradient(
+                    colors: [Color(0xFF00E5FF), Color(0xFF00B0FF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
           ),
           child: const Icon(
             Icons.edit_rounded,
@@ -780,9 +793,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF1E212B)
-                        : const Color(0xFFF1F5F9),
+                    color:
+                        isDark ? AppColors.darkCard : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: _searchFocusNode.hasFocus
@@ -1370,6 +1382,8 @@ class _ConversationItemTile extends StatelessWidget {
 
                 // Avatar with Frame
                 AvatarWithFrame(
+                  accountId: otherUid,
+                  name: otherUser?.name,
                   avatarUrl: avatarUrl,
                   frameId: avatarFrame,
                   size: 54,
@@ -1908,7 +1922,7 @@ class _NewChatFriendsSheetState extends State<_NewChatFriendsSheet> {
         maxHeight: MediaQuery.of(context).size.height * 0.82,
       ),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1B1E28) : Colors.white,
+        color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         border: Border.all(
           color: isDark
@@ -2122,6 +2136,8 @@ class _NewChatFriendsSheetState extends State<_NewChatFriendsSheet> {
                             vertical: 4,
                           ),
                           leading: AvatarWithFrame(
+                            accountId: friendUid,
+                            name: friendName,
                             avatarUrl: avatarUrl,
                             frameId: avatarFrame,
                             size: 46,
@@ -2257,7 +2273,7 @@ class _ActiveStatusPrivacySheetState extends State<_ActiveStatusPrivacySheet> {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E212B) : Colors.white,
+        color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(28),
         ),
@@ -2309,9 +2325,6 @@ class _ActiveStatusPrivacySheetState extends State<_ActiveStatusPrivacySheet> {
                   final user = snapshot.data;
                   final avatarUrl = user?.avatarUrl ?? '';
                   final avatarFrame = user?.avatarFrame ?? 'plain';
-                  final name =
-                      user?.name.isNotEmpty == true ? user!.name : 'User';
-                  final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
 
                   return Stack(
                     clipBehavior: Clip.none,
@@ -2319,6 +2332,8 @@ class _ActiveStatusPrivacySheetState extends State<_ActiveStatusPrivacySheet> {
                     children: [
                       if (avatarUrl.isNotEmpty)
                         AvatarWithFrame(
+                          accountId: widget.myUid,
+                          name: user?.name,
                           avatarUrl: avatarUrl,
                           frameId: avatarFrame,
                           size: 82,
@@ -2332,8 +2347,9 @@ class _ActiveStatusPrivacySheetState extends State<_ActiveStatusPrivacySheet> {
                             color: Color(0xFF80DEEA),
                           ),
                           child: Center(
-                            child: Text(
-                              initial,
+                            child: AvatarInitials(
+                              user?.name,
+                              accountId: widget.myUid,
                               style: const TextStyle(
                                 fontSize: 34,
                                 fontWeight: FontWeight.w800,
@@ -2354,9 +2370,7 @@ class _ActiveStatusPrivacySheetState extends State<_ActiveStatusPrivacySheet> {
                                 ? const Color(0xFF10B981)
                                 : const Color(0xFF9CA3AF),
                             border: Border.all(
-                              color: isDark
-                                  ? const Color(0xFF1E212B)
-                                  : Colors.white,
+                              color: isDark ? AppColors.darkCard : Colors.white,
                               width: 3.5,
                             ),
                             boxShadow: isCurrentlyActive
@@ -2929,6 +2943,8 @@ class _MyNoteViewerModalState extends State<_MyNoteViewerModal> {
                                       Positioned(
                                         bottom: 0,
                                         child: AvatarWithFrame(
+                                          accountId: widget.myUid,
+                                          name: myName,
                                           avatarUrl: myAvatar,
                                           frameId: myFrame,
                                           size: 84,
@@ -3170,6 +3186,8 @@ class _MyNoteViewerModalState extends State<_MyNoteViewerModal> {
                                                   clipBehavior: Clip.none,
                                                   children: [
                                                     AvatarWithFrame(
+                                                      accountId: r.reactorId,
+                                                      name: r.reactorName,
                                                       avatarUrl:
                                                           r.reactorAvatar,
                                                       frameId: r.reactorFrame,
@@ -3462,6 +3480,8 @@ class _NewNoteModalState extends State<_NewNoteModal> {
                                     Positioned(
                                       bottom: 0,
                                       child: AvatarWithFrame(
+                                        accountId: widget.myUid,
+                                        name: myName,
                                         avatarUrl: myAvatar,
                                         frameId: myFrame,
                                         size: 84,
@@ -3916,6 +3936,9 @@ class _NoteViewerModalState extends State<_NoteViewerModal> {
                                 child: Row(
                                   children: [
                                     AvatarWithFrame(
+                                      accountId:
+                                          widget.friend['uid'] as String?,
+                                      name: friendName,
                                       avatarUrl: avatarUrl,
                                       frameId: avatarFrame,
                                       size: 34,
@@ -3973,6 +3996,9 @@ class _NoteViewerModalState extends State<_NoteViewerModal> {
                                       Positioned(
                                         bottom: 0,
                                         child: AvatarWithFrame(
+                                          accountId:
+                                              widget.friend['uid'] as String?,
+                                          name: friendName,
                                           avatarUrl: avatarUrl,
                                           frameId: avatarFrame,
                                           size: 84,
@@ -4187,6 +4213,10 @@ class _NoteViewerModalState extends State<_NoteViewerModal> {
                                                   clipBehavior: Clip.none,
                                                   children: [
                                                     AvatarWithFrame(
+                                                      accountId: _reactions[i]
+                                                          .reactorId,
+                                                      name: _reactions[i]
+                                                          .reactorName,
                                                       avatarUrl: _reactions[i]
                                                           .reactorAvatar,
                                                       frameId: _reactions[i]

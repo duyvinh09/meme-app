@@ -21,6 +21,7 @@ class CategoryDetailScreen extends StatelessWidget {
   final String type;
   final String periodTitle;
   final List<TransactionModel> transactions;
+  final Color? categoryAccent;
 
   const CategoryDetailScreen({
     super.key,
@@ -28,9 +29,11 @@ class CategoryDetailScreen extends StatelessWidget {
     required this.type,
     required this.periodTitle,
     required this.transactions,
+    this.categoryAccent,
   });
 
-  Color _categoryColor(String categoryName, String categoryType) {
+  Color _categoryColor(String categoryName, String categoryType,
+      {Color? fallback}) {
     if (categoryType == 'income') {
       return AppColors.income;
     }
@@ -43,16 +46,18 @@ class CategoryDetailScreen extends StatelessWidget {
       case 'Shopping':
         return const Color(0xFF8B5CF6);
       case 'Đi lại':
+      case 'Di chuyển' when fallback != null:
       case 'Transport':
         return const Color(0xFF388AF6);
       case 'Giải trí':
       case 'Entertainment':
         return const Color(0xFFEC4899);
       case 'Học tập':
+      case 'Giáo dục' when fallback != null:
       case 'Education':
         return const Color(0xFF10B981);
       default:
-        return const Color(0xFF6B7280);
+        return fallback ?? const Color(0xFF6B7280);
     }
   }
 
@@ -179,7 +184,8 @@ class CategoryDetailScreen extends StatelessWidget {
               periodTitle: periodTitle,
               totalAmountText: _formatMoney(total, currency),
               transactionCount: transactions.length,
-              accentColor: accent,
+              accentColor: _categoryColor(category, type,
+                  fallback: categoryAccent ?? accent),
               icon: icon,
             ),
 
@@ -500,6 +506,11 @@ class _HeroCategoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
+    final gradientEnd =
+        Color.lerp(accentColor, isDark ? Colors.black : Colors.white, 0.35)!;
+    final textBackground = Color.lerp(accentColor, gradientEnd, 0.22)!;
+    final useDarkText = isDark && textBackground.computeLuminance() > 0.179;
+    final foreground = useDarkText ? Colors.black : Colors.white;
 
     return Container(
       width: double.infinity,
@@ -507,21 +518,17 @@ class _HeroCategoryCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         gradient: LinearGradient(
-          colors: [
-            accentColor,
-            Color.lerp(
-                    accentColor, isDark ? Colors.black : Colors.white, 0.35) ??
-                accentColor,
-          ],
+          colors: [accentColor, gradientEnd],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         boxShadow: [
-          BoxShadow(
-            color: accentColor.withValues(alpha: 0.30),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
+          if (!isDark)
+            BoxShadow(
+              color: accentColor.withValues(alpha: 0.30),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
         ],
       ),
       child: Stack(
@@ -553,7 +560,7 @@ class _HeroCategoryCard extends StatelessWidget {
                     ),
                     child: Icon(
                       icon,
-                      color: Colors.white,
+                      color: foreground,
                       size: 22,
                     ),
                   ),
@@ -564,8 +571,8 @@ class _HeroCategoryCard extends StatelessWidget {
                       children: [
                         Text(
                           categoryName,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: foreground,
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
                             letterSpacing: -0.2,
@@ -578,13 +585,14 @@ class _HeroCategoryCard extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.18),
+                            color: (useDarkText ? Colors.white : Colors.black)
+                                .withValues(alpha: 0.18),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             periodTitle,
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: foreground,
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                             ),
@@ -599,7 +607,7 @@ class _HeroCategoryCard extends StatelessWidget {
               Text(
                 context.l10n.total,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
+                  color: foreground.withValues(alpha: 0.85),
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.3,
@@ -611,8 +619,8 @@ class _HeroCategoryCard extends StatelessWidget {
                 child: Text(
                   totalAmountText,
                   maxLines: 1,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: foreground,
                     fontSize: 34,
                     fontWeight: FontWeight.w900,
                     letterSpacing: -0.5,

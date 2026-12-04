@@ -150,23 +150,9 @@ class _CalendarSectionState extends State<CalendarSection> {
     final monthTitle =
         context.l10n.monthYear(currentMonth.month, currentMonth.year);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(AppSizes.radiusLarge),
-        border: Border.all(
-          color: AppColors.border(context),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: AppColors.isDark(context) ? 0.16 : 0.04,
-            ),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    // The Home screen supplies the calendar's outer border and clipping.
+    return Padding(
+      padding: const EdgeInsets.all(1),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
         child: _isWeekView
@@ -281,7 +267,8 @@ class _CalendarSectionState extends State<CalendarSection> {
                           });
                         },
                       ),
-                      const SizedBox(width: 4),
+                      // Balance the reserved return-to-current-month button slot.
+                      const SizedBox(width: _MiniNavButton.size + 4),
                       Expanded(
                         child: Center(
                           child: InkWell(
@@ -336,7 +323,8 @@ class _CalendarSectionState extends State<CalendarSection> {
                           },
                         ),
                         const SizedBox(width: 4),
-                      ],
+                      ] else
+                        const SizedBox(width: _MiniNavButton.size + 4),
                       _MiniNavButton(
                         icon: Icons.chevron_right_rounded,
                         onTap: isCurrentPeriod
@@ -493,6 +481,8 @@ class _CalendarSectionState extends State<CalendarSection> {
 }
 
 class _MiniNavButton extends StatelessWidget {
+  static const double size = 34;
+
   final IconData icon;
   final VoidCallback? onTap;
   final Color? iconColor;
@@ -518,8 +508,8 @@ class _MiniNavButton extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         opacity: disabled ? 0.3 : 1.0,
         child: Container(
-          width: 34,
-          height: 34,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             color: bgColor ?? AppColors.surface(context),
             borderRadius: BorderRadius.circular(14),
@@ -580,9 +570,7 @@ Widget _buildDayVisualMarker({
           : AppColors.income)
       : AppColors.expense;
 
-  final markerColor = isBirthday
-      ? const Color(0xFFFF4081)
-      : fallbackDataColor;
+  final markerColor = isBirthday ? const Color(0xFFFF4081) : fallbackDataColor;
 
   Widget topWidget;
 
@@ -653,7 +641,7 @@ Widget _buildDayVisualMarker({
                   color: const Color(0xFF388AF6),
                   borderRadius: BorderRadius.circular(9),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF141722) : Colors.white,
+                    color: isDark ? AppColors.darkCard : Colors.white,
                     width: 1.3,
                   ),
                   boxShadow: [
@@ -697,7 +685,7 @@ Widget _buildDayVisualMarker({
               color: const Color(0xFFFF4081),
               shape: BoxShape.circle,
               border: Border.all(
-                color: isDark ? const Color(0xFF141722) : Colors.white,
+                color: isDark ? AppColors.darkCard : Colors.white,
                 width: 1.3,
               ),
               boxShadow: [
@@ -1145,17 +1133,23 @@ class _StickerFrame extends StatelessWidget {
         ? _parseHexColor(transaction.categoryColorHex!)
         : borderColor;
 
-    final radius = BorderRadius.circular(size * 0.28);
+    const stroke = 1.8;
+    final outerRadius = size * 0.32;
+    final radius = BorderRadius.circular(
+      DateUtils.isSameDay(transaction.createdAt, DateTime.now())
+          ? outerRadius - stroke
+          : size * 0.28,
+    );
 
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         color: categoryColor,
-        borderRadius: BorderRadius.circular(size * 0.32),
+        borderRadius: BorderRadius.circular(outerRadius),
         border: Border.all(
           color: categoryColor,
-          width: 1.8,
+          width: stroke,
         ),
       ),
       child: ClipRRect(

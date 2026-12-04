@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -11,13 +13,13 @@ import '../routes/route_names.dart';
 import '../constants/genz_reminder_quotes.dart';
 import 'in_app_notification_service.dart';
 import '../../data/models/user_model.dart';
+import '../../data/repositories/chat_repository.dart';
 import '../../features/feed/controllers/feed_controller.dart';
 import 'package:provider/provider.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  // Top-level background handler for FCM messages
-  debugPrint('FCM Background message received: ${message.messageId}');
+  // The OS displays FCM notification payloads while Flutter is inactive.
 }
 
 class NotificationService {
@@ -30,6 +32,8 @@ class NotificationService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   bool _isInitialized = false;
+  StreamSubscription<String>? _tokenRefresh;
+  final _presentedDirectMessages = <String>{};
 
   // Android Notification Channels
   static const String chatChannelId = 'chat_messages_channel_v4';
@@ -144,7 +148,6 @@ class NotificationService {
 
       // 5. Setup Foreground FCM Listener
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-        debugPrint('FCM Foreground message: ${message.notification?.title}');
         _handleForegroundMessage(message);
       });
 
@@ -170,31 +173,33 @@ class NotificationService {
   Future<void> syncTokenForUser(String uid) async {
     if (uid.isEmpty) return;
     try {
+      await _tokenRefresh?.cancel();
+      if (FirebaseAuth.instance.currentUser?.uid != uid) return;
+      _tokenRefresh = _fcm.onTokenRefresh.listen((token) {
+        unawaited(_saveTokenToFirestore(uid, token));
+      });
       final token = await _fcm.getToken();
       if (token != null) {
         await _saveTokenToFirestore(uid, token);
       }
 
-      _fcm.onTokenRefresh.listen((newToken) {
-        _saveTokenToFirestore(uid, newToken);
-      });
-
       // Schedule reminders for this user
       await scheduleGenZDailyReminders(checkSpentTodayForUid: uid);
       await scheduleRewindReminders(checkUid: uid);
-    } catch (e) {
-      debugPrint('Error syncing FCM token: $e');
+    } catch (_) {
+      debugPrint('Could not sync the notification registration.');
     }
   }
 
   Future<void> _saveTokenToFirestore(String uid, String token) async {
+    if (FirebaseAuth.instance.currentUser?.uid != uid) return;
     try {
       await _db.collection('users').doc(uid).update({
         'fcmTokens': FieldValue.arrayUnion([token]),
         'lastFcmToken': token,
       });
-    } catch (e) {
-      debugPrint('Error saving FCM token to firestore: $e');
+    } catch (_) {
+      debugPrint('Could not save the notification registration.');
     }
   }
 
@@ -202,14 +207,23 @@ class NotificationService {
   Future<void> removeTokenForUser(String uid) async {
     if (uid.isEmpty) return;
     try {
+      await _tokenRefresh?.cancel();
+      _tokenRefresh = null;
       final token = await _fcm.getToken();
       if (token != null) {
-        await _db.collection('users').doc(uid).update({
-          'fcmTokens': FieldValue.arrayRemove([token]),
+        final user = _db.collection('users').doc(uid);
+        await _db.runTransaction((transaction) async {
+          final snapshot = await transaction.get(user);
+          if (!snapshot.exists) return;
+          transaction.update(user, {
+            'fcmTokens': FieldValue.arrayRemove([token]),
+            if (snapshot.data()?['lastFcmToken'] == token)
+              'lastFcmToken': FieldValue.delete(),
+          });
         });
       }
-    } catch (e) {
-      debugPrint('Error removing FCM token: $e');
+    } catch (_) {
+      debugPrint('Could not remove the notification registration.');
     }
   }
 
@@ -220,6 +234,7 @@ class NotificationService {
     required String body,
     String channelId = chatChannelId,
     String? payload,
+    bool useDefaultIosSound = false,
   }) async {
     final AndroidNotificationDetails androidDetails =
         AndroidNotificationDetails(
@@ -239,11 +254,12 @@ class NotificationService {
 
     final NotificationDetails details = NotificationDetails(
       android: androidDetails,
-      iOS: const DarwinNotificationDetails(
+      iOS: DarwinNotificationDetails(
         presentAlert: true,
         presentBadge: true,
         presentSound: true,
-        sound: 'meme_sound.mp3',
+        presentBanner: useDefaultIosSound ? true : null,
+        sound: useDefaultIosSound ? null : 'meme_sound.mp3',
       ),
     );
 
@@ -254,6 +270,73 @@ class NotificationService {
       notificationDetails: details,
       payload: payload,
     );
+  }
+
+  Future<bool> directMessageNotificationsAllowed() async {
+    final android = _localNotifications.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    if (android != null) {
+      if (await android.areNotificationsEnabled() != true) return false;
+      final channels = await android.getNotificationChannels();
+      return channels?.any((channel) =>
+              channel.id == chatChannelId &&
+              channel.importance == Importance.none) !=
+          true;
+    }
+    final settings = await _fcm.getNotificationSettings();
+    return settings.authorizationStatus == AuthorizationStatus.authorized ||
+        settings.authorizationStatus == AuthorizationStatus.provisional;
+  }
+
+  Future<void> showDirectMessageNotification({
+    required String chatId,
+    required String messageId,
+    required String receiverUid,
+    required String senderUid,
+    required String title,
+    required String body,
+  }) async {
+    bool canPresent() =>
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+        FirebaseAuth.instance.currentUser?.uid == receiverUid &&
+        !InAppNotificationService.instance
+            .isCurrentlyInChat(friendId: senderUid);
+
+    if (receiverUid == senderUid ||
+        messageId.isEmpty ||
+        chatId != ChatRepository.getChatId(receiverUid, senderUid) ||
+        !canPresent()) {
+      return;
+    }
+    final key = '$chatId:$messageId';
+    if (!_presentedDirectMessages.add(key)) return;
+    if (_presentedDirectMessages.length > 256) {
+      _presentedDirectMessages.remove(_presentedDirectMessages.first);
+    }
+
+    try {
+      if (!await directMessageNotificationsAllowed()) return;
+      final chat = await _db.collection('chats').doc(chatId).get(
+            const GetOptions(source: Source.server),
+          );
+      final data = chat.data();
+      if (data == null ||
+          ChatRepository(firestore: _db).isChatMuted(data, receiverUid) ||
+          !canPresent()) {
+        return;
+      }
+      await showLocalNotification(
+        id: key.hashCode & 0x7fffffff,
+        title: title,
+        body: body,
+        useDefaultIosSound: true,
+        payload: jsonEncode(
+            {'type': 'chat', 'senderUid': senderUid, 'senderName': title}),
+      );
+    } catch (_) {
+      _presentedDirectMessages.remove(key);
+      debugPrint('Could not present the direct message notification.');
+    }
   }
 
   /// Handle incoming foreground FCM message:
@@ -275,8 +358,24 @@ class NotificationService {
     final isGroup = type == 'group_chat' || type == 'group_transaction';
     final groupId = data['groupId']?.toString();
 
+    if (type == 'chat') {
+      final chatId = data['chatId'];
+      final messageId = data['messageId'];
+      final receiverUid = data['receiverUid'];
+      if (chatId is String && messageId is String && receiverUid is String) {
+        unawaited(showDirectMessageNotification(
+          chatId: chatId,
+          messageId: messageId,
+          receiverUid: receiverUid,
+          senderUid: senderUid,
+          title: senderName,
+          body: msgText,
+        ));
+      }
+      return;
+    }
+
     final bool isChatOrSocialType = type == 'text' ||
-        type == 'chat' ||
         type == 'group_chat' ||
         type == 'reaction' ||
         type == 'message_reaction' ||

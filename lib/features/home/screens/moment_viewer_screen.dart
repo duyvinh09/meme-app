@@ -37,6 +37,21 @@ class MomentViewerScreen extends StatefulWidget {
     required this.initialIndex,
   });
 
+  static void open(BuildContext context, TransactionModel selected,
+      List<TransactionModel> transactions) {
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    final index = transactions.indexWhere((tx) => identical(tx, selected));
+    final selectedIndex = index >= 0 || selected.id.isEmpty
+        ? index
+        : transactions.indexWhere((tx) => tx.id == selected.id);
+    Navigator.of(context).push(MaterialPageRoute<bool>(
+      builder: (_) => MomentViewerScreen(
+        transactions: selectedIndex < 0 ? [selected] : transactions,
+        initialIndex: selectedIndex < 0 ? 0 : selectedIndex,
+      ),
+    ));
+  }
+
   @override
   State<MomentViewerScreen> createState() => _MomentViewerScreenState();
 }

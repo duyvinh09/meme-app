@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'avatar_with_frame.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/widget_frames.dart';
 import '../../../core/services/app_widget_service.dart';
@@ -388,35 +389,16 @@ class _WidgetFramePickerSheetState extends State<WidgetFramePickerSheet> {
                       ? CachedNetworkImage(
                           imageUrl: user!.avatarUrl,
                           fit: BoxFit.cover,
-                          errorWidget: (_, __, ___) => Container(
-                            color: AppColors.primaryBlue,
-                            child: Center(
-                              child: Text(
-                                user.name.isNotEmpty
-                                    ? user.name[0].toUpperCase()
-                                    : 'M',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
+                          errorWidget: (_, __, ___) => const Center(
+                            child: Icon(Icons.person_rounded, size: 13),
                           ),
                         )
-                      : Container(
-                          color: AppColors.primaryBlue,
-                          child: Center(
-                            child: Text(
-                              user?.name.isNotEmpty == true
-                                  ? user!.name[0].toUpperCase()
-                                  : 'M',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                              ),
-                            ),
+                      : AvatarInitials(
+                          user?.name,
+                          accountId: user?.uid,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
                           ),
                         ),
                 ),

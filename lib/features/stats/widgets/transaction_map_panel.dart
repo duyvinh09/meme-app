@@ -20,6 +20,7 @@ import '../../../core/utils/budget_name_localizer.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../data/models/transaction_model.dart';
 import '../../capture/widgets/transaction_moment_image.dart';
+import '../../home/screens/moment_viewer_screen.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../controllers/stats_controller.dart';
 import '../screens/transaction_map_screen.dart';
@@ -82,11 +83,19 @@ class TransactionMapPanel extends StatefulWidget {
   State<TransactionMapPanel> createState() => _TransactionMapPanelState();
 }
 
-class _TransactionMapPanelState extends State<TransactionMapPanel> {
+class _TransactionMapPanelState extends State<TransactionMapPanel>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => !widget.isFullScreen;
+  List<TransactionModel>? _locatedCache;
+  List<_LocationGroup>? _groupCache;
   GoogleMapController? _mapController;
   Set<Marker> _markers = {};
+  int _markerGeneration = 0;
+  bool? _mapConfigured;
+  bool _configurationCheckFailed = false;
   static final Map<String, BitmapDescriptor> _iconCache = {};
-  bool _isDark = false;
+
   late DateTime _selectedMonth;
 
   @override
@@ -94,7 +103,29 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     super.initState();
     final init = widget.initialMonth ?? DateTime.now();
     _selectedMonth = DateTime(init.year, init.month);
-    _buildMarkers();
+
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      _mapConfigured = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _buildMarkers();
+      });
+    } else {
+      unawaited(_checkMapConfiguration());
+    }
+  }
+
+  Future<void> _checkMapConfiguration() async {
+    try {
+      const channel = MethodChannel('com.duyvinh09.memeapp/maps');
+      final configured = await channel.invokeMethod<bool>('isConfigured');
+      if (!mounted) return;
+      setState(() => _mapConfigured = configured == true);
+      if (configured == true) unawaited(_buildMarkers());
+    } on PlatformException {
+      if (mounted) setState(() => _configurationCheckFailed = true);
+    } on MissingPluginException {
+      if (mounted) setState(() => _configurationCheckFailed = true);
+    }
   }
 
   @override
@@ -104,39 +135,15 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     super.dispose();
   }
 
-  Future<void> _applyMapStyle() async {
-    final controller = _mapController;
-    if (controller == null) return;
-    try {
-      // Luôn giữ bản đồ Google Map ở chế độ sáng (Light Mode) cho dễ quan sát
-      // ignore: deprecated_member_use
-      await controller.setMapStyle(_lightMapStyle);
-    } catch (e) {
-      debugPrint('[TransactionMapPanel] Error applying map style: $e');
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final isDarkNow = AppColors.isDark(context);
-    if (_isDark != isDarkNow) {
-      setState(() {
-        _isDark = isDarkNow;
-      });
-      _applyMapStyle();
-    }
-  }
-
   @override
   void didUpdateWidget(covariant TransactionMapPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     final transactionsChanged =
         _hasTransactionsChanged(oldWidget.transactions, widget.transactions) ||
-        _hasTransactionsChanged(
-          oldWidget.allTransactions ?? const [],
-          widget.allTransactions ?? const [],
-        );
+            _hasTransactionsChanged(
+              oldWidget.allTransactions ?? const [],
+              widget.allTransactions ?? const [],
+            );
     final monthChanged = widget.initialMonth != null &&
         (oldWidget.initialMonth == null ||
             oldWidget.initialMonth!.year != widget.initialMonth!.year ||
@@ -148,6 +155,8 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     }
 
     if (transactionsChanged || monthChanged) {
+      _locatedCache = null;
+      _groupCache = null;
       _buildMarkers();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -161,9 +170,10 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     List<TransactionModel> a,
     List<TransactionModel> b,
   ) {
+    if (identical(a, b)) return false;
     if (a.length != b.length) return true;
     for (int i = 0; i < a.length; i++) {
-      if (a[i].id != b[i].id) return true;
+      if (!identical(a[i], b[i])) return true;
     }
     return false;
   }
@@ -182,10 +192,11 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
   }
 
   List<TransactionModel> get locatedTransactions {
+    if (!widget.isFullScreen && _locatedCache != null) return _locatedCache!;
     final source =
         widget.isFullScreen ? _sourceTransactions : widget.transactions;
     final items = source.where((tx) {
-      if (tx.latitude == null || tx.longitude == null) return false;
+      if (!_hasValidCoordinates(tx)) return false;
       if (widget.isFullScreen) {
         return tx.createdAt.year == _selectedMonth.year &&
             tx.createdAt.month == _selectedMonth.month;
@@ -194,12 +205,25 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     }).toList();
 
     items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    if (!widget.isFullScreen) _locatedCache = items;
     return items;
+  }
+
+  bool _hasValidCoordinates(TransactionModel tx) {
+    final lat = tx.latitude;
+    final lng = tx.longitude;
+    return lat != null &&
+        lng != null &&
+        lat.isFinite &&
+        lng.isFinite &&
+        lat.abs() <= 90 &&
+        lng.abs() <= 180;
   }
 
   List<_LocationGroup> _groupTransactionsByLocation(
     List<TransactionModel> items,
   ) {
+    if (!widget.isFullScreen && _groupCache != null) return _groupCache!;
     final groups = <String, List<TransactionModel>>{};
 
     for (final tx in items) {
@@ -225,6 +249,7 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
       return b.latest.createdAt.compareTo(a.latest.createdAt);
     });
 
+    if (!widget.isFullScreen) _groupCache = result;
     return result;
   }
 
@@ -233,6 +258,8 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
   }
 
   Future<void> _buildMarkers() async {
+    if (_mapConfigured != true) return;
+    final generation = ++_markerGeneration;
     final items = locatedTransactions;
     if (items.isEmpty) {
       if (mounted) setState(() => _markers = {});
@@ -243,49 +270,59 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     final pixelRatio =
         WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
 
-    final markers = <Marker>{};
-
-    for (final group in groups) {
-      final leadTx = group.latest;
-      final categoryColor = _resolveCategoryColor(leadTx);
-      final cacheKey =
-          '${leadTx.id}_${leadTx.imageUrl}_${group.count}_${categoryColor.toARGB32()}_${pixelRatio.toStringAsFixed(1)}';
-
-      BitmapDescriptor? icon = _iconCache[cacheKey];
-
-      if (icon == null) {
-        icon = await _generateMarkerIcon(
-          group: group,
-          categoryColor: categoryColor,
-          pixelRatio: pixelRatio,
-        );
-        _iconCache[cacheKey] = icon;
-      }
-
-      markers.add(
-        Marker(
-          markerId: MarkerId(
-            '${group.latitude.toStringAsFixed(4)}_${group.longitude.toStringAsFixed(4)}',
-          ),
-          position: LatLng(group.latitude, group.longitude),
-          icon: icon,
-          anchor: const Offset(0.5, 0.95),
-          onTap: () {
-            if (group.count == 1) {
-              _showTransactionBottomSheet(context, group.transactions.first);
-            } else {
-              _showLocationGroupBottomSheet(context, group);
-            }
-          },
-        ),
+    Marker markerFor(_LocationGroup group, BitmapDescriptor icon) {
+      return Marker(
+        markerId: MarkerId(_locationKey(group.latitude, group.longitude)),
+        position: LatLng(group.latitude, group.longitude),
+        icon: icon,
+        anchor: const Offset(0.5, 1),
+        onTap: () {
+          if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+          if (group.count == 1) {
+            MomentViewerScreen.open(
+                context, group.transactions.first, group.transactions);
+          } else {
+            _showLocationGroupBottomSheet(context, group);
+          }
+        },
       );
     }
 
-    if (mounted) {
-      setState(() {
-        _markers = markers;
-      });
+    setState(() => _markers = {
+          for (final group in groups)
+            markerFor(group, BitmapDescriptor.defaultMarker),
+        });
+    final updated = {for (final marker in _markers) marker.markerId: marker};
+    for (var start = 0; start < groups.length; start += 4) {
+      if (!mounted || generation != _markerGeneration) return;
+      await Future.wait(groups.skip(start).take(4).map((group) async {
+        final leadTx = group.latest;
+        final categoryColor = _resolveCategoryColor(leadTx);
+        final cacheKey =
+            '${leadTx.id}_${leadTx.imageUrl}_${group.count}_${categoryColor.toARGB32()}_${pixelRatio.toStringAsFixed(1)}';
+
+        BitmapDescriptor? icon = _iconCache[cacheKey];
+
+        if (icon == null) {
+          try {
+            icon = await _generateMarkerIcon(
+              group: group,
+              categoryColor: categoryColor,
+              pixelRatio: pixelRatio,
+            ).timeout(const Duration(seconds: 4));
+            _iconCache[cacheKey] = icon;
+          } catch (_) {
+            return;
+          }
+        }
+
+        if (!mounted || generation != _markerGeneration) return;
+        final replacement = markerFor(group, icon);
+        updated[replacement.markerId] = replacement;
+      }));
     }
+    if (!mounted || generation != _markerGeneration) return;
+    setState(() => _markers = updated.values.toSet());
   }
 
   Future<BitmapDescriptor> _generateMarkerIcon({
@@ -306,8 +343,11 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
           targetWidth: (54 * pixelRatio).round(),
           targetHeight: (54 * pixelRatio).round(),
         );
-        final frame = await codec.getNextFrame();
-        momentImage = frame.image;
+        try {
+          momentImage = (await codec.getNextFrame()).image;
+        } finally {
+          codec.dispose();
+        }
       } catch (_) {}
     }
 
@@ -481,16 +521,25 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     }
 
     final picture = recorder.endRecording();
-    final finalImg = await picture.toImage(
-      (baseWidth * ratio).round(),
-      (baseHeight * ratio).round(),
-    );
-    final byteData = await finalImg.toByteData(format: ui.ImageByteFormat.png);
-
-    return BitmapDescriptor.bytes(
-      byteData!.buffer.asUint8List(),
-      imagePixelRatio: ratio,
-    );
+    try {
+      final finalImg = await picture.toImage(
+        (baseWidth * ratio).round(),
+        (baseHeight * ratio).round(),
+      );
+      try {
+        final byteData =
+            await finalImg.toByteData(format: ui.ImageByteFormat.png);
+        return BitmapDescriptor.bytes(
+          byteData!.buffer.asUint8List(),
+          imagePixelRatio: ratio,
+        );
+      } finally {
+        finalImg.dispose();
+      }
+    } finally {
+      picture.dispose();
+      momentImage?.dispose();
+    }
   }
 
   void _fitAllMarkers() {
@@ -606,6 +655,7 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     HapticFeedback.lightImpact();
     final now = DateTime.now();
     int sheetYear = _selectedMonth.year;
+    final sourceTransactions = List<TransactionModel>.of(_sourceTransactions);
 
     final picked = await showModalBottomSheet<DateTime>(
       context: context,
@@ -623,21 +673,17 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
 
             // Đếm số lượng giao dịch có vị trí theo từng tháng trong năm sheetYear
             final Map<int, int> monthLocationsCountMap = {};
-            for (final tx in _sourceTransactions) {
-              if (tx.createdAt.year == sheetYear &&
-                  tx.latitude != null &&
-                  tx.longitude != null) {
+            for (final tx in sourceTransactions) {
+              if (tx.createdAt.year == sheetYear && _hasValidCoordinates(tx)) {
                 monthLocationsCountMap[tx.createdAt.month] =
                     (monthLocationsCountMap[tx.createdAt.month] ?? 0) + 1;
               }
             }
 
-            final innerTileBg = isDark
-                ? const Color(0xFF1E212A)
-                : const Color(0xFFF3F5F9);
-            final innerTileBorder = isDark
-                ? const Color(0xFF2C3241)
-                : const Color(0xFFE2E7F0);
+            final innerTileBg =
+                isDark ? const Color(0xFF1E212A) : const Color(0xFFF3F5F9);
+            final innerTileBorder =
+                isDark ? const Color(0xFF2C3241) : const Color(0xFFE2E7F0);
             final textPrimary = AppColors.textPrimary(context);
             final textSecondary = AppColors.textSecondary(context);
 
@@ -925,19 +971,13 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final profile = context.watch<ProfileController>();
     final isDarkNow = profile.themeMode == ThemeMode.dark
         ? true
         : (profile.themeMode == ThemeMode.light
             ? false
             : AppColors.isDark(context));
-
-    if (_isDark != isDarkNow) {
-      _isDark = isDarkNow;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _applyMapStyle();
-      });
-    }
 
     final isDark = isDarkNow;
 
@@ -948,8 +988,7 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     final fsControlBorder = isDark
         ? Colors.white.withValues(alpha: 0.18)
         : const Color(0xFFD1D5DB).withValues(alpha: 0.60);
-    final fsControlTextColor =
-        isDark ? Colors.white : const Color(0xFF1F2937);
+    final fsControlTextColor = isDark ? Colors.white : const Color(0xFF1F2937);
     final fsControlSubColor =
         isDark ? const Color(0xFF9EACB9) : const Color(0xFF6B7280);
     final fsControlShadow = isDark
@@ -966,10 +1005,8 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     final emControlBorder = isDark
         ? Colors.white.withValues(alpha: 0.18)
         : const Color(0xFFD1D5DB).withValues(alpha: 0.55);
-    final emControlTextColor =
-        isDark ? Colors.white : const Color(0xFF1F2937);
-    final emControlSubColor =
-        isDark ? Colors.white70 : const Color(0xFF6B7280);
+    final emControlTextColor = isDark ? Colors.white : const Color(0xFF1F2937);
+    final emControlSubColor = isDark ? Colors.white70 : const Color(0xFF6B7280);
     final emControlShadow = isDark
         ? Colors.black.withValues(alpha: 0.14)
         : Colors.black.withValues(alpha: 0.05);
@@ -1029,34 +1066,56 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
 
     final mapContent = Stack(
       children: [
-        GoogleMap(
-          initialCameraPosition: CameraPosition(
-            target: LatLng(initialLat, initialLng),
-            zoom: 14.0,
-          ),
-          onMapCreated: (controller) {
-            _mapController = controller;
-            _applyMapStyle();
-            Future.delayed(const Duration(milliseconds: 200), () {
-              if (mounted) _applyMapStyle();
-            });
-            if (items.isNotEmpty) {
-              _fitAllMarkers();
-            }
-          },
-          markers: _markers,
-          style: _lightMapStyle,
-          gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{
-            Factory<OneSequenceGestureRecognizer>(
-              EagerGestureRecognizer.new,
+        if (_mapConfigured == true)
+          GoogleMap(
+            initialCameraPosition: CameraPosition(
+              target: LatLng(initialLat, initialLng),
+              zoom: 14.0,
             ),
-          },
-          zoomControlsEnabled: false,
-          myLocationButtonEnabled: false,
-          mapToolbarEnabled: false,
-          compassEnabled: false,
-          mapType: MapType.normal,
-        ),
+            onMapCreated: (controller) {
+              _mapController = controller;
+              if (items.isNotEmpty) {
+                _fitAllMarkers();
+              }
+            },
+            markers: _markers,
+            style: _lightMapStyle,
+            gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{
+              Factory<OneSequenceGestureRecognizer>(
+                EagerGestureRecognizer.new,
+              ),
+            },
+            zoomControlsEnabled: false,
+            myLocationButtonEnabled: false,
+            mapToolbarEnabled: false,
+            compassEnabled: false,
+            mapType: MapType.normal,
+          )
+        else if (_configurationCheckFailed)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                Localizations.localeOf(context).languageCode == 'vi'
+                    ? 'Không kiểm tra được cấu hình Maps trên Android. Hãy đóng ứng dụng và mở lại bản cài mới nhất.'
+                    : 'Could not check the Android Maps configuration. Close the app and reopen the latest installed build.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          )
+        else if (_mapConfigured == null)
+          const Center(child: CircularProgressIndicator())
+        else if (items.isNotEmpty)
+          Center(
+              child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              Localizations.localeOf(context).languageCode == 'vi'
+                  ? 'Bản đồ chưa được cấu hình. Hãy thêm GOOGLE_MAPS_API_KEY vào .env.json và cài lại bản Android đã build với khóa này.'
+                  : 'Map setup is missing. Set GOOGLE_MAPS_API_KEY in .env.json and reinstall the Android app built with that key.',
+              textAlign: TextAlign.center,
+            ),
+          )),
 
         // Full Screen mode overlays: Top Header Bar & Side Zoom controls
         if (widget.isFullScreen) ...[
@@ -1444,12 +1503,17 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
                           size: 13,
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          context.l10n.mapSummary(items.length, groups.length),
-                          style: TextStyle(
-                            color: emControlTextColor,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            context.l10n
+                                .mapSummary(items.length, groups.length),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: emControlTextColor,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                         if (groups.length > 1) ...[
@@ -1490,20 +1554,22 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
     );
   }
 
-  void _showLocationGroupBottomSheet(
+  Future<void> _showLocationGroupBottomSheet(
     BuildContext context,
     _LocationGroup group,
-  ) {
+  ) async {
     final latest = group.latest;
     final locationText = latest.locationName.trim().isEmpty
         ? '${latest.latitude?.toStringAsFixed(5)}, ${latest.longitude?.toStringAsFixed(5)}'
         : latest.locationName;
 
-    showModalBottomSheet(
+    ModalRoute<dynamic>? sheetRoute;
+    final selected = await showModalBottomSheet<TransactionModel>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (_) {
+      builder: (sheetContext) {
+        sheetRoute = ModalRoute.of(sheetContext);
         return SafeArea(
           child: DraggableScrollableSheet(
             expand: false,
@@ -1563,8 +1629,9 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
                     return _LocationTransactionTile(
                       transaction: tx,
                       onTap: () {
-                        Navigator.pop(context);
-                        _showTransactionBottomSheet(context, tx);
+                        if (sheetRoute?.isCurrent == true) {
+                          Navigator.pop(context, tx);
+                        }
                       },
                     );
                   }),
@@ -1575,85 +1642,11 @@ class _TransactionMapPanelState extends State<TransactionMapPanel> {
         );
       },
     );
-  }
-
-  void _showTransactionBottomSheet(
-    BuildContext context,
-    TransactionModel tx,
-  ) {
-    final locationText = tx.locationName.trim().isEmpty
-        ? '${tx.latitude?.toStringAsFixed(5)}, ${tx.longitude?.toStringAsFixed(5)}'
-        : tx.locationName;
-
-    showModalBottomSheet(
-      context: context,
-      showDragHandle: true,
-      builder: (_) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 6, 18, 22),
-            child: Row(
-              children: [
-                TransactionMomentImage(
-                  imageUrl: tx.imageUrl,
-                  category: tx.category,
-                  categoryIconCodePoint: tx.categoryIconCodePoint,
-                  categoryColorHex: tx.categoryColorHex,
-                  width: 72,
-                  height: 72,
-                  fit: BoxFit.cover,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        () {
-                          final caption = tx.caption.trim();
-                          final localizedCategory =
-                              _localizedTransactionCategory(
-                                  context, tx.category);
-                          final normalizedCaption = caption.toLowerCase();
-                          final normalizedCategory =
-                              tx.category.trim().toLowerCase();
-                          final normalizedLocalizedCategory =
-                              localizedCategory.toLowerCase();
-
-                          if (caption.isEmpty ||
-                              normalizedCaption == normalizedCategory ||
-                              normalizedCaption ==
-                                  normalizedLocalizedCategory) {
-                            return localizedCategory;
-                          }
-
-                          return caption;
-                        }(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.sectionTitle(context).copyWith(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        locationText,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.bodySecondary(context),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+    if (selected == null) return;
+    await sheetRoute?.completed;
+    if (context.mounted) {
+      MomentViewerScreen.open(context, selected, group.transactions);
+    }
   }
 }
 

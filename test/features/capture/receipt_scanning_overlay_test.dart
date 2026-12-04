@@ -35,10 +35,11 @@ void main() {
       } else {
         final before =
             tester.widget<Transform>(beam).transform.getTranslation().y;
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 360));
         final after =
             tester.widget<Transform>(beam).transform.getTranslation().y;
-        expect(after, greaterThan(before));
+        expect(before, closeTo(-204, 0.1));
+        expect(after, closeTo(18, 0.1));
       }
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

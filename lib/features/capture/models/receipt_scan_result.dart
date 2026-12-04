@@ -29,7 +29,9 @@ class ReceiptScanResult {
       this.category,
       this.hasText = true,
       this.foreignCurrency = false,
+      this.apiCategories = const [],
       this.recognizedText = ''});
+  final List<String> apiCategories;
   final String recognizedText;
   final int? amountVnd;
   final int? usdCents;
@@ -40,6 +42,7 @@ class ReceiptScanResult {
     if (cents == null) return null;
     return '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
   }
+
   final ReceiptCategorySuggestion? category;
   final bool hasText;
   final bool foreignCurrency;
