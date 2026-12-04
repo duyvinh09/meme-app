@@ -91,30 +91,32 @@ class _BudgetHistoryScreenState extends State<BudgetHistoryScreen> {
     return AppIconRegistry.fromCodePoint(codePoint);
   }
 
+  BudgetModel get _budget =>
+      widget.budget ??
+      BudgetModel(
+        id: '',
+        userId: '',
+        name: widget.budgetName,
+        nameEn: widget.budgetNameEn,
+        iconCodePoint: widget.iconCodePoint,
+        colorHex: widget.colorHex,
+        limitAmount: widget.limitAmount,
+        spentAmount: 0,
+        isDefault: false,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+        period: 'monthly',
+        budgetType: 'category',
+      );
+
   List<_BudgetPeriodData> _buildPeriods(
+    BudgetModel budget,
     List<TransactionModel> transactions,
   ) {
     final now = DateTime.now();
-    final b = widget.budget ??
-        BudgetModel(
-          id: '',
-          userId: '',
-          name: widget.budgetName,
-          nameEn: widget.budgetNameEn,
-          iconCodePoint: widget.iconCodePoint,
-          colorHex: widget.colorHex,
-          limitAmount: widget.limitAmount,
-          spentAmount: 0,
-          isDefault: false,
-          createdAt: DateTime.now(),
-          period: 'monthly',
-          budgetType: 'category',
-        );
-
     final isEn = Localizations.localeOf(context).languageCode == 'en';
 
     final historyCycles = BudgetCycleHelper.getHistoricalCycles(
-      b,
+      budget,
       transactions,
       count: selectedPeriodCount,
       refDate: now,
@@ -149,24 +151,6 @@ class _BudgetHistoryScreenState extends State<BudgetHistoryScreen> {
   String _shortMonthLabel(DateTime date) {
     final isEn = Localizations.localeOf(context).languageCode == 'en';
     return isEn ? 'M${date.month}' : 'T${date.month}';
-  }
-
-  String _compactMoney(double value) {
-    final abs = value.abs();
-
-    if (abs >= 1000000000) {
-      return '${(value / 1000000000).toStringAsFixed(1)}B';
-    }
-
-    if (abs >= 1000000) {
-      return '${(value / 1000000).toStringAsFixed(1)}M';
-    }
-
-    if (abs >= 1000) {
-      return '${(value / 1000).toStringAsFixed(0)}K';
-    }
-
-    return value.toStringAsFixed(0);
   }
 
   double _average(List<_BudgetPeriodData> periods) {
@@ -204,7 +188,11 @@ class _BudgetHistoryScreenState extends State<BudgetHistoryScreen> {
     final stats = context.watch<StatsController>();
     final l10n = context.l10n;
 
-    final periods = _buildPeriods(stats.transactions);
+    final budget = _budget;
+    final chartPeriods = _buildPeriods(budget, stats.transactions);
+    final periods = chartPeriods
+        .where((period) => !period.endDate.isBefore(budget.createdAt))
+        .toList();
 
     if (stats.isLoading) {
       return Scaffold(
@@ -299,10 +287,15 @@ class _BudgetHistoryScreenState extends State<BudgetHistoryScreen> {
             ),
             const SizedBox(height: 12),
             _BudgetChartCard(
-              periods: periods,
+              periods: chartPeriods,
+              compactMonthAxis: budget.period == 'monthly',
               limitAmount: widget.limitAmount,
               color: color,
-              compactMoney: _compactMoney,
+              compactMoney: (value) =>
+                  AppCurrencyFormatter.formatCompactFromVnd(
+                amountVnd: value,
+                currency: currency,
+              ),
               monthLabel: _shortMonthLabel,
             ),
             const SizedBox(height: 12),
@@ -313,34 +306,12 @@ class _BudgetHistoryScreenState extends State<BudgetHistoryScreen> {
               monthLabel: _monthLabel,
               onPeriodTap: (item) {
                 HapticFeedback.lightImpact();
-                final b = widget.budget ??
-                    BudgetModel(
-                      id: '',
-                      userId: '',
-                      name: widget.budgetName,
-                      nameEn: widget.budgetNameEn,
-                      iconCodePoint: widget.iconCodePoint,
-                      colorHex: widget.colorHex,
-                      limitAmount: widget.limitAmount,
-                      spentAmount: 0,
-                      isDefault: false,
-                      createdAt: DateTime.now(),
-                      period: 'monthly',
-                      budgetType: 'category',
-                    );
-
-                final list = stats.transactions.where((tx) {
-                  if (tx.type != 'expense') return false;
-                  if (!BudgetCycleHelper.matchesCategory(b, tx.category)) {
-                    return false;
-                  }
-                  if (item.endDate != null) {
-                    return !tx.createdAt.isBefore(item.date) &&
-                        !tx.createdAt.isAfter(item.endDate!);
-                  }
-                  return tx.createdAt.year == item.date.year &&
-                      tx.createdAt.month == item.date.month;
-                }).toList()
+                final list = BudgetCycleHelper.expensesInPeriod(
+                  budget,
+                  stats.transactions,
+                  startDate: item.date,
+                  endDate: item.endDate,
+                ).toList()
                   ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
                 Navigator.push(
@@ -679,6 +650,7 @@ class _PeriodCountSelector extends StatelessWidget {
 }
 
 class _BudgetChartCard extends StatefulWidget {
+  final bool compactMonthAxis;
   final List<_BudgetPeriodData> periods;
   final double limitAmount;
   final Color color;
@@ -687,6 +659,7 @@ class _BudgetChartCard extends StatefulWidget {
 
   const _BudgetChartCard({
     required this.periods,
+    required this.compactMonthAxis,
     required this.limitAmount,
     required this.color,
     required this.compactMoney,
@@ -734,6 +707,10 @@ class _BudgetChartCardState extends State<_BudgetChartCard>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final periods = widget.periods;
+    final compactMonths = widget.compactMonthAxis && periods.isNotEmpty;
+    String monthYear(DateTime date) =>
+        '${date.month.toString().padLeft(2, '0')}/${date.year}';
+
     final maxSpent =
         periods.isEmpty ? 0.0 : periods.map((e) => e.total).reduce(math.max);
 
@@ -755,12 +732,42 @@ class _BudgetChartCardState extends State<_BudgetChartCard>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            l10n.compareOverPeriods,
-            style: AppTextStyles.sectionTitle(context).copyWith(
-              fontSize: 16,
-              fontWeight: FontWeight.w900,
-            ),
+          OverflowBar(
+            spacing: 12,
+            overflowSpacing: 4,
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowAlignment: OverflowBarAlignment.end,
+            children: [
+              Text(
+                l10n.compareOverPeriods,
+                style: AppTextStyles.sectionTitle(context).copyWith(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              if (compactMonths)
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: widget.color.withValues(alpha: 0.10),
+                    border:
+                        Border.all(color: widget.color.withValues(alpha: 0.35)),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    child: Text(
+                      periods.first.date.year == periods.last.date.year
+                          ? '${periods.last.date.year}'
+                          : '${monthYear(periods.first.date)} \u2013 ${monthYear(periods.last.date)}',
+                      style: AppTextStyles.caption(context).copyWith(
+                        color: widget.color,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -820,7 +827,7 @@ class _BudgetChartCardState extends State<_BudgetChartCard>
                       bottomTitles: AxisTitles(
                         sideTitles: SideTitles(
                           showTitles: true,
-                          reservedSize: 28,
+                          reservedSize: compactMonths ? 26 : 40,
                           getTitlesWidget: (value, meta) {
                             final index = value.toInt();
 
@@ -831,13 +838,24 @@ class _BudgetChartCardState extends State<_BudgetChartCard>
                             final item = periods[index];
                             final label =
                                 item.shortLabel ?? widget.monthLabel(item.date);
+                            final year = item.date.year.toString();
                             return Padding(
                               padding: const EdgeInsets.only(top: 6),
-                              child: Text(
-                                label,
-                                style: AppTextStyles.caption(context).copyWith(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                              child: SizedBox(
+                                width: meta.parentAxisSize / periods.length,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    compactMonths || label == year
+                                        ? label
+                                        : '$label\n$year',
+                                    textAlign: TextAlign.center,
+                                    style:
+                                        AppTextStyles.caption(context).copyWith(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ),
                               ),
                             );
@@ -868,7 +886,8 @@ class _BudgetChartCardState extends State<_BudgetChartCard>
                         barRods: [
                           BarChartRodData(
                             toY: item.total * animValue,
-                            width: 26,
+                            width:
+                                compactMonths && periods.length == 12 ? 14 : 26,
                             borderRadius: const BorderRadius.vertical(
                               top: Radius.circular(6),
                             ),
@@ -897,7 +916,7 @@ class _BudgetChartCardState extends State<_BudgetChartCard>
                         tooltipMargin: 4,
                         getTooltipItem: (group, groupIndex, rod, rodIndex) {
                           return BarTooltipItem(
-                            widget.compactMoney(rod.toY),
+                            widget.compactMoney(periods[group.x].total),
                             TextStyle(
                               color: AppColors.textSecondary(context),
                               fontSize: 10.5,
@@ -1260,7 +1279,7 @@ class _PeriodDetailItem extends StatelessWidget {
 
 class _BudgetPeriodData {
   final DateTime date;
-  final DateTime? endDate;
+  final DateTime endDate;
   final double total;
   final bool isCurrent;
   final bool isOverLimit;
@@ -1270,7 +1289,7 @@ class _BudgetPeriodData {
 
   const _BudgetPeriodData({
     required this.date,
-    this.endDate,
+    required this.endDate,
     required this.total,
     required this.isCurrent,
     required this.isOverLimit,

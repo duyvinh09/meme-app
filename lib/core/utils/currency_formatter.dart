@@ -84,13 +84,15 @@ class AppCurrencyFormatter {
     required double amountVnd,
     required String? currency,
   }) {
-    final currentCurrency = normalizeCurrency(currency);
-    final displayAmount = fromVnd(
-      amountVnd: amountVnd,
-      currency: currentCurrency,
+    return formatDisplayAmount(
+      fromVnd(amountVnd: amountVnd, currency: currency),
+      currency: currency,
     );
+  }
 
-    if (currentCurrency == 'USD') {
+  static String formatDisplayAmount(double displayAmount,
+      {required String? currency}) {
+    if (normalizeCurrency(currency) == 'USD') {
       return NumberFormat.currency(
         locale: 'en_US',
         symbol: '\$',
@@ -103,6 +105,28 @@ class AppCurrencyFormatter {
       symbol: '₫',
       decimalDigits: 0,
     ).format(displayAmount);
+  }
+
+  static String formatCompactFromVnd({
+    required double amountVnd,
+    required String? currency,
+  }) {
+    return formatCompactDisplayAmount(
+      fromVnd(amountVnd: amountVnd, currency: currency),
+      currency: currency,
+    );
+  }
+
+  static String formatCompactDisplayAmount(double value,
+      {required String? currency}) {
+    if (value.abs() < 1000) {
+      return formatDisplayAmount(value, currency: currency);
+    }
+    final compact = NumberFormat.compact(locale: 'en_US').format(value);
+    final sign = symbol(currency);
+    return normalizeCurrency(currency) == 'USD'
+        ? '$sign$compact'
+        : '$compact $sign';
   }
 
   static String formatInputHint(String? currency) {

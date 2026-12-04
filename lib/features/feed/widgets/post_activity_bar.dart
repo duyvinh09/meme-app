@@ -164,6 +164,8 @@ class PostActivityBar extends StatelessWidget {
                               Flexible(
                                   child: Text(
                                 context.l10n.noPostActivityYet,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: isDark

@@ -98,23 +98,6 @@ class _MonthlyComparisonCardState extends State<MonthlyComparisonCard>
     return tx.type == 'income' && !isGroupContrib;
   }
 
-  String _formatCompactValue(double value) {
-    if (value <= 0) return '0';
-    if (value >= 1000000000) {
-      final v = value / 1000000000;
-      return '${v.toStringAsFixed(v >= 10 || v % 1 == 0 ? 0 : 1)}B';
-    }
-    if (value >= 1000000) {
-      final v = value / 1000000;
-      return '${v.toStringAsFixed(v >= 10 || v % 1 == 0 ? 0 : 1)}M';
-    }
-    if (value >= 1000) {
-      final v = value / 1000;
-      return '${v.toStringAsFixed(v >= 10 || v % 1 == 0 ? 0 : 1)}K';
-    }
-    return value.toInt().toString();
-  }
-
   String _getMonthShortLabel(DateTime date, bool isEn) {
     if (isEn) {
       const enMonths = [
@@ -175,8 +158,10 @@ class _MonthlyComparisonCardState extends State<MonthlyComparisonCard>
 
       return _MonthData(
         date: m,
-        income: inc,
-        expense: exp,
+        income: AppCurrencyFormatter.fromVnd(
+            amountVnd: inc, currency: widget.currency),
+        expense: AppCurrencyFormatter.fromVnd(
+            amountVnd: exp, currency: widget.currency),
       );
     }).toList();
 
@@ -185,8 +170,8 @@ class _MonthlyComparisonCardState extends State<MonthlyComparisonCard>
         monthDataList.fold(0.0, (sum, item) => sum + item.expense);
     final double avgExpense =
         _selectedMonths > 0 ? totalExpense / _selectedMonths : 0.0;
-    final String avgExpenseFormatted = AppCurrencyFormatter.formatFromVnd(
-      amountVnd: avgExpense,
+    final String avgExpenseFormatted = AppCurrencyFormatter.formatDisplayAmount(
+      avgExpense,
       currency: widget.currency,
     );
 
@@ -197,20 +182,17 @@ class _MonthlyComparisonCardState extends State<MonthlyComparisonCard>
       if (item.expense > maxVal) maxVal = item.expense;
     }
 
-    // Determine nice rounded maxY and step
-    double maxY = maxVal <= 0 ? 1000000 : maxVal * 1.18;
-    final double power =
-        math.pow(10, (math.log(maxY) / math.ln10).floor()).toDouble();
-    final double lead = maxY / power;
-    if (lead <= 2) {
-      maxY = 2 * power;
-    } else if (lead <= 5) {
-      maxY = 5 * power;
-    } else {
-      maxY = 10 * power;
-    }
-
-    final double step = maxY / 3;
+    final isUsd =
+        AppCurrencyFormatter.normalizeCurrency(widget.currency) == 'USD';
+    final minStep = isUsd ? 0.01 : 1.0;
+    final targetMax = maxVal > 0 ? maxVal * 1.18 : (isUsd ? 1.0 : 1000000.0);
+    final targetStep = math.max(targetMax / 3, minStep);
+    final magnitude =
+        math.pow(10, (math.log(targetStep) / math.ln10).floor()).toDouble();
+    final step =
+        const [1, 2, 5, 10].firstWhere((n) => n * magnitude >= targetStep) *
+            magnitude;
+    final maxY = (targetMax / step).ceil() * step;
 
     final String cardTitle = isEn ? 'Monthly comparison' : 'So sánh theo tháng';
     final String avgSubtitle = isEn
@@ -366,7 +348,7 @@ class _MonthlyComparisonCardState extends State<MonthlyComparisonCard>
                         leftTitles: AxisTitles(
                           sideTitles: SideTitles(
                             showTitles: true,
-                            reservedSize: 32,
+                            reservedSize: 54,
                             interval: step,
                             getTitlesWidget: (value, meta) {
                               if (value < 0 || value > maxY) {
@@ -374,13 +356,19 @@ class _MonthlyComparisonCardState extends State<MonthlyComparisonCard>
                               }
                               return Padding(
                                 padding: const EdgeInsets.only(right: 4),
-                                child: Text(
-                                  _formatCompactValue(value),
-                                  textAlign: TextAlign.right,
-                                  style: TextStyle(
-                                    color: widget.textSecondary,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    AppCurrencyFormatter
+                                        .formatCompactDisplayAmount(value,
+                                            currency: widget.currency),
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color: widget.textSecondary,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               );
@@ -445,7 +433,7 @@ class _MonthlyComparisonCardState extends State<MonthlyComparisonCard>
                               children: [
                                 TextSpan(
                                   text:
-                                      '$label: ${AppCurrencyFormatter.formatFromVnd(amountVnd: amount, currency: widget.currency)}',
+                                      '$label: ${AppCurrencyFormatter.formatDisplayAmount(amount, currency: widget.currency)}',
                                   style: TextStyle(
                                     color: color,
                                     fontSize: 12,

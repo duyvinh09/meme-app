@@ -269,21 +269,27 @@ class BudgetCycleHelper {
     required DateTime startDate,
     required DateTime endDate,
   }) {
-    double total = 0.0;
+    return expensesInPeriod(
+      budget,
+      transactions,
+      startDate: startDate,
+      endDate: endDate,
+    ).fold<double>(0, (sum, tx) => sum + tx.amount);
+  }
 
-    for (final tx in transactions) {
-      if (tx.type != 'expense') continue;
-
-      if (tx.createdAt.isBefore(startDate) || tx.createdAt.isAfter(endDate)) {
-        continue;
-      }
-
-      if (matchesCategory(budget, tx.category)) {
-        total += tx.amount;
-      }
-    }
-
-    return total;
+  static Iterable<TransactionModel> expensesInPeriod(
+    BudgetModel budget,
+    List<TransactionModel> transactions, {
+    required DateTime startDate,
+    required DateTime endDate,
+  }) {
+    final start =
+        budget.createdAt.isAfter(startDate) ? budget.createdAt : startDate;
+    return transactions.where((tx) =>
+        tx.type == 'expense' &&
+        !tx.createdAt.isBefore(start) &&
+        !tx.createdAt.isAfter(endDate) &&
+        matchesCategory(budget, tx.category));
   }
 
   /// Human-friendly cycle subtitle for budget cards.
