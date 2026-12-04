@@ -1,11 +1,90 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as img;
 
 class GenZCaptionService {
   GenZCaptionService._();
 
+  static const _useLocalBackend = kDebugMode &&
+      bool.fromEnvironment('MEME_CAPTION_LOCAL', defaultValue: true);
+
   static final GenZCaptionService instance = GenZCaptionService._();
 
   factory GenZCaptionService() => instance;
+
+  Future<({String? caption, bool poolUnavailable})> suggest({
+    required File? photo,
+    required String draft,
+    required String category,
+    required String language,
+    required List<String> recent,
+  }) async {
+    const failed = (caption: null as String?, poolUnavailable: false);
+    final client = http.Client();
+    try {
+      return await (() async {
+        final user = FirebaseAuth.instance.currentUser;
+        if (user == null) return failed;
+        final token = await user.getIdToken();
+        if (token == null) return failed;
+        final picture = photo == null
+            ? null
+            : await compute(_encodeCaptionPhoto, photo.path);
+        if ((photo != null && picture == null) ||
+            FirebaseAuth.instance.currentUser?.uid != user.uid) {
+          return failed;
+        }
+        final project = Firebase.app().options.projectId;
+        final endpoint = _useLocalBackend
+            ? Uri.http('127.0.0.1:5001', '/$project/us-central1/suggestCaption')
+            : Uri.https(
+                'us-central1-$project.cloudfunctions.net', '/suggestCaption');
+        final response = await client.post(
+          endpoint,
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'data': {
+              if (picture != null) 'image': picture,
+              'draft': draft,
+              'category': category,
+              'language': language,
+              'recent': recent,
+              'examples': _defaultCaptions(category, language).take(3).toList(),
+            },
+          }),
+        );
+        if (response.statusCode != 200) return failed;
+        final payload = jsonDecode(utf8.decode(response.bodyBytes));
+        if (payload is! Map<String, dynamic>) return failed;
+        final result = payload['result'] ?? payload['data'];
+        if (result is! Map<String, dynamic>) return failed;
+        final caption = result['caption'];
+        return (
+          caption: result['status'] == 'generated' &&
+                  caption is String &&
+                  caption.trim().isNotEmpty
+              ? caption
+              : null,
+          poolUnavailable: result['status'] == 'pool_unavailable',
+        );
+      })()
+          .timeout(const Duration(seconds: 10));
+    } on Exception {
+      return failed;
+    } finally {
+      client.close();
+    }
+  }
 
   final Random _random = Random();
   final _remaining = <(String, String), List<String>>{};
@@ -381,9 +460,7 @@ class GenZCaptionService {
       [String uiLanguage = 'vi', String displayed = '']) {
     final lang = _normalizeLanguageCode(uiLanguage);
     final canonicalCategory = _normalizeCategory(category);
-    final pool =
-        lang == 'en' ? _categoryDefaultCaptionsEn : _categoryDefaultCaptionsVi;
-    final list = pool[canonicalCategory] ?? pool['Khác']!;
+    final list = _defaultCaptions(canonicalCategory, lang);
     final key = (lang, canonicalCategory);
     final remaining = _remaining.putIfAbsent(key, () => []);
     final avoid = displayed.trim().isEmpty ? _previous[key] : displayed.trim();
@@ -397,6 +474,13 @@ class GenZCaptionService {
       remaining.insert(0, remaining.removeLast());
     }
     return _previous[key] = remaining.removeLast();
+  }
+
+  List<String> _defaultCaptions(String category, String language) {
+    final pool = _normalizeLanguageCode(language) == 'en'
+        ? _categoryDefaultCaptionsEn
+        : _categoryDefaultCaptionsVi;
+    return pool[_normalizeCategory(category)] ?? pool['Khác']!;
   }
 
   /// 2. Biến đổi caption hiện tại sang phong cách Gen Z ngắn gọn, hài hước, tự nhiên.
@@ -723,4 +807,24 @@ class GenZCaptionService {
     if (clean.isEmpty) return clean;
     return clean[0].toUpperCase() + clean.substring(1);
   }
+}
+
+Future<String?> _encodeCaptionPhoto(String path) async {
+  final file = File(path);
+  if (await file.length() > 32 * 1024 * 1024) return null;
+  final bytes = await file.readAsBytes();
+  final decoder = img.findDecoderForData(bytes);
+  final info = decoder?.startDecode(bytes);
+  if (info == null || info.width * info.height > 25 * 1000 * 1000) return null;
+  final decoded = decoder?.decodeFrame(0);
+  if (decoded == null) return null;
+  final oriented = img.bakeOrientation(decoded);
+  final preview = max(oriented.width, oriented.height) <= 768
+      ? oriented
+      : oriented.width >= oriented.height
+          ? img.copyResize(oriented, width: 768)
+          : img.copyResize(oriented, height: 768);
+  final pixels = img.Image(width: preview.width, height: preview.height);
+  img.compositeImage(pixels, preview);
+  return base64Encode(img.encodeJpg(pixels, quality: 78));
 }

@@ -2,7 +2,7 @@ import '../models/receipt_scan_result.dart';
 import 'receipt_text.dart';
 import 'receipt_total_inference.dart';
 
-/// Only reads labelled amounts. Never guesses from the largest number on a bill.
+/// Reads labelled totals and explicit VND amounts on transfer confirmations.
 class ReceiptAmountReader {
   static const maxAmount = 999999999999;
   static const _payableLabels = [
@@ -262,6 +262,36 @@ class ReceiptAmountReader {
       r'\b(?:eur|khr|gbp|jpy|thb|vnd|cad|aud|nzd|sgd|hkd)\b|[€£¥៛฿₫]|(?:ca?|au?|nz|sg?|hk)\$|\d\s*đ',
       caseSensitive: false);
 
+  static final _transferSuccess = RegExp(
+      r'^(?:(?:da )?chuyen(?: tien| khoan)? thanh cong|transfer (?:successful|completed)|successfully transferred)\b');
+  static final _transactionSuccess =
+      RegExp(r'^(?:giao dich thanh cong|transaction successful)\b');
+  static final _beneficiary = RegExp(
+      r'^(?:tai khoan (?:nhan|thu huong|nguoi nhan)|ngan hang (?:nhan|thu huong)|nguoi thu huong|recipient account|beneficiary account)\b');
+  static final _transferVndLine = RegExp(
+      r'^(?:(?:vnd|₫|d)\s*[:：]?\s*([\d., ]+)|([\d., ]+)\s*(?:vnd\.?|₫|d|dong))$');
+
+  static bool isBankTransferConfirmation(List<ReceiptLine> lines) {
+    final text = lines.map((line) => normalizeReceiptText(line.text));
+    return text.any(_transferSuccess.hasMatch) ||
+        (text.any(_transactionSuccess.hasMatch) &&
+            text.any(_beneficiary.hasMatch));
+  }
+
+  static int? _readBankTransferAmount(List<ReceiptLine> lines) {
+    if (!isBankTransferConfirmation(lines)) return null;
+    final amounts = <int>{};
+    for (final line in lines) {
+      final match =
+          _transferVndLine.firstMatch(normalizeReceiptText(line.text));
+      final number = match?.group(1) ?? match?.group(2);
+      if (number == null) continue;
+      final amount = readVnd(number);
+      if (amount != null) amounts.add(amount);
+    }
+    return amounts.length == 1 ? amounts.single : null;
+  }
+
   static bool explicitlyUsd(List<ReceiptLine> rows) =>
       rows.any((row) => _explicitUsd.hasMatch(row.text.toLowerCase()));
 
@@ -407,7 +437,8 @@ class ReceiptAmountReader {
     if (lineTotals.isNotEmpty) {
       return lineTotals.length == 1 ? lineTotals.single : null;
     }
-    return ReceiptTotalInference.infer(lines, readVnd);
+    return ReceiptTotalInference.infer(lines, readVnd) ??
+        _readBankTransferAmount(lines);
   }
 
   static int? _readLabelAmount(String suffix, List<ReceiptLine> lines) {

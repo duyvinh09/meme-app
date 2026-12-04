@@ -11,6 +11,7 @@ class AmountCalculatorKeypadSheet extends StatefulWidget {
   final VoidCallback? onConfirm;
   final VoidCallback? onMaxDigitsExceeded;
   final bool? isDark;
+  final bool finalizeOnDispose;
 
   const AmountCalculatorKeypadSheet({
     super.key,
@@ -22,6 +23,7 @@ class AmountCalculatorKeypadSheet extends StatefulWidget {
     this.onConfirm,
     this.onMaxDigitsExceeded,
     this.isDark,
+    this.finalizeOnDispose = true,
   });
 
   static Future<String?> show(
@@ -73,13 +75,17 @@ class _AmountCalculatorKeypadSheetState
   @override
   void didUpdateWidget(covariant AmountCalculatorKeypadSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialAmount != widget.initialAmount && _rawExpression.isEmpty) {
+    if (oldWidget.initialAmount != widget.initialAmount &&
+        _rawExpression.isEmpty) {
       _syncInitialAmount();
     }
   }
 
   void _syncInitialAmount() {
-    final clean = widget.initialAmount.replaceAll(RegExp(r'[^0-9.]'), '');
+    final clean = widget.initialAmount.replaceAll(
+      _isUsd ? RegExp(r'[^0-9.]') : RegExp(r'[^0-9]'),
+      '',
+    );
     if (clean.isNotEmpty && clean != '0') {
       _rawExpression = clean;
     }
@@ -306,9 +312,11 @@ class _AmountCalculatorKeypadSheetState
 
   @override
   void dispose() {
-    final finalAmount = _finalFormattedAmountText;
-    if (finalAmount.isNotEmpty) {
-      widget.onAmountChanged(finalAmount);
+    if (widget.finalizeOnDispose) {
+      final finalAmount = _finalFormattedAmountText;
+      if (finalAmount.isNotEmpty) {
+        widget.onAmountChanged(finalAmount);
+      }
     }
     super.dispose();
   }
@@ -332,7 +340,8 @@ class _AmountCalculatorKeypadSheetState
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () {}, // Absorb all taps so fast typing never dismisses the keyboard
+      onTap:
+          () {}, // Absorb all taps so fast typing never dismisses the keyboard
       onVerticalDragUpdate: (details) {
         if (details.primaryDelta != null && details.primaryDelta! > 7) {
           _onDonePressed();
@@ -369,7 +378,8 @@ class _AmountCalculatorKeypadSheetState
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onVerticalDragUpdate: (details) {
-                  if (details.primaryDelta != null && details.primaryDelta! > 4) {
+                  if (details.primaryDelta != null &&
+                      details.primaryDelta! > 4) {
                     _onDonePressed();
                   }
                 },
@@ -392,7 +402,8 @@ class _AmountCalculatorKeypadSheetState
               if (_hasOperator)
                 Container(
                   margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(
                     color: isDarkMode
                         ? Colors.white.withValues(alpha: 0.06)
@@ -667,9 +678,7 @@ class _AmountCalculatorKeypadSheetState
                     ? (isDarkMode
                         ? Colors.white.withValues(alpha: 0.90)
                         : const Color(0xFF334155))
-                    : (isDarkMode
-                        ? Colors.white
-                        : const Color(0xFF0F172A)));
+                    : (isDarkMode ? Colors.white : const Color(0xFF0F172A)));
 
     // Key elevation shadow
     final keyShadow = isAction
@@ -791,8 +800,7 @@ class _MathExpressionEvaluator {
             if (num == null) return null;
             tokens.add(num);
             currentNumber = '';
-          } else if (char == '-' &&
-              (tokens.isEmpty || tokens.last is String)) {
+          } else if (char == '-' && (tokens.isEmpty || tokens.last is String)) {
             currentNumber = '-';
             continue;
           }

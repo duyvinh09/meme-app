@@ -831,7 +831,8 @@ class _BudgetScreenState extends State<BudgetScreen>
                             }),
                           ),
                           const SizedBox(height: 10),
-                          ...budget.budgets.map((item) {
+                          ...budget.budgets.asMap().entries.map((entry) {
+                            final item = entry.value;
                             final budgetColor = _parseHexColor(item.colorHex);
                             final budgetIcon = _budgetIcon(item.iconCodePoint);
                             final displayName = BudgetNameLocalizer.display(
@@ -859,7 +860,8 @@ class _BudgetScreenState extends State<BudgetScreen>
                                     );
                             final expanded =
                                 _themesExpanded || _openThemeId == item.id;
-                            final isLast = item.id == budget.budgets.last.id;
+                            final isLast =
+                                entry.key == budget.budgets.length - 1;
                             Widget buildCard(bool joined) => _BudgetItemCard(
                                   fill: _topicFill,
                                   key: ValueKey(item.id),
@@ -1871,19 +1873,29 @@ class _BudgetItemCard extends StatelessWidget {
     final headerForeground = AppColors.textPrimary(context);
 
     const duration = Duration(milliseconds: 220);
+    const overlapDepth = 12.0;
+    final isOverlapped = !expanded && !isLast;
+    // Stacked outlines extend behind the next card. Give the last card that
+    // same height through its layout so the full bottom edge stays visible.
+    final headerPadding = !expanded && isLast ? 10 + overlapDepth / 2 : 10.0;
     final cardRadius = joined
         ? const BorderRadius.horizontal(left: Radius.circular(20))
         : BorderRadius.vertical(
             top: const Radius.circular(20),
-            bottom: Radius.circular(expanded ? 20 : 14),
+            bottom: Radius.circular(isOverlapped ? 14 : 20),
           );
     return AnimatedPadding(
       duration: duration,
       curve: Curves.easeOutCubic,
-      padding: EdgeInsets.only(bottom: expanded || isLast ? 10 : 0),
+      padding: EdgeInsets.fromLTRB(
+        isOverlapped ? 2 : 0,
+        0,
+        isOverlapped ? 2 : 0,
+        isOverlapped ? 0 : 10,
+      ),
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(
-          bottom: expanded || isLast ? 0 : -12,
+          bottom: isOverlapped ? -overlapDepth : 0,
           child: DecoratedBox(
               decoration: BoxDecoration(
             color: AppColors.card(context),
@@ -1916,8 +1928,8 @@ class _BudgetItemCard extends StatelessWidget {
                             borderRadius: cardRadius,
                             onTap: onHeaderTap,
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 10),
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: headerPadding),
                               child: Row(
                                 children: [
                                   _BudgetTopicIcon(
@@ -2509,14 +2521,19 @@ class _SectionTitle extends StatelessWidget {
                       child: Text(title,
                           style: AppTextStyles.sectionTitle(context).copyWith(
                               fontSize: 17, fontWeight: FontWeight.w800)))))),
-      IconButton(
+      Semantics(
+        label: title,
+        expanded: expanded,
+        child: IconButton(
           onPressed: onTap,
-          tooltip: title,
           icon: Icon(
-              expanded
-                  ? Icons.keyboard_arrow_up_rounded
-                  : Icons.keyboard_arrow_down_rounded,
-              color: AppColors.textSecondary(context))),
+            expanded
+                ? Icons.keyboard_arrow_up_rounded
+                : Icons.keyboard_arrow_down_rounded,
+            color: AppColors.textSecondary(context),
+          ),
+        ),
+      ),
     ]);
   }
 }

@@ -53,6 +53,8 @@ SESSION_HANDOFF.md
 .env*.json
 !.env.example.json
 .env*.local
+/functions/.env.*
+!/functions/.env.example
 # Firebase / FCM Service Account Secrets
 /assets/fcm_service_account.json
 *service_account*.json

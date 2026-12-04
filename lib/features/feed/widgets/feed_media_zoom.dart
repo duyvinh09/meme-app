@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 
 typedef _MediaTransform = ({double scale, Offset offset, double angle});
 
+const _backgroundReturnDuration = Duration(milliseconds: 160);
+
 /// Hides the Feed and its navigation without unmounting either.
 class FeedZoomBackground extends StatefulWidget {
   const FeedZoomBackground({super.key, required this.child});
@@ -18,32 +20,49 @@ class FeedZoomBackground extends StatefulWidget {
 
 class _FeedZoomBackgroundState extends State<FeedZoomBackground> {
   Object? _owner;
+  Animation<double>? _returnFade;
 
-  void hide(Object owner) => setState(() => _owner = owner);
+  void hide(Object owner) => setState(() {
+        _owner = owner;
+        _returnFade = null;
+      });
+
+  void reveal(Object owner, Animation<double> fade) {
+    if (mounted && identical(_owner, owner)) {
+      setState(() => _returnFade = fade);
+    }
+  }
 
   void restore(Object owner) {
     if (mounted && identical(_owner, owner)) {
-      setState(() => _owner = null);
+      setState(() {
+        _owner = null;
+        _returnFade = null;
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final hidden = _owner != null;
+    final blocked = _owner != null;
+    final fade = _returnFade ??
+        (blocked
+            ? const AlwaysStoppedAnimation(1.0)
+            : const AlwaysStoppedAnimation(0.0));
     return _FeedZoomBackgroundScope(
       state: this,
       child: ColoredBox(
         color: Theme.of(context).scaffoldBackgroundColor,
         child: IgnorePointer(
-          ignoring: hidden,
+          ignoring: blocked,
           child: ExcludeSemantics(
-            excluding: hidden,
-            child: AnimatedOpacity(
-              duration: hidden || MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 160),
-              curve: Curves.easeOut,
-              opacity: hidden ? 0 : 1,
+            excluding: blocked,
+            child: AnimatedBuilder(
+              animation: fade,
+              builder: (context, child) => Opacity(
+                opacity: 1 - Curves.easeOut.transform(fade.value),
+                child: child,
+              ),
               child: widget.child,
             ),
           ),
@@ -100,8 +119,11 @@ class _FeedMediaZoomState extends State<FeedMediaZoom>
     _backdrop = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 110),
-      reverseDuration: const Duration(milliseconds: 220),
-    );
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.dismissed && _portal.isShowing) {
+          _restore();
+        }
+      });
     _returnController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 220),
@@ -115,7 +137,12 @@ class _FeedMediaZoomState extends State<FeedMediaZoom>
         );
       })
       ..addStatusListener((status) {
-        if (status == AnimationStatus.completed) _restore();
+        if (status == AnimationStatus.completed) {
+          // Keep the same media visible above the Feed until its opacity is
+          // restored. Returning it to the card sooner makes it fade twice.
+          _background?.reveal(this, _backdrop);
+          _backdrop.animateBack(0, duration: _backgroundReturnDuration);
+        }
       });
   }
 
@@ -174,7 +201,6 @@ class _FeedMediaZoomState extends State<FeedMediaZoom>
       offset: current.offset,
       angle: _principalAngle(current.angle),
     );
-    _backdrop.reverse();
     _returnController.forward(from: 0);
   }
 

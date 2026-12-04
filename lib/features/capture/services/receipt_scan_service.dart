@@ -63,7 +63,9 @@ ReceiptScanResult _analyze(_ReceiptAnalysis input) {
   final rows = reconstructReceiptRows(input.lines);
   final text = rows.map((line) => line.text).join('\n');
   final foreign = ReceiptAmountReader.hasForeignCurrency(rows);
-  final category = input.model.suggest(text);
+  final category = ReceiptAmountReader.isBankTransferConfirmation(rows)
+      ? null
+      : input.model.suggest(text);
   return ReceiptScanResult(
     recognizedText: text,
     hasText: text.trim().isNotEmpty,

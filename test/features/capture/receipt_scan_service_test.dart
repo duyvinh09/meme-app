@@ -140,6 +140,48 @@ void main() {
     expect(result.hasText, isTrue);
     expect(result.amountVnd, isNull);
   });
+  test('Bank transfer receipt reads the standalone VND amount', () async {
+    lines = [
+      'TECHCOMBANK',
+      'Chuyển thành công',
+      'Tới Người nhận',
+      'VND 30,000',
+      'Tài khoản nhận',
+      '1234 5678 9000',
+      'Mã giao dịch 76543210',
+    ];
+    final result = await ReceiptScanService().scan(File('bank-transfer.jpg'));
+    expect(result.hasText, isTrue);
+    expect(result.amountVnd, 30000);
+    expect(result.category, isNull);
+  });
+  test('A successful bank transfer also accepts an amount with a VND suffix',
+      () async {
+    lines = [
+      'Giao dịch thành công',
+      '30.000 ₫',
+      'Tài khoản nhận',
+      '1234 5678 9000',
+    ];
+    final result = await ReceiptScanService().scan(File('bank-transfer.jpg'));
+    expect(result.amountVnd, 30000);
+  });
+  test('A transfer instruction in a bill does not confirm a payment', () async {
+    lines = [
+      'Thông tin chuyển khoản',
+      'Tài khoản nhận',
+      '1234 5678 9000',
+      'VND 30,000',
+    ];
+    final result =
+        await ReceiptScanService().scan(File('transfer-details.jpg'));
+    expect(result.amountVnd, isNull);
+  });
+  test('An ambiguous transfer receipt still requires manual entry', () async {
+    lines = ['Chuyển thành công', 'VND 30,000', 'VND 1,000'];
+    final result = await ReceiptScanService().scan(File('ambiguous-bank.jpg'));
+    expect(result.amountVnd, isNull);
+  });
   test('Receipt AI recovers a damaged payment amount corroborated by VAT',
       () async {
     lines = ['Subtotal: 100,000', 'VAT 10%: 10,000', 'Payment amount: 110,00o'];

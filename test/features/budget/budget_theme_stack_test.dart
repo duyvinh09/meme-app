@@ -56,6 +56,18 @@ void main() {
     final progress = find.byType(BudgetProgressRow);
     final menus = find.byIcon(Icons.more_vert_rounded);
     final last = find.text('Travel');
+    Finder outlineFor(String name) => find
+        .descendant(
+          of: find.byKey(ValueKey(name)),
+          matching: find.byWidgetPredicate((widget) =>
+              widget is DecoratedBox &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).border != null),
+        )
+        .first;
+    final lastOutline = outlineFor('Travel');
+    final expandedWidth = tester.getSize(lastOutline).width;
+    final expandedHeadingX = tester.getTopLeft(toggle).dx;
     final expandedY = tester.getTopLeft(last).dy;
     expect(progress, findsNWidgets(3));
     final used = find.textContaining('Used:').first;
@@ -74,20 +86,36 @@ void main() {
     expect(menus, findsNothing);
     expect(find.textContaining('Remaining'), findsNothing);
     expect(tester.getTopLeft(last).dy, lessThan(expandedY));
+    final bottomCard = tester.widget<DecoratedBox>(lastOutline);
+    final outline = bottomCard.decoration as BoxDecoration;
+    expect(tester.getTopLeft(toggle).dx, expandedHeadingX);
+    expect(tester.getSize(lastOutline).width, expandedWidth);
+    for (final name in _names.take(_names.length - 1)) {
+      final coveredOutline = outlineFor(name);
+      expect(tester.getSize(coveredOutline).width, lessThan(expandedWidth));
+      expect(tester.getSize(lastOutline).height,
+          tester.getSize(coveredOutline).height);
+      expect(tester.getCenter(coveredOutline).dx,
+          tester.getCenter(lastOutline).dx);
+    }
+    expect(
+      outline.borderRadius,
+      const BorderRadius.all(Radius.circular(20)),
+    );
     for (final name in _names) {
       expect(find.text(name).hitTestable(), findsOneWidget);
     }
     final middle = find.text('Sports');
-    final stackedY = tester.getTopLeft(last).dy;
+    final stackedY = tester.getTopLeft(lastOutline).dy;
     await tester.tap(middle);
     await tester.pumpAndSettle();
     expect(progress, findsOneWidget);
     expect(menus, findsOneWidget);
-    expect(tester.getTopLeft(last).dy, greaterThan(stackedY));
+    expect(tester.getTopLeft(lastOutline).dy, greaterThan(stackedY));
     await tester.tap(last);
     await tester.pumpAndSettle();
     expect(progress, findsOneWidget);
-    expect(tester.getTopLeft(last).dy, closeTo(stackedY, 0.01));
+    expect(tester.getTopLeft(lastOutline).dy, closeTo(stackedY, 0.01));
     await tester.tap(last);
     await tester.pumpAndSettle();
     expect(progress, findsNothing);

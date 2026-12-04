@@ -1654,6 +1654,8 @@ class _ProfileSwitchTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveIconColor = iconColor ?? AppColors.primaryBlue;
+    final dark = AppColors.isDark(context);
+    final secondary = AppColors.textSecondary(context);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -1706,6 +1708,17 @@ class _ProfileSwitchTile extends StatelessWidget {
           Switch.adaptive(
             value: value,
             activeTrackColor: AppColors.primaryBlue,
+            inactiveTrackColor: dark
+                ? Color.alphaBlend(
+                    secondary.withValues(alpha: 0.22), AppColors.card(context))
+                : null,
+            inactiveThumbColor: dark ? secondary : null,
+            trackOutlineColor: dark
+                ? WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.selected)) return null;
+                    return secondary.withValues(alpha: 0.7);
+                  })
+                : null,
             onChanged: (val) {
               onChanged(val);
             },

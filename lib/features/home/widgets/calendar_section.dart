@@ -150,23 +150,9 @@ class _CalendarSectionState extends State<CalendarSection> {
     final monthTitle =
         context.l10n.monthYear(currentMonth.month, currentMonth.year);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(AppSizes.radiusLarge),
-        border: Border.all(
-          color: AppColors.border(context),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: AppColors.isDark(context) ? 0.16 : 0.04,
-            ),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    // The Home screen supplies the calendar's outer border and clipping.
+    return Padding(
+      padding: const EdgeInsets.all(1),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
         child: _isWeekView

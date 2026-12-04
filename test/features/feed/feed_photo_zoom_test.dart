@@ -41,23 +41,26 @@ void main() {
     ));
   }
 
-  testWidgets('Feed controls stay hidden until the media returns to its frame',
+  testWidgets('Media stays opaque until the Feed fade finishes',
       (tester) async {
     final pages = PageController();
     addTearDown(pages.dispose);
     var taps = 0;
     await mount(tester, pages, onTap: () => taps++);
-    final center = tester.getCenter(find.byKey(photo));
+    final media = find.byKey(photo);
+    final original = tester.getRect(media);
+    final element = tester.element(media);
+    final center = original.center;
     final first = await tester.startGesture(center - const Offset(35, 0));
     final second = await tester.startGesture(center + const Offset(35, 0));
     await first.moveBy(const Offset(-30, 0));
     await tester.pump();
     final chrome = find.ancestor(
       of: find.byType(PageView),
-      matching: find.byType(AnimatedOpacity),
+      matching: find.byType(Opacity),
     );
-    expect(tester.widget<AnimatedOpacity>(chrome).opacity, 0);
-    expect(find.byKey(photo), findsOneWidget);
+    expect(tester.widget<Opacity>(chrome).opacity, 0);
+    expect(media, findsOneWidget);
     await tester.tapAt(center);
     expect(taps, 0);
 
@@ -65,9 +68,24 @@ void main() {
     await second.up();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.widget<AnimatedOpacity>(chrome).opacity, 0);
+    expect(tester.widget<Opacity>(chrome).opacity, 0);
+    await tester.pump(const Duration(milliseconds: 125));
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(tester.widget<Opacity>(chrome).opacity, inExclusiveRange(0, 1));
+    expect(tester.getRect(media), original);
+    expect(tester.element(media), same(element));
+    final overlay = find.ancestor(
+      of: find.byType(BackdropFilter),
+      matching: find.byType(AbsorbPointer),
+    );
+    expect(find.descendant(of: overlay, matching: media), findsOneWidget);
+    await tester.tapAt(center);
+    expect(taps, 0);
+
     await tester.pumpAndSettle();
-    expect(tester.widget<AnimatedOpacity>(chrome).opacity, 1);
+    expect(tester.widget<Opacity>(chrome).opacity, 1);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(tester.element(media), same(element));
     await tester.tapAt(center);
     expect(taps, 1);
   });
@@ -140,6 +158,9 @@ void main() {
     platform.position = const Duration(seconds: 4);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(tester.element(find.byType(VideoPlayer)), same(element));
+    await tester.pumpAndSettle();
     expect(find.byType(BackdropFilter), findsNothing);
     expect(tester.element(find.byType(VideoPlayer)), same(element));
     expect(player.value.position, const Duration(seconds: 4));

@@ -81,6 +81,7 @@ class PostActivityBar extends StatelessWidget {
                     PostActivityBottomSheet.show(context, transaction);
                   },
                   child: Container(
+                    width: double.infinity,
                     constraints: const BoxConstraints(minHeight: 48),
                     padding: hasActivity
                         ? const EdgeInsets.fromLTRB(16, 6, 8, 6)
@@ -152,6 +153,7 @@ class PostActivityBar extends StatelessWidget {
                             ))
                         : Row(
                             mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(
                                 Icons.auto_awesome_rounded,

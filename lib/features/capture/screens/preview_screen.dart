@@ -112,8 +112,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
   final amountController = TextEditingController();
   final captionController = TextEditingController();
   String _lastCaptionText = '';
-  bool _captionEdited = false;
-  bool _captionSuggested = false;
+  bool _captionFromRules = false;
+  bool _suggestingCaption = false;
+  int _captionEditRevision = 0;
+  String _captionDraft = '';
+  final _recentCaptions = <String>[];
   final ValueNotifier<bool> _hasAmountNotifier = ValueNotifier<bool>(false);
 
   static const int kMaxAmountDigits = 12;
@@ -897,11 +900,12 @@ class _PreviewScreenState extends State<PreviewScreen> {
   void _onCaptionChanged() {
     if (_lastCaptionText == captionController.text) return;
     _lastCaptionText = captionController.text;
-    _captionEdited = true;
-    _captionSuggested = false;
+    _captionDraft = _lastCaptionText;
+    _captionEditRevision++;
+    _captionFromRules = false;
   }
 
-  String _setCaption(String text, {required bool suggested}) {
+  String _setCaption(String text, {required bool fromRules}) {
     final caption = text
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim()
@@ -910,7 +914,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
         .toString()
         .trimRight();
     _lastCaptionText = caption;
-    _captionSuggested = suggested;
+    _captionFromRules = fromRules;
     captionController.value = TextEditingValue(
       text: caption,
       selection: TextSelection.collapsed(offset: caption.length),
@@ -921,27 +925,74 @@ class _PreviewScreenState extends State<PreviewScreen> {
   String _suggestCaption() => _setCaption(
         GenZCaptionService.instance.getDefaultCaption(
             _captionCategory, _captionLanguage, captionController.text),
-        suggested: true,
+        fromRules: true,
       );
 
   void _onCaptionWandPressed() {
+    if (_suggestingCaption || _submitTapBusy) return;
     _closeCalculatorKeypad();
-    _suggestCaption();
+    unawaited(_generateCaptionSuggestion());
+  }
+
+  Future<void> _generateCaptionSuggestion() async {
+    final revision = _captionEditRevision;
+    final language = _captionLanguage;
+    final draft = _captionDraft;
+    final displayed = captionController.text;
+    final service = GenZCaptionService.instance;
+    setState(() => _suggestingCaption = true);
+    try {
+      final pendingPhoto = _photoboothResolution;
+      if (!isVideo && _previewPhoto == null && pendingPhoto != null) {
+        await pendingPhoto.timeout(const Duration(seconds: 2),
+            onTimeout: () {});
+      }
+      if (!mounted || _submitTapBusy || revision != _captionEditRevision) {
+        return;
+      }
+      final photo = isVideo ? null : _previewPhoto;
+      final result = await service.suggest(
+        photo: photo,
+        draft: draft,
+        category: _captionCategory,
+        language: language,
+        recent: [..._recentCaptions, if (displayed != draft) displayed],
+      );
+      if (!mounted ||
+          _submitTapBusy ||
+          revision != _captionEditRevision ||
+          (!isVideo && photo?.path != _previewPhoto?.path)) {
+        return;
+      }
+      final suggestion = result.poolUnavailable
+          ? service.getDefaultCaption(_captionCategory, language, displayed)
+          : result.caption;
+      if (suggestion == null || suggestion.trim().isEmpty) {
+        _showCaptionSuggestionFailure();
+        return;
+      }
+      final caption =
+          _setCaption(suggestion, fromRules: result.poolUnavailable);
+      _recentCaptions.add(caption);
+      if (_recentCaptions.length > 5) _recentCaptions.removeAt(0);
+    } finally {
+      if (mounted) setState(() => _suggestingCaption = false);
+    }
+  }
+
+  void _showCaptionSuggestionFailure() {
+    AppToast.show(
+      context,
+      _captionLanguage == 'en'
+          ? 'Could not suggest a caption. You can still write your own.'
+          : 'Chưa gợi ý được chú thích. Bạn vẫn có thể tự nhập.',
+    );
   }
 
   void _setCategory(String value) {
     if (value == category) return;
     category = value;
-    if (_captionSuggested) _suggestCaption();
-  }
-
-  void _fillCaptionFromReceipt(String recognizedText) {
-    if (_captionEdited || captionController.text.trim().isNotEmpty) return;
-    if (recognizedText.trim().isEmpty) {
-      _suggestCaption();
-    } else {
-      _setCaption(recognizedText, suggested: false);
-    }
+    if (_captionFromRules && !_suggestingCaption) _suggestCaption();
   }
 
   void _startReceiptScan() {
@@ -1000,7 +1051,6 @@ class _PreviewScreenState extends State<PreviewScreen> {
         _setCategory(suggested.category);
       }
     });
-    if (expense) _fillCaptionFromReceipt(result.recognizedText);
   }
 
   void _onAmountChanged(String value) {
@@ -1291,8 +1341,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
     }
 
     final enteredCaption = captionController.text.trim();
-    final currentCaption =
-        enteredCaption.isEmpty ? _suggestCaption() : enteredCaption;
+    final isReceipt = widget.scanReceipt || widget.receiptSnapshot != null;
+    final currentCaption = enteredCaption.isEmpty && !isReceipt
+        ? _suggestCaption()
+        : enteredCaption;
     final canonicalCategory = _captionCategory;
     final mediaFile = _currentImageFile ?? _preparedCapture ?? widget.videoFile;
 
@@ -1864,14 +1916,19 @@ class _PreviewScreenState extends State<PreviewScreen> {
     );
   }
 
+  // Exporting a square copy changes the saved file, not the displayed photo.
+  bool get _showCapturedSource =>
+      widget.prepareMedia != null &&
+      widget.imageFile != null &&
+      (_currentImageFile == widget.imageFile ||
+          _currentImageFile == _preparedCapture);
+
+  File? get _previewPhoto =>
+      _showCapturedSource ? widget.imageFile : _currentImageFile;
+
   Widget _buildPreviewMedia(double previewSize) {
-    // Exporting a square copy changes the saved file, not the displayed photo.
-    final showCapturedSource = widget.prepareMedia != null &&
-        widget.imageFile != null &&
-        (_currentImageFile == widget.imageFile ||
-            _currentImageFile == _preparedCapture);
-    final displayFile =
-        showCapturedSource ? widget.imageFile : _currentImageFile;
+    final showCapturedSource = _showCapturedSource;
+    final displayFile = _previewPhoto;
     final hasMedia = isVideo || isImage;
     final borderColor = hasMedia
         ? Colors.white.withValues(alpha: 0.12)
@@ -1969,6 +2026,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     onTapAmount: _openCalculatorKeypad,
                     onTapCaption: _closeCalculatorKeypad,
                     onSuggestCaption: _onCaptionWandPressed,
+                    suggestingCaption: _suggestingCaption,
                     onAmountChanged: _onAmountChanged,
                     onMaxDigitsExceeded: _showMaxDigitsWarning,
                     myUid: context.read<AuthController>().user?.uid ?? '',
@@ -2294,35 +2352,17 @@ class _PreviewScreenState extends State<PreviewScreen> {
                         children: [
                           _buildPreviewMedia(previewSize),
                           if (widget.scanReceipt)
-                            Padding(
-                                padding: const EdgeInsetsDirectional.fromSTEB(
-                                    18, 12, 18, 0),
-                                child: ListenableBuilder(
-                                    listenable: _receiptScan,
-                                    builder: (context, _) {
-                                      final suggestion =
-                                          _receiptScan.result?.category;
-                                      return ReceiptScanFeedback(
-                                          requiresRestart:
-                                              _receiptScan.requiresRestart,
-                                          phase: _receiptScan.phase,
-                                          result: _receiptScan.result,
-                                          currency: context
-                                              .watch<ProfileController>()
-                                              .currency,
-                                          categoryLabel: suggestion == null
-                                              ? null
-                                              : _localizedCategoryLabel(
-                                                  suggestion.category),
-                                          retake:
-                                              widget.receiptSnapshot != null,
-                                          onRetry:
-                                              widget.receiptSnapshot == null
-                                                  ? _startReceiptScan
-                                                  : () {
-                                                      Navigator.pop(context);
-                                                    });
-                                    })),
+                            ListenableBuilder(
+                              listenable: _receiptScan,
+                              builder: (context, _) => ReceiptScanFeedback(
+                                requiresRestart: _receiptScan.requiresRestart,
+                                phase: _receiptScan.phase,
+                                result: _receiptScan.result,
+                                onRetry: widget.receiptSnapshot == null
+                                    ? _startReceiptScan
+                                    : null,
+                              ),
+                            ),
 
                           SizedBox(height: isShort ? 10 : 14),
 
@@ -2514,6 +2554,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     ignoring: !_isKeypadOpen,
                     child: AmountCalculatorKeypadSheet(
                       key: const ValueKey('calc_keypad_docked'),
+                      finalizeOnDispose: false,
                       initialAmount: amountController.text,
                       currency: currency,
                       amountPrefix: isContribution
@@ -2852,6 +2893,7 @@ class _InputOverlayCard extends StatefulWidget {
   final VoidCallback onTapAmount;
   final VoidCallback? onTapCaption;
   final VoidCallback onSuggestCaption;
+  final bool suggestingCaption;
   final ValueChanged<String> onAmountChanged;
   final VoidCallback onMaxDigitsExceeded;
   final String myUid;
@@ -2869,6 +2911,7 @@ class _InputOverlayCard extends StatefulWidget {
     required this.onTapAmount,
     this.onTapCaption,
     required this.onSuggestCaption,
+    required this.suggestingCaption,
     required this.onAmountChanged,
     required this.onMaxDigitsExceeded,
     required this.myUid,
@@ -3227,14 +3270,31 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                         isDense: true,
                         hintText: context.l10n.addDetails,
                         suffixIcon: IconButton(
-                          icon: const Icon(Icons.auto_fix_high_rounded,
-                              color: Colors.white),
-                          tooltip:
-                              Localizations.localeOf(context).languageCode ==
+                          icon: widget.suggestingCaption
+                              ? SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                    semanticsLabel:
+                                        Localizations.localeOf(context)
+                                                    .languageCode ==
+                                                'en'
+                                            ? 'Suggesting a caption'
+                                            : 'Đang gợi ý chú thích',
+                                  ),
+                                )
+                              : const Icon(Icons.auto_fix_high_rounded,
+                                  color: Colors.white),
+                          tooltip: widget.suggestingCaption
+                              ? null
+                              : Localizations.localeOf(context).languageCode ==
                                       'en'
                                   ? 'Suggest a caption'
                                   : 'Gợi ý caption',
-                          onPressed: widget.onSuggestCaption,
+                          onPressed: widget.suggestingCaption
+                              ? null
+                              : widget.onSuggestCaption,
                         ),
                         hintStyle: TextStyle(
                           color: Colors.white.withValues(alpha: 0.50),
