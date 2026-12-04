@@ -1050,18 +1050,18 @@ class _CameraScreenState extends State<CameraScreen>
 
       if (!_cameraWanted || !identical(controller, _controller)) return;
       if (isBill) {
-        final minimumSweep =
+        final minimumScanDisplay =
             Future<void>.delayed(const Duration(milliseconds: 600));
+        final receiptPhoto = File(file.path);
         setState(() {
           _billScanning = true;
-          _receiptFrame = File(file.path);
+          _receiptFrame = receiptPhoto;
         });
-        final square = await cropReceiptFrame(File(file.path));
+        final square = await cropReceiptFrame(receiptPhoto);
         if (!mounted || _isDisposed) return;
-        setState(() => _receiptFrame = square);
         await _billScan.scan(square);
         if (!mounted || _isDisposed) return;
-        await minimumSweep;
+        await minimumScanDisplay;
         if (!mounted || _isDisposed) return;
         final snapshot = _billScan.snapshot;
         setState(() {
