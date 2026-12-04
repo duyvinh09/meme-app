@@ -74,15 +74,6 @@ class ProfileController extends ChangeNotifier {
     }
   }
 
-  Future<void> changeUsername(String uid, String input) async {
-    final username = input.trim().toLowerCase();
-    await userRepository.changeUsername(uid, username);
-    if (user?.uid == uid) {
-      user = user!.copyWith(username: username);
-      notifyListeners();
-    }
-  }
-
   Future<bool> updateProfile({
     required String uid,
     required String name,

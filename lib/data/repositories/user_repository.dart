@@ -233,11 +233,6 @@ class UserRepository {
 
   Future<void> checkUsernameSetup() => _remote.checkUsernameSetup();
 
-  Future<void> changeUsername(String uid, String username) async {
-    await _remote.claimUsername(uid, username);
-    invalidateUserProfileCache(uid);
-  }
-
   Future<UserModel?> findUserByUsername(String username) async {
     final key = username.trim().toLowerCase();
     if (!RegExp(r'^[a-z0-9._]{3,20}$').hasMatch(key)) return null;
@@ -687,82 +682,89 @@ class UserRepository {
           .collection('friends')
           .get();
 
-      final docs = snapshot.docs;
-      final items = await Future.wait(
-        docs.map((doc) async {
-          try {
-            final data = doc.data();
-            final rawUid = (data['uid'] ?? '').toString().trim();
-            final friendUid = rawUid.isNotEmpty ? rawUid : doc.id;
-            if (friendUid.isEmpty) return null;
-
-            final savedUsername = (data['username'] ?? '').toString();
-            final savedName = (data['name'] ?? '').toString();
-            final savedAvatarUrl = (data['avatarUrl'] ?? '').toString();
-            final savedAvatarFrame =
-                (data['avatarFrame'] ?? 'plain').toString();
-
-            final profile = await getUserProfile(friendUid);
-
-            if (profile?.isDeleted == true) {
-              return null;
-            }
-
-            final isOnline = profile?.isCurrentlyOnline ?? false;
-            final showActiveStatus = profile?.showActiveStatus ?? true;
-
-            return {
-              'uid': friendUid,
-              'username': profile?.username.isNotEmpty == true
-                  ? profile!.username
-                  : (savedUsername.isNotEmpty ? savedUsername : friendUid),
-              'name': profile?.name.isNotEmpty == true
-                  ? profile!.name
-                  : (savedName.isNotEmpty ? savedName : 'Người dùng'),
-              'avatarUrl': profile?.avatarUrl ?? savedAvatarUrl,
-              'avatarFrame': profile?.avatarFrame ?? savedAvatarFrame,
-              'isCloseFriend': data['isCloseFriend'] == true,
-              'isDeleted': false,
-              'isOnline': isOnline,
-              'showActiveStatus': showActiveStatus,
-              'userNote': profile?.userNote,
-              'userNoteCreatedAt': profile?.userNoteCreatedAt?.toIso8601String(),
-              'hasActiveNote': profile?.hasActiveNote ?? false,
-              'addedAt': data['addedAt'] is Timestamp
-                  ? (data['addedAt'] as Timestamp)
-                      .toDate()
-                      .toIso8601String()
-                  : data['addedAt']?.toString(),
-            };
-          } catch (e) {
-            return null;
-          }
-        }),
-      );
-
-      final validItems = items.whereType<Map<String, dynamic>>().toList();
-      validItems.sort((a, b) {
-        final aTime = a['addedAt']?.toString() ?? '';
-        final bTime = b['addedAt']?.toString() ?? '';
-        return bTime.compareTo(aTime);
-      });
-
-      _friendsMemoryCache[cleanUid] = validItems;
-      _friendsCacheTime[cleanUid] = now;
-
-      SharedPreferences.getInstance().then((prefs) {
-        prefs.setString('cached_friends_$cleanUid', jsonEncode(validItems));
-        prefs.setInt(
-            'cached_friends_time_$cleanUid', now.millisecondsSinceEpoch);
-      }).catchError((_) {});
-
-      return validItems;
+      return await _hydrateFriends(cleanUid, snapshot.docs);
     } catch (_) {
       if (_friendsMemoryCache.containsKey(cleanUid)) {
         return _friendsMemoryCache[cleanUid]!;
       }
       return [];
     }
+  }
+
+  Future<List<Map<String, dynamic>>> _hydrateFriends(
+    String cleanUid,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) async {
+    final now = DateTime.now();
+    final items = await Future.wait(
+      docs.map((doc) async {
+        try {
+          final data = doc.data();
+          final rawUid = (data['uid'] ?? '').toString().trim();
+          final friendUid = rawUid.isNotEmpty ? rawUid : doc.id;
+          if (friendUid.isEmpty) return null;
+
+          final savedUsername = (data['username'] ?? '').toString();
+          final savedName = (data['name'] ?? '').toString();
+          final savedAvatarUrl = (data['avatarUrl'] ?? '').toString();
+          final savedAvatarFrame =
+              (data['avatarFrame'] ?? 'plain').toString();
+
+          final profile = await getUserProfile(friendUid);
+
+          if (profile?.isDeleted == true) {
+            return null;
+          }
+
+          final isOnline = profile?.isCurrentlyOnline ?? false;
+          final showActiveStatus = profile?.showActiveStatus ?? true;
+
+          return {
+            'uid': friendUid,
+            'username': profile?.username.isNotEmpty == true
+                ? profile!.username
+                : (savedUsername.isNotEmpty ? savedUsername : friendUid),
+            'name': profile?.name.isNotEmpty == true
+                ? profile!.name
+                : (savedName.isNotEmpty ? savedName : 'Người dùng'),
+            'avatarUrl': profile?.avatarUrl ?? savedAvatarUrl,
+            'avatarFrame': profile?.avatarFrame ?? savedAvatarFrame,
+            'isCloseFriend': data['isCloseFriend'] == true,
+            'isDeleted': false,
+            'isOnline': isOnline,
+            'showActiveStatus': showActiveStatus,
+            'userNote': profile?.userNote,
+            'userNoteCreatedAt': profile?.userNoteCreatedAt?.toIso8601String(),
+            'hasActiveNote': profile?.hasActiveNote ?? false,
+            'addedAt': data['addedAt'] is Timestamp
+                ? (data['addedAt'] as Timestamp)
+                    .toDate()
+                    .toIso8601String()
+                : data['addedAt']?.toString(),
+          };
+        } catch (e) {
+          return null;
+        }
+      }),
+    );
+
+    final validItems = items.whereType<Map<String, dynamic>>().toList();
+    validItems.sort((a, b) {
+      final aTime = a['addedAt']?.toString() ?? '';
+      final bTime = b['addedAt']?.toString() ?? '';
+      return bTime.compareTo(aTime);
+    });
+
+    _friendsMemoryCache[cleanUid] = validItems;
+    _friendsCacheTime[cleanUid] = now;
+
+    SharedPreferences.getInstance().then((prefs) {
+      prefs.setString('cached_friends_$cleanUid', jsonEncode(validItems));
+      prefs.setInt(
+          'cached_friends_time_$cleanUid', now.millisecondsSinceEpoch);
+    }).catchError((_) {});
+
+    return validItems;
   }
 
   Future<void> refreshFriends(String uid) async {
@@ -790,77 +792,64 @@ class UserRepository {
     return const [];
   }
 
-  Stream<List<Map<String, dynamic>>> streamFriends(String uid) {
+  Stream<List<Map<String, dynamic>>> streamFriends(String uid) => Stream.multi(
+        (controller) {
+          final subscription = _watchFriends(uid).listen(
+            controller.addSync,
+            onError: controller.addErrorSync,
+            onDone: controller.closeSync,
+          );
+          controller.onCancel = subscription.cancel;
+        },
+        isBroadcast: true,
+      );
+
+  Stream<List<Map<String, dynamic>>> _watchFriends(String uid) async* {
     final cleanUid = uid.trim();
-    if (cleanUid.isEmpty) return Stream.value([]);
+    if (cleanUid.isEmpty) {
+      yield [];
+      return;
+    }
 
-    StreamSubscription? sub;
-    late StreamController<List<Map<String, dynamic>>> controller;
-
-    void emitCached() {
-      if (_friendsMemoryCache.containsKey(cleanUid)) {
-        if (!controller.isClosed) {
-          controller.add(_friendsMemoryCache[cleanUid]!);
+    final cached = _friendsMemoryCache[cleanUid];
+    var hasCachedFriends = cached?.isNotEmpty ?? false;
+    if (cached != null) {
+      yield cached;
+    } else {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('cached_friends_$cleanUid');
+        if (raw != null) {
+          final saved = (jsonDecode(raw) as List<dynamic>)
+              .map((item) => Map<String, dynamic>.from(item as Map))
+              .toList();
+          hasCachedFriends = saved.isNotEmpty;
+          yield saved;
         }
-      } else {
-        SharedPreferences.getInstance().then((prefs) {
-          final rawJson = prefs.getString('cached_friends_$cleanUid');
-          if (rawJson != null && !controller.isClosed) {
-            try {
-              final decoded = (jsonDecode(rawJson) as List<dynamic>)
-                  .map((e) => Map<String, dynamic>.from(e as Map))
-                  .toList();
-              _friendsMemoryCache[cleanUid] = decoded;
-              controller.add(decoded);
-            } catch (_) {}
-          }
-        }).catchError((_) {});
+      } catch (_) {}
+    }
+
+    try {
+      final snapshots = _db
+          .collection('users')
+          .doc(cleanUid)
+          .collection('friends')
+          .snapshots(includeMetadataChanges: true);
+      await for (final snapshot in snapshots) {
+        // Acknowledge only confirmed states. Pending writes are shown by the
+        // editor and may still roll back after a backend rejection.
+        if (snapshot.metadata.hasPendingWrites) continue;
+        if (snapshot.metadata.isFromCache &&
+            snapshot.docs.isEmpty &&
+            hasCachedFriends) {
+          continue;
+        }
+        hasCachedFriends = snapshot.docs.isNotEmpty;
+        yield await _hydrateFriends(cleanUid, snapshot.docs);
       }
+    } on FirebaseException catch (error) {
+      debugPrint('Friends snapshot error: ${error.code}');
     }
-
-    controller = StreamController<List<Map<String, dynamic>>>.broadcast(
-      onListen: () {
-        emitCached();
-      },
-    );
-
-    // 1. Immediately emit memory or persistent cache for offline-first instant display
-    emitCached();
-
-    // 2. Refresh if expired (> 1 hour) or no cache
-    final cachedTime = _friendsCacheTime[cleanUid];
-    final bool isExpired = cachedTime == null ||
-        DateTime.now().difference(cachedTime) >= cacheTtl;
-
-    if (isExpired) {
-      getFriends(cleanUid, forceRefresh: true).then((freshFriends) {
-        if (!controller.isClosed) {
-          controller.add(freshFriends);
-        }
-      }).catchError((_) {});
-    }
-
-    // 3. Listen to friend changes from Firestore
-    sub = _db
-        .collection('users')
-        .doc(cleanUid)
-        .collection('friends')
-        .snapshots()
-        .listen((snapshot) {
-      getFriends(cleanUid).then((updatedFriends) {
-        if (!controller.isClosed) {
-          controller.add(updatedFriends);
-        }
-      }).catchError((_) {});
-    }, onError: (_) {
-      // Offline fallback: ignore connection error, cached data remains active
-    });
-
-    controller.onCancel = () {
-      sub?.cancel();
-    };
-
-    return controller.stream;
   }
 
   static final Map<String, Stream<List<Map<String, dynamic>>>>
@@ -1072,9 +1061,9 @@ class UserRepository {
         .doc(myUid)
         .collection('friends')
         .doc(friendUid)
-        .set({
+        .update({
       'isCloseFriend': isCloseFriend,
-    }, SetOptions(merge: true));
+    });
     invalidateFriendsCache(myUid);
   }
 

@@ -79,8 +79,11 @@ void main() {
   });
 
   Future<void> mount(WidgetTester tester, Widget screen,
-      {_Profile? profile}) async {
-    await tester.binding.setSurfaceSize(const Size(360, 850));
+      {_Profile? profile,
+      Locale locale = const Locale('vi'),
+      double width = 360,
+      double textScale = 1}) async {
+    await tester.binding.setSurfaceSize(Size(width, 850));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MultiProvider(
       providers: [
@@ -94,7 +97,13 @@ void main() {
       ],
       child: MaterialApp(
         theme: ThemeData(fontFamily: 'ProximaSoft'),
-        locale: const Locale('vi'),
+        locale: locale,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+          ),
+          child: child!,
+        ),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: screen,
@@ -155,25 +164,45 @@ void main() {
     expect(find.text('Bỏ thay đổi chưa lưu?'), findsNothing);
   });
 
-  testWidgets('The username draft asks before it is discarded', (tester) async {
+  testWidgets('The username row is read-only and does not mark a draft',
+      (tester) async {
     await openEditor(tester, _Profile());
-    final edit = find.byIcon(Icons.edit_outlined);
-    await tester.ensureVisible(edit);
-    await tester.tap(edit);
+    final label = AppLocalizations.of(
+      tester.element(find.byType(EditProfileScreen)),
+    )!
+        .usernameLabel;
+    final row =
+        find.ancestor(of: find.text(label), matching: find.byType(Row)).first;
+    final username = find.descendant(of: row, matching: find.text('@meme'));
+    final lock = find.descendant(
+      of: row,
+      matching: find.byIcon(Icons.lock_outline_rounded),
+    );
+    await tester.ensureVisible(username);
+    expect(username, findsOneWidget);
+    expect(lock, findsOneWidget);
+    await tester.tap(username);
+    await tester.tap(lock);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), 'tenmoi');
-    await tester.pumpAndSettle();
-    final cancel =
-        AppLocalizations.of(tester.element(find.byType(AlertDialog)))!.cancel;
-    await tester.tap(find.text(cancel));
-    await tester.pumpAndSettle();
-    expect(find.text('Bỏ thay đổi chưa lưu?'), findsOneWidget);
-    await tester.tap(find.text('Bỏ thay đổi'));
-    await tester.pumpAndSettle();
-    expect(find.byType(TextFormField), findsNothing);
-    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Open editor'), findsOneWidget);
+    expect(find.text('Bỏ thay đổi chưa lưu?'), findsNothing);
+  });
+
+  testWidgets('Returning a changed field to its saved value clears the warning',
+      (tester) async {
+    await openEditor(tester, _Profile());
+    final field = find.byType(TextField);
+    await tester.enterText(field, 'Tên mới');
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'MeMe');
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Open editor'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
   });
 
   testWidgets('Six default expense categories occupy two rows of three',
@@ -235,6 +264,40 @@ void main() {
     expect(tester.getCenter(label).dy,
         greaterThan(tester.getCenter(find.text('Email đăng nhập')).dy));
   });
+
+  testWidgets('Default categories keep labels on one line in both languages',
+      (tester) async {
+    for (final (language, label) in [
+      ('en', 'Entertainment'),
+      ('vi', 'Giải trí'),
+    ]) {
+      await mount(
+        tester,
+        const ManageCategoriesScreen(),
+        locale: Locale(language),
+        width: 320,
+        textScale: 1.25,
+      );
+      final grid = find
+          .ancestor(
+            of: find.text(label),
+            matching: find.byType(Wrap),
+          )
+          .first;
+      final tiles = tester.widget<Wrap>(grid).children;
+      final first = tester.getSize(find.byWidget(tiles.first));
+      for (final tile in tiles) {
+        final finder = find.byWidget(tile);
+        expect(tester.getSize(finder), first);
+        final title = tester.widget<Text>(
+          find.descendant(of: finder, matching: find.byType(Text)),
+        );
+        expect(title.maxLines, 1);
+        expect(title.overflow, TextOverflow.ellipsis);
+      }
+      expect(tester.takeException(), isNull);
+    }
+  });
 }
 
 class _Auth extends ChangeNotifier implements AuthController {
@@ -266,6 +329,7 @@ class _Profile extends ChangeNotifier implements ProfileController {
     bool updateDateOfBirth = false,
   }) async =>
       saveOk;
+
   @override
   final user = UserModel(
       uid: 'test',

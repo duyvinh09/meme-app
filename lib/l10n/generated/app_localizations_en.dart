@@ -1918,6 +1918,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get closeFriendBadge => 'Close Friend';
 
   @override
+  String get closeFriendUpdateFailed =>
+      'Could not update Close Friend status. Please try again.';
+
+  @override
   String get viewSentRequests => 'View sent requests';
 
   @override
@@ -3424,7 +3428,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emailLabel => 'Login Email';
 
   @override
-  String get changeEmailAction => 'Change email';
+  String get changeEmailAction => 'Edit';
 
   @override
   String get categoryPreviewTitle => 'Category Preview';

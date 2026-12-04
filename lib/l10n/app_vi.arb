@@ -1137,6 +1137,7 @@
     }
   },
   "closeFriendBadge": "Bạn thân",
+  "closeFriendUpdateFailed": "Chưa thể cập nhật trạng thái Bạn thân. Vui lòng thử lại.",
   "viewSentRequests": "Xem lời mời đã gửi",
   "sentRequestsTitle": "Lời mời đã gửi",
   "sentRequestsCount": "Đã gửi {count} lời mời",
@@ -2101,7 +2102,7 @@
   "usernameLabel": "Tên người dùng",
   "usernameReadOnlyHelper": "Tên người dùng định danh tài khoản của bạn.",
   "emailLabel": "Email đăng nhập",
-  "changeEmailAction": "Đổi email",
+  "changeEmailAction": "Sửa",
   "categoryPreviewTitle": "Xem trước danh mục",
   "categoryPreviewSubtitle": "Giao diện hiển thị thực tế trên ứng dụng",
   "totalCategoriesCount": "{count} danh mục",

@@ -3465,6 +3465,12 @@ abstract class AppLocalizations {
   /// **'Bạn thân'**
   String get closeFriendBadge;
 
+  /// No description provided for @closeFriendUpdateFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thể cập nhật trạng thái Bạn thân. Vui lòng thử lại.'**
+  String get closeFriendUpdateFailed;
+
   /// No description provided for @viewSentRequests.
   ///
   /// In vi, this message translates to:
@@ -6000,7 +6006,7 @@ abstract class AppLocalizations {
   /// No description provided for @changeEmailAction.
   ///
   /// In vi, this message translates to:
-  /// **'Đổi email'**
+  /// **'Sửa'**
   String get changeEmailAction;
 
   /// No description provided for @categoryPreviewTitle.

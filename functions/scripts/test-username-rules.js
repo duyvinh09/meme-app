@@ -29,9 +29,9 @@ async function commit(uid, writes) {
   if (!res.ok && res.status !== 403) throw Error(await res.text());
   return res.ok;
 }
-function assign(uid, input, old) {
+function assign(uid, input, old, displayName = 'Same display name') {
   const key = input.trim().toLowerCase();
-  const writes = [write('users/'+uid,{username:key,name:'Same display name'}),
+  const writes = [write('users/'+uid,{username:key,name:displayName}),
     write('usernameClaims/u_'+key,{uid})];
   if (old) writes.push({delete:root+'/usernameClaims/u_'+old});
   return commit(uid,writes);
@@ -77,12 +77,15 @@ function assign(uid, input, old) {
   assert.equal(results.filter(Boolean).length,1);
   const [winner, loser] = results[0] ? [a,b] : [b,a];
   assert(await assign(loser,next));
-  assert.equal(await assign(loser,name,next),false);
+  assert.equal(await assign(loser,name,next,'Unsaved profile draft'),false);
+  const loserProfile = db.collection('users').doc(loser);
+  assert.equal((await loserProfile.get()).data().name, 'Same display name');
   assert.equal(await commit(loser,[write('users/'+loser,{username:name})]),false);
   assert.equal(await commit(loser,[write('users/'+winner,{username:name,name:'Overwrite'})]),false);
   assert.equal(await commit(winner,[{delete:root+'/usernameClaims/u_'+name}]),false);
   assert(await assign(winner,next+'2',name));
-  assert(await assign(loser,name,next));
+  assert(await assign(loser,name,next,'Saved profile draft'));
+  assert.equal((await loserProfile.get()).data().name, 'Saved profile draft');
   console.log('Passed: legacy backfill and collision, concurrent signup, normalized collision, duplicate display name, rename, direct-write protection and reuse.');
 })().catch(error => {console.error(error);process.exitCode=1;})
   .finally(() => admin.apps[0]?.delete());

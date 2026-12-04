@@ -1920,6 +1920,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get closeFriendBadge => 'Bạn thân';
 
   @override
+  String get closeFriendUpdateFailed =>
+      'Chưa thể cập nhật trạng thái Bạn thân. Vui lòng thử lại.';
+
+  @override
   String get viewSentRequests => 'Xem lời mời đã gửi';
 
   @override
@@ -3408,7 +3412,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get emailLabel => 'Email đăng nhập';
 
   @override
-  String get changeEmailAction => 'Đổi email';
+  String get changeEmailAction => 'Sửa';
 
   @override
   String get categoryPreviewTitle => 'Xem trước danh mục';

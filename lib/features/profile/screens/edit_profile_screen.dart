@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -12,9 +11,7 @@ import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_text_styles.dart';
 import '../../../core/extensions/localization_extension.dart';
-import '../../../core/utils/validators.dart';
 import '../../../core/widgets/custom_button.dart';
-import '../../../core/widgets/custom_text_field.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../capture/screens/square_crop_screen.dart';
 import '../controllers/profile_controller.dart';
@@ -81,7 +78,8 @@ class _EditProfileScreenBodyState extends State<_EditProfileScreenBody> {
     if (context.read<ProfileController>().isSaving) return;
     if (_hasProfileDraftChanges()) {
       if (!await _confirmDiscard(context) || !mounted) return;
-      nameController.text = context.read<ProfileController>().user?.name ?? '';
+      final saved = context.read<ProfileController>().user;
+      nameController.text = saved?.name ?? '';
       setState(() {
         _baselineNameTrimmed = nameController.text.trim();
         selectedAvatar = null;
@@ -91,80 +89,6 @@ class _EditProfileScreenBodyState extends State<_EditProfileScreenBody> {
     await Navigator.push<void>(
       context,
       MaterialPageRoute(builder: (_) => const ChangeEmailScreen()),
-    );
-  }
-
-  Future<void> _changeUsername(String uid, String current) async {
-    final l10n = context.l10n;
-    final normalized = current.trim().toLowerCase();
-    var draft = normalized;
-    String? error;
-    var saving = false;
-    final profile = context.read<ProfileController>();
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialog) => StatefulBuilder(builder: (context, update) {
-        final dirty = draft.trim() != normalized;
-        return PopScope(
-          canPop: !dirty && !saving,
-          onPopInvokedWithResult: (didPop, _) async {
-            if (didPop || saving) return;
-            if (await _confirmDiscard(context) && context.mounted) {
-              Navigator.pop(context);
-            }
-          },
-          child: AlertDialog(
-              title: Text(l10n.usernameLabel),
-              content: TextFormField(
-                initialValue: normalized,
-                inputFormatters: [usernameLowercaseFormatter],
-                enabled: !saving,
-                autofocus: true,
-                decoration: InputDecoration(errorText: error),
-                onChanged: (value) => update(() => draft = value),
-              ),
-              actions: [
-                TextButton(
-                    onPressed: saving ? null : () => Navigator.maybePop(dialog),
-                    child: Text(l10n.cancel)),
-                TextButton(
-                    onPressed: saving || (!dirty && current == normalized)
-                        ? null
-                        : () async {
-                            final invalid = AppValidators.username(draft,
-                                requiredMessage: l10n.invalidUsername,
-                                invalidMessage: l10n.invalidUsername);
-                            if (invalid != null) {
-                              update(() => error = invalid);
-                              return;
-                            }
-                            update(() => saving = true);
-                            try {
-                              await profile.changeUsername(uid, draft);
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                      content: Text(l10n.profileChangesSaved)),
-                                );
-                                Navigator.pop(context);
-                              }
-                            } catch (e) {
-                              if (context.mounted) {
-                                update(() {
-                                  saving = false;
-                                  error = e is FirebaseException &&
-                                          e.code == 'username-taken'
-                                      ? l10n.usernameTaken
-                                      : l10n.usernameSaveFailed;
-                                });
-                              }
-                            }
-                          },
-                    child: Text(l10n.saveChanges)),
-              ]),
-        );
-      }),
     );
   }
 
@@ -211,10 +135,10 @@ class _EditProfileScreenBodyState extends State<_EditProfileScreenBody> {
     if (didFillData) return;
 
     final profile = context.watch<ProfileController>();
-    final raw = profile.user?.name;
-    if (raw == null) return;
-    _baselineNameTrimmed = raw.trim();
-    nameController.text = raw;
+    final saved = profile.user;
+    if (saved == null) return;
+    _baselineNameTrimmed = saved.name.trim();
+    nameController.text = saved.name;
     didFillData = true;
   }
 
@@ -237,14 +161,17 @@ class _EditProfileScreenBodyState extends State<_EditProfileScreenBody> {
       imageQuality: 95,
     );
 
-    if (file == null || !mounted) return;
+    if (file == null || !mounted || ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final title = context.l10n.cropAvatarTitle;
 
     final croppedFile = await Navigator.push<File>(
       context,
       MaterialPageRoute(
         builder: (_) => SquareCropScreen(
           imageFile: File(file.path),
-          title: context.l10n.cropAvatarTitle,
+          title: title,
         ),
       ),
     );
@@ -298,7 +225,11 @@ class _EditProfileScreenBodyState extends State<_EditProfileScreenBody> {
     );
 
     if (ok) {
-      Navigator.pop(context);
+      setState(() {
+        _baselineNameTrimmed = name;
+        selectedAvatar = null;
+      });
+      if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
     }
   }
 
@@ -655,9 +586,6 @@ class _EditProfileScreenBodyState extends State<_EditProfileScreenBody> {
 
                             _ReadOnlyProfileField(
                               icon: Icons.alternate_email_rounded,
-                              onEdit: user == null || profile.isSaving
-                                  ? null
-                                  : () => _changeUsername(user.uid, username),
                               label: l10n.usernameLabel,
                               value: username.isNotEmpty
                                   ? '@$username'
@@ -722,6 +650,11 @@ class _EditProfileScreenBodyState extends State<_EditProfileScreenBody> {
                                     },
                                     borderRadius: BorderRadius.circular(10),
                                     child: Container(
+                                      alignment: Alignment.center,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 44,
+                                        minHeight: 30,
+                                      ),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 10,
                                         vertical: 5,
@@ -733,10 +666,12 @@ class _EditProfileScreenBodyState extends State<_EditProfileScreenBody> {
                                       ),
                                       child: Text(
                                         l10n.changeEmailAction,
+                                        textAlign: TextAlign.center,
                                         style: const TextStyle(
                                           color: AppColors.primaryBlue,
                                           fontSize: 12,
                                           fontWeight: FontWeight.w800,
+                                          height: 1,
                                         ),
                                       ),
                                     ),
@@ -812,16 +747,12 @@ class _EditProfileScreenBodyState extends State<_EditProfileScreenBody> {
 }
 
 class _ReadOnlyProfileField extends StatelessWidget {
-  final VoidCallback? onEdit;
   final IconData icon;
   final String label;
   final String value;
 
   const _ReadOnlyProfileField(
-      {required this.icon,
-      required this.label,
-      required this.value,
-      this.onEdit});
+      {required this.icon, required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) => Container(
@@ -866,15 +797,11 @@ class _ReadOnlyProfileField extends StatelessWidget {
                 ],
               ),
             ),
-            if (onEdit != null)
-              IconButton(
-                  onPressed: onEdit, icon: const Icon(Icons.edit_outlined))
-            else
-              Icon(
-                Icons.lock_outline_rounded,
-                color: AppColors.textSecondary(context),
-                size: 18,
-              ),
+            Icon(
+              Icons.lock_outline_rounded,
+              color: AppColors.textSecondary(context),
+              size: 18,
+            ),
           ],
         ),
       );

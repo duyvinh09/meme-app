@@ -1032,67 +1032,113 @@ class _CategoryListPane extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           LayoutBuilder(
-              builder: (context, constraints) => Wrap(
-                    spacing: 6,
-                    runSpacing: 8,
-                    children: filteredBuiltins.map((i) {
-                      final label = builtinLabels[i];
-                      final icon = builtinIcons[i];
-                      final color = builtinColors[i];
+            builder: (context, constraints) {
+              const spacing = 6.0;
+              const horizontalPadding = 6.0;
+              const iconSize = 28.0;
+              const iconGap = 4.0;
+              final textStyle = AppTextStyles.caption(context).copyWith(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              );
+              final painter = TextPainter(
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+                maxLines: 1,
+              );
+              var longestLabel = 0.0;
+              for (final label in builtinLabels) {
+                painter.text = TextSpan(text: label, style: textStyle);
+                painter.layout();
+                if (painter.width > longestLabel) longestLabel = painter.width;
+              }
+              painter.dispose();
 
-                      return Container(
-                        width: (constraints.maxWidth - 12) / 3,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.card(context),
-                          borderRadius:
-                              BorderRadius.circular(AppSizes.radiusPill),
-                          border: Border.all(
-                            color: AppColors.border(context),
+              final available = constraints.maxWidth;
+              final minimumLabelWidth =
+                  longestLabel + horizontalPadding * 2 + 2;
+              // Keep the usual three-column layout when there is room for a
+              // readable label, even if a long translation needs ellipsis.
+              final tileMinimum =
+                  96 * MediaQuery.textScalerOf(context).scale(1);
+              final columnMinimum = minimumLabelWidth < tileMinimum
+                  ? minimumLabelWidth
+                  : tileMinimum;
+              final columns =
+                  ((available + spacing) / (columnMinimum + spacing))
+                      .floor()
+                      .clamp(1, 3);
+              final tileWidth = (available - spacing * (columns - 1)) / columns;
+              final inline =
+                  tileWidth >= minimumLabelWidth + iconSize + iconGap;
+
+              return Wrap(
+                spacing: spacing,
+                runSpacing: 8,
+                children: filteredBuiltins.map((i) {
+                  final label = builtinLabels[i];
+                  final color = builtinColors[i];
+                  final badge = Container(
+                    width: iconSize,
+                    height: iconSize,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: color.withValues(alpha: 0.15),
+                    ),
+                    child: Icon(builtinIcons[i], size: 15, color: color),
+                  );
+                  final title = Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: inline ? TextAlign.start : TextAlign.center,
+                    style: textStyle,
+                  );
+
+                  return Tooltip(
+                    message: label,
+                    excludeFromSemantics: true,
+                    child: Container(
+                      width: tileWidth,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: horizontalPadding,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.card(context),
+                        borderRadius:
+                            BorderRadius.circular(AppSizes.radiusPill),
+                        border: Border.all(color: AppColors.border(context)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(
+                              alpha: AppColors.isDark(context) ? 0.12 : 0.03,
+                            ),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(
-                                alpha: AppColors.isDark(context) ? 0.12 : 0.03,
-                              ),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
+                        ],
+                      ),
+                      child: inline
+                          ? Row(children: [
+                              badge,
+                              const SizedBox(width: iconGap),
+                              Expanded(child: title),
+                            ])
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                badge,
+                                const SizedBox(height: iconGap),
+                                title,
+                              ],
                             ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: color.withValues(alpha: 0.15),
-                              ),
-                              child: Icon(
-                                icon,
-                                size: 15,
-                                color: color,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                                child: Text(
-                              label,
-                              style: AppTextStyles.caption(context).copyWith(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            )),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  )),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
           const SizedBox(height: 20),
         ],
 

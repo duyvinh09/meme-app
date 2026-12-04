@@ -1137,6 +1137,7 @@
     }
   },
   "closeFriendBadge": "Close Friend",
+  "closeFriendUpdateFailed": "Could not update Close Friend status. Please try again.",
   "viewSentRequests": "View sent requests",
   "sentRequestsTitle": "Sent Requests",
   "sentRequestsCount": "Sent {count} requests",
@@ -2101,7 +2102,7 @@
   "usernameLabel": "Username",
   "usernameReadOnlyHelper": "Username is your unique account handle.",
   "emailLabel": "Login Email",
-  "changeEmailAction": "Change email",
+  "changeEmailAction": "Edit",
   "categoryPreviewTitle": "Category Preview",
   "categoryPreviewSubtitle": "Real-time look and feel in the app",
   "totalCategoriesCount": "{count, plural, =1{1 category} other{{count} categories}}",
