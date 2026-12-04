@@ -4,6 +4,7 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="color-scheme" content="light" />
+        <meta name="theme-color" content="#f5f7ff" />
         <meta
             name="description"
             content="Meme là ứng dụng ghi chép chi tiêu kết hợp lưu giữ khoảnh khắc và kết nối bạn bè."
@@ -13,8 +14,10 @@
         <link rel="icon" type="image/png" sizes="512x512" href="./assets/icons/memeapp_favicon.png" />
         <link rel="shortcut icon" type="image/png" href="./assets/icons/memeapp_favicon.png" />
         <link rel="apple-touch-icon" href="./assets/icons/memeapp_favicon.png" />
+        <link rel="canonical" href="https://heymeme.app/" />
         <meta property="og:type" content="website" />
         <meta property="og:title" content="Meme — Quản lý chi tiêu theo cách của bạn" />
+        <meta property="og:description" content="Ghi thu chi, lưu ảnh và video, chia sẻ khoảnh khắc cùng bạn bè." />
         <meta property="og:url" content="https://heymeme.app/" />
         <meta property="og:image" content="https://heymeme.app/assets/icons/memeapp_icon2.png" />
         <meta property="og:image:type" content="image/png" />
@@ -22,6 +25,8 @@
         <meta property="og:image:height" content="1254" />
         <meta property="og:image:alt" content="Biểu tượng ứng dụng Meme" />
         <meta name="twitter:card" content="summary" />
+        <meta name="twitter:title" content="Meme — Quản lý chi tiêu theo cách của bạn" />
+        <meta name="twitter:description" content="Ghi thu chi, lưu ảnh và video, chia sẻ khoảnh khắc cùng bạn bè." />
         <meta name="twitter:image" content="https://heymeme.app/assets/icons/memeapp_icon2.png" />
         <meta name="twitter:image:alt" content="Biểu tượng ứng dụng Meme" />
         <title>Meme — Quản lý chi tiêu theo cách của bạn</title>
@@ -34,20 +39,20 @@
             }
 
             :root {
-                --background: #eaf6ff;
-                --surface: rgba(255, 255, 255, 0.94);
-                --surface-soft: #dff2ff;
-                --ink: #102a43;
-                --muted: #58728a;
-                --primary: #087fce;
-                --primary-dark: #075985;
-                --secondary: #0f9f8c;
-                --line: #cfe2f3;
-                --shadow: 0 24px 70px rgba(20, 84, 125, 0.16);
+                --background: #f5f7ff;
+                --surface: #fff;
+                --surface-soft: #e7e9ff;
+                --ink: #171a38;
+                --muted: #424966;
+                --primary: #3637ca;
+                --primary-dark: #25288e;
+                --lime: #dcff78;
+                --line: #d7dbf1;
+                --shadow: 0 22px 52px rgba(42, 43, 123, 0.16);
                 --radius-lg: 28px;
                 --radius-md: 18px;
-                --content-width: 1080px;
-                --font: "Segoe UI", sans-serif;
+                --content-width: 1140px;
+                --font: "Segoe UI", Arial, sans-serif;
                 --display-font: "ProximaSoft", "Segoe UI", sans-serif;
             }
 
@@ -57,20 +62,18 @@
 
             body {
                 margin: 0;
-                min-width: 320px;
                 color: var(--ink);
                 font-family: var(--font);
                 background:
-                    radial-gradient(circle at 8% 0%, #dff3ff 0, transparent 30rem),
-                    radial-gradient(circle at 100% 12%, #ddfff6 0, transparent 28rem),
+                    radial-gradient(ellipse at top left, #e2edff, transparent 36rem),
+                    radial-gradient(ellipse at top right, #eee3ff, transparent 36rem),
                     var(--background);
-                background-attachment: fixed;
             }
 
             a { color: inherit; }
 
             :focus-visible {
-                outline: 3px solid #f59e0b;
+                outline: 3px solid #5a36dc;
                 outline-offset: 3px;
             }
 
@@ -111,7 +114,7 @@
                 transform: scale(1.26);
             }
 
-            .brand-name { font-size: 1.15rem; }
+            .brand-name { font-family: var(--display-font); font-size: 1.5rem; }
 
             .language-switcher {
                 gap: 4px;
@@ -131,35 +134,22 @@
                 color: var(--muted);
                 background: transparent;
                 font: inherit;
-                font-size: 0.8rem;
+                font-size: 0.875rem;
                 font-weight: 800;
                 cursor: pointer;
             }
 
             .language-option[aria-pressed="true"] {
                 color: #fff;
-                background: linear-gradient(135deg, var(--primary), var(--secondary));
+                background: var(--primary);
             }
 
             .hero {
                 display: grid;
-                grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
-                gap: 56px;
+                grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+                gap: clamp(30px, 5vw, 70px);
                 align-items: center;
-                padding: 92px 0 76px;
-            }
-
-            .eyebrow {
-                display: inline-block;
-                margin: 0 0 18px;
-                padding: 8px 14px;
-                border-radius: 999px;
-                color: var(--primary-dark);
-                background: #dff2ff;
-                font-size: 0.8rem;
-                font-weight: 800;
-                letter-spacing: 0.08em;
-                text-transform: uppercase;
+                padding: 64px 0 72px;
             }
 
             h1, h2, p { margin-top: 0; }
@@ -168,10 +158,12 @@
                 max-width: 700px;
                 margin-bottom: 20px;
                 font-family: var(--display-font);
-                font-size: clamp(2.6rem, 7vw, 5.2rem);
-                line-height: 0.98;
-                letter-spacing: -0.06em;
+                font-size: clamp(2.65rem, 5.4vw, 4.9rem);
+                line-height: 1.03;
+                letter-spacing: -0.045em;
             }
+
+            .hero-accent { display: block; color: var(--primary); }
 
             .hero-copy {
                 max-width: 650px;
@@ -189,7 +181,7 @@
                 justify-content: center;
                 gap: 9px;
                 padding: 13px 20px;
-                border-radius: 15px;
+                border-radius: 999px;
                 font-weight: 800;
                 text-decoration: none;
                 transition: transform 160ms ease, box-shadow 160ms ease;
@@ -198,9 +190,9 @@
             .button:hover { transform: translateY(-2px); }
 
             .button-primary {
-                color: #fff;
-                background: linear-gradient(135deg, var(--primary), var(--secondary));
-                box-shadow: 0 14px 28px rgba(8, 127, 206, 0.22);
+                color: var(--ink);
+                background: var(--lime);
+                border: 1px solid #bacf4f;
             }
 
             .button-secondary {
@@ -215,52 +207,65 @@
                 font-size: 0.88rem;
             }
 
-            .hero-card {
+            .hero-art {
                 position: relative;
-                padding: 30px;
-                border: 1px solid rgba(255, 255, 255, 0.9);
-                border-radius: var(--radius-lg);
-                background: var(--surface);
-                box-shadow: var(--shadow);
-                transform: rotate(1deg);
-                animation: float-card 5s ease-in-out infinite;
-            }
-
-            .hero-card::before {
-                position: absolute;
-                top: -18px;
-                right: 24px;
-                content: "M";
-                width: 58px;
-                height: 58px;
                 display: grid;
                 place-items: center;
-                border-radius: 18px;
-                color: #fff;
-                background: linear-gradient(135deg, var(--primary), var(--secondary));
-                font-size: 1.8rem;
-                font-weight: 900;
-                transform: rotate(8deg);
+                isolation: isolate;
+                min-height: clamp(300px, 39vw, 465px);
+                margin: 0;
+                padding: 26px 24px 90px;
+                overflow: hidden;
+                border-radius: 36px;
+                background:
+                    radial-gradient(circle at 67% 29%, #d6ceff, transparent 55%),
+                    linear-gradient(145deg, #9ac9ff, #a6a0f8);
+                box-shadow: var(--shadow);
             }
 
-            .hero-card h2 { margin-bottom: 10px; font-family: var(--display-font); font-size: 1.5rem; }
-            .hero-card p { color: var(--muted); line-height: 1.65; }
-
-            .mini-stat {
-                display: grid;
-                grid-template-columns: 1fr auto;
-                gap: 8px;
-                padding: 16px 0;
-                border-bottom: 1px solid var(--line);
+            .hero-art::before {
+                position: absolute;
+                inset: 0;
+                z-index: -1;
+                content: "";
+                background: radial-gradient(#3434a244 1px, transparent 1px) 0 0 / 17px 17px;
             }
 
-            .mini-stat:last-child { border-bottom: 0; }
-            .mini-stat strong { color: var(--primary-dark); }
-            .mini-stat span { color: var(--muted); font-size: 0.92rem; }
+            .hero-mascot {
+                width: min(82%, 295px);
+                height: auto;
+                transform: rotate(-8deg);
+                filter: drop-shadow(7px 12px 0 #4743a14a);
+            }
+
+            .hero-sample {
+                position: absolute;
+                inset: auto 5% 6% 5%;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                flex-wrap: wrap;
+                padding: 14px 16px;
+                border: 1px solid var(--ink);
+                border-radius: 17px;
+                background: var(--surface);
+                box-shadow: 4px 4px 0 var(--ink);
+            }
+
+            .hero-sample small { display: block; color: var(--muted); font-size: 0.85rem; }
+            .hero-sample strong { display: block; margin-top: 2px; }
+            .hero-sample b {
+                padding: 5px 10px;
+                border-radius: 999px;
+                background: var(--lime);
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+            }
 
             .section { padding: 28px 0 70px; }
             .section-heading { max-width: 680px; margin-bottom: 28px; }
-            .section-heading h2 { margin-bottom: 10px; font-size: clamp(1.9rem, 4vw, 3rem); letter-spacing: -0.04em; }
+            .section-heading h2 { margin-bottom: 10px; font-family: var(--display-font); font-size: clamp(1.9rem, 4vw, 3rem); letter-spacing: -0.04em; }
             .section-heading p { color: var(--muted); line-height: 1.7; }
 
             .ai-roadmap {
@@ -269,8 +274,8 @@
                 padding: 30px;
                 border-radius: var(--radius-lg);
                 color: #fff;
-                background: linear-gradient(135deg, #075985, #087fce 55%, #0f9f8c);
-                box-shadow: 0 22px 50px rgba(8, 127, 206, 0.24);
+                background: linear-gradient(135deg, #25266b, #3d38a2);
+                box-shadow: var(--shadow);
             }
 
             .ai-roadmap::after {
@@ -318,12 +323,7 @@
             }
 
             .ai-item strong { display: block; margin-bottom: 4px; }
-            .ai-item span { color: #d7efff; font-size: 0.9rem; }
-
-            @keyframes float-card {
-                0%, 100% { transform: rotate(1deg) translateY(0); }
-                50% { transform: rotate(-1deg) translateY(-8px); }
-            }
+            .ai-item span { color: #edf0ff; font-size: 1rem; }
 
             .feature-grid {
                 display: grid;
@@ -332,7 +332,7 @@
             }
 
             .feature {
-                padding: 22px;
+                padding: 24px;
                 border: 1px solid var(--line);
                 border-radius: var(--radius-md);
                 background: var(--surface);
@@ -351,6 +351,9 @@
 
             .feature h3 { margin: 0 0 8px; font-size: 1.05rem; }
             .feature p { margin: 0; color: var(--muted); line-height: 1.6; }
+            .feature:nth-child(3n + 1) { background: #eef1ff; }
+            .feature:nth-child(3n + 2) .feature-icon { background: #f0e3ff; }
+            .feature:nth-child(3n) .feature-icon { background: #ecf8c4; }
 
             .guide {
                 display: grid;
@@ -361,8 +364,8 @@
             .step {
                 padding: 22px;
                 border-radius: var(--radius-md);
-                background: #102a43;
-                color: #fff;
+                border: 1px solid var(--line);
+                background: var(--surface);
             }
 
             .step-number {
@@ -372,13 +375,13 @@
                 place-items: center;
                 margin-bottom: 18px;
                 border-radius: 50%;
-                color: #102a43;
-                background: #a7f3d0;
+                color: var(--primary-dark);
+                background: var(--surface-soft);
                 font-weight: 900;
             }
 
             .step h3 { margin: 0 0 8px; }
-            .step p { margin: 0; color: #d5e7f5; line-height: 1.6; }
+            .step p { margin: 0; color: var(--muted); line-height: 1.6; }
 
             .footer {
                 display: flex;
@@ -394,17 +397,18 @@
             .footer a { color: var(--primary-dark); font-weight: 700; }
 
             @media (max-width: 780px) {
-                .hero { grid-template-columns: 1fr; gap: 28px; padding: 64px 0 50px; }
+                .hero { grid-template-columns: 1fr; gap: 28px; padding: 48px 0 50px; }
+                .hero-art { width: min(100%, 480px); justify-self: center; }
                 .feature-grid, .guide { grid-template-columns: 1fr 1fr; }
             }
 
             @media (max-width: 520px) {
                 .page { width: min(100% - 24px, var(--content-width)); }
                 .topbar { align-items: flex-start; }
-                .hero { padding-top: 52px; }
+                .hero { padding-top: 36px; }
                 .feature-grid, .guide { grid-template-columns: 1fr; }
                 .hero-actions .button { width: 100%; }
-                .hero-card { padding: 24px; }
+                .hero-art { border-radius: 25px; }
                 .ai-roadmap { padding: 24px; }
                 .ai-list { grid-template-columns: 1fr; }
             }
@@ -412,7 +416,6 @@
             @media (prefers-reduced-motion: reduce) {
                 html { scroll-behavior: auto; }
                 *, *::before, *::after { transition-duration: 0.01ms !important; }
-                .hero-card { animation: none; }
             }
         </style>
     </head>
@@ -434,10 +437,12 @@
             <main>
                 <section class="hero" aria-labelledby="hero-title">
                     <div>
-                        <p class="eyebrow" data-i18n="eyebrow">Chi tiêu, nhưng là chuyện của bạn</p>
-                        <h1 id="hero-title" data-i18n="title">Ghi lại mỗi khoản chi. Giữ lại cả khoảnh khắc.</h1>
+                        <h1 id="hero-title">
+                            <span data-i18n="title">Ghi lại khoản chi.</span>
+                            <span class="hero-accent" data-i18n="titleAccent">Giữ lại khoảnh khắc.</span>
+                        </h1>
                         <p class="hero-copy" data-i18n="intro">
-                            Meme giúp bạn quản lý thu chi theo cách gần gũi hơn: ghi nhanh giao dịch, lưu ảnh hoặc video, xem lại hành trình tài chính và chia sẻ cùng những người quan trọng.
+                            Ghi thu chi, kèm ảnh hoặc video. Xem tiền đi đâu và chia sẻ những khoảnh khắc đáng nhớ với bạn bè.
                         </p>
                         <div class="hero-actions">
                             <a class="button button-primary" href="https://github.com/duyvinh09/meme-app/releases/latest/download/Meme.apk" data-i18n="download" download>
@@ -447,17 +452,20 @@
                                 Xem các bản phát hành
                             </a>
                         </div>
-                        <p class="download-note" data-i18n="downloadNote">Bản tải trực tiếp hiện dành cho Android. iOS có thể chạy từ mã nguồn theo hướng dẫn bên dưới.</p>
+                        <p class="download-note" data-i18n="downloadNote">Tải APK Android từ GitHub Releases.</p>
                     </div>
 
-                    <aside class="hero-card" aria-label="Meme highlights">
-                        <h2 data-i18n="cardTitle">Một nơi cho tài chính và kỷ niệm</h2>
-                        <p data-i18n="cardIntro">Từ một giao dịch nhỏ đến cả câu chuyện phía sau nó.</p>
-                        <div class="mini-stat"><span data-i18n="statOne">Ghi thu và chi</span><strong>01</strong></div>
-                        <div class="mini-stat"><span data-i18n="statTwo">Khoảnh khắc ảnh / video</span><strong>02</strong></div>
-                        <div class="mini-stat"><span data-i18n="statThree">Feed, bạn bè và chat</span><strong>03</strong></div>
-                        <div class="mini-stat"><span data-i18n="statFour">Ngân sách và thống kê</span><strong>04</strong></div>
-                    </aside>
+                    <figure class="hero-art">
+                        <img class="hero-mascot" src="./assets/icons/stickers/mascot_coin_phone_sticker.png"
+                             alt="" width="313" height="369" fetchpriority="high" />
+                        <figcaption class="hero-sample">
+                            <span>
+                                <small data-i18n="sampleLabel">Ví dụ giao dịch</small>
+                                <strong data-i18n="sampleCaption">Cà phê cùng bạn</strong>
+                            </span>
+                            <b>−45.000 ₫</b>
+                        </figcaption>
+                    </figure>
                 </section>
 
                 <section class="section" aria-labelledby="features-title">
@@ -510,18 +518,14 @@
         <script>
             const translations = {
                 vi: {
-                    eyebrow: "Chi tiêu, nhưng là chuyện của bạn",
-                    title: "Ghi lại mỗi khoản chi. Giữ lại cả khoảnh khắc.",
-                    intro: "Meme giúp bạn quản lý thu chi theo cách gần gũi hơn: ghi nhanh giao dịch, lưu ảnh hoặc video, xem lại hành trình tài chính và chia sẻ cùng những người quan trọng.",
+                    title: "Ghi lại khoản chi.",
+                    titleAccent: "Giữ lại khoảnh khắc.",
+                    intro: "Ghi thu chi, kèm ảnh hoặc video. Xem tiền đi đâu và chia sẻ những khoảnh khắc đáng nhớ với bạn bè.",
                     download: "Tải Meme cho Android",
                     releases: "Xem các bản phát hành",
-                    downloadNote: "Bản tải trực tiếp hiện dành cho Android. iOS có thể chạy từ mã nguồn theo hướng dẫn bên dưới.",
-                    cardTitle: "Một nơi cho tài chính và kỷ niệm",
-                    cardIntro: "Từ một giao dịch nhỏ đến cả câu chuyện phía sau nó.",
-                    statOne: "Ghi thu và chi",
-                    statTwo: "Khoảnh khắc ảnh / video",
-                    statThree: "Feed, bạn bè và chat",
-                    statFour: "Ngân sách và thống kê",
+                    downloadNote: "Tải APK Android từ GitHub Releases.",
+                    sampleLabel: "Ví dụ giao dịch",
+                    sampleCaption: "Cà phê cùng bạn",
                     featuresTitle: "Những gì Meme đang có",
                     featuresIntro: "Các tính năng dưới đây được xây dựng trong ứng dụng hiện tại, tập trung vào việc ghi chép nhanh và nhìn lại dễ dàng.",
                     featureOneTitle: "Ghi thu chi nhanh",
@@ -558,18 +562,14 @@
                     source: "Mã nguồn trên GitHub"
                 },
                 en: {
-                    eyebrow: "Spending, but make it yours",
-                    title: "Track every expense. Keep the moment behind it.",
-                    intro: "Meme makes money tracking feel more personal: record transactions quickly, save photos or videos, revisit your financial journey, and share it with the people who matter.",
+                    title: "Track the spend.",
+                    titleAccent: "Keep the moment.",
+                    intro: "Log income and expenses with a photo or video. See where your money goes and share the good moments with friends.",
                     download: "Download Meme for Android",
                     releases: "View releases",
-                    downloadNote: "Direct download is currently available for Android. iOS can be run from source using the setup guide below.",
-                    cardTitle: "One place for money and memories",
-                    cardIntro: "From a small transaction to the story behind it.",
-                    statOne: "Income and expenses",
-                    statTwo: "Photo and video moments",
-                    statThree: "Feed, friends and chat",
-                    statFour: "Budgets and insights",
+                    downloadNote: "Download the Android APK from GitHub Releases.",
+                    sampleLabel: "Example expense",
+                    sampleCaption: "Coffee with friends",
                     featuresTitle: "What Meme includes",
                     featuresIntro: "These features are available in the current app, designed to make tracking quick and reflection easy.",
                     featureOneTitle: "Quick expense tracking",
