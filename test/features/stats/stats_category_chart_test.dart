@@ -172,6 +172,52 @@ void main() {
     expect(fill(month), isNotNull);
   });
 
+  for (final currency in ['USD', 'VND']) {
+    testWidgets(
+        'Monthly chart uses $currency for bars, scale, average and tooltips',
+        (tester) async {
+      final now = DateTime.now();
+      final rate = AppCurrencyFormatter.currentUsdToVndRate();
+      final expenseVnd = 50.25 * rate;
+      final incomeVnd = 12.5 * rate;
+      await _ChartRobot.mount(tester,
+          width: 360,
+          textScale: 1,
+          currency: currency,
+          controller: _Stats([
+            _expense('Food', expenseVnd, now),
+            _expense('Salary', incomeVnd, now).copyWith(type: 'income'),
+          ]));
+      for (final months in [3, 6, 9]) {
+        await tester.tap(find.text('$months months'));
+        await tester.pumpAndSettle();
+        final chart = find.byType(BarChart);
+        final data = tester.widget<BarChart>(chart).data;
+        final group = data.barGroups.last;
+        expect(group.barRods[0].toY, currency == 'USD' ? 12.5 : incomeVnd);
+        expect(group.barRods[1].toY, currency == 'USD' ? 50.25 : expenseVnd);
+        expect(
+            find.descendant(
+                of: chart,
+                matching: find.text(currency == 'USD'
+                    ? r'$60.00'
+                    : AppCurrencyFormatter.formatCompactFromVnd(
+                        amountVnd: data.maxY, currency: currency))),
+            findsOneWidget);
+        final tooltip = data.barTouchData.touchTooltipData
+            .getTooltipItem(group, months - 1, group.barRods[1], 1)!;
+        expect(
+            tooltip.children!.single.text,
+            contains(AppCurrencyFormatter.formatFromVnd(
+                amountVnd: expenseVnd, currency: currency)));
+        expect(
+            find.textContaining(
+                'Average expense · ${AppCurrencyFormatter.formatFromVnd(amountVnd: expenseVnd / months, currency: currency)}'),
+            findsOneWidget);
+      }
+    });
+  }
+
   testWidgets('Monthly comparison opens initially and restores its range',
       (tester) async {
     await _ChartRobot.mount(tester, width: 360, textScale: 1);
@@ -311,6 +357,7 @@ class _ChartRobot {
     required double textScale,
     Map<String, double> expenses = _expenses,
     ThemeData? theme,
+    String currency = 'VND',
     _Stats? controller,
   }) async {
     await tester.binding.setSurfaceSize(Size(width, height));
@@ -327,7 +374,8 @@ class _ChartRobot {
       MultiProvider(
         providers: [
           ChangeNotifierProvider<AuthController>(create: (_) => _Auth()),
-          ChangeNotifierProvider<ProfileController>(create: (_) => _Profile()),
+          ChangeNotifierProvider<ProfileController>(
+              create: (_) => _Profile(currency)),
           ChangeNotifierProvider<StatsController>(create: (_) => stats),
         ],
         child: MaterialApp(
@@ -405,7 +453,9 @@ class _Profile extends ChangeNotifier implements ProfileController {
   ThemeMode get themeMode => ThemeMode.system;
 
   @override
-  String get currency => 'VND';
+  final String currency;
+
+  _Profile(this.currency);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

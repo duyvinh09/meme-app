@@ -1930,7 +1930,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   File? get _previewPhoto =>
       _showCapturedSource ? widget.imageFile : _currentImageFile;
 
-  Widget _buildPreviewMedia(double previewSize) {
+  Widget _buildPreviewMedia(double previewSize, String currency) {
     final showCapturedSource = _showCapturedSource;
     final displayFile = _previewPhoto;
     final hasMedia = isVideo || isImage;
@@ -2026,7 +2026,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     captionController: captionController,
                     amountPrefix:
                         isContribution ? '+' : (type == 'expense' ? '-' : '+'),
-                    currency: 'đ',
+                    currency: currency,
                     onTapAmount: _openCalculatorKeypad,
                     onTapCaption: _closeCalculatorKeypad,
                     onSuggestCaption: _onCaptionWandPressed,
@@ -2354,7 +2354,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _buildPreviewMedia(previewSize),
+                          _buildPreviewMedia(previewSize, currency),
                           if (widget.scanReceipt)
                             ListenableBuilder(
                               listenable: _receiptScan,
