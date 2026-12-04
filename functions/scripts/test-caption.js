@@ -1,23 +1,32 @@
 const assert = require("node:assert/strict");
+const { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
 const test = require("node:test");
 
 test("caption callable validates input, rotates credentials and respects shared limits", async (t) => {
   const originalFetch = global.fetch;
   const originalNow = Date.now;
-  const envNames = ["GROQ_API_KEY_001", "GROQ_API_KEY_002", "GROQ_API_KEY_003", "GROQ_API_KEY_004"];
+  const envNames = Object.keys(process.env).filter((name) => /^GROQ_API_KEY_\d+$/.test(name));
   const previousKeys = envNames.map((name) => process.env[name]);
+  const previousFile = process.env.GROQ_API_KEYS_FILE;
+  const directory = mkdtempSync(join(tmpdir(), "meme-caption-"));
+  const configFile = join(directory, ".env.json");
   t.after(() => {
     global.fetch = originalFetch;
     Date.now = originalNow;
-    envNames.forEach((name, index) => {
-      if (previousKeys[index] === undefined) delete process.env[name];
-      else process.env[name] = previousKeys[index];
-    });
+    envNames.forEach((name, index) => { process.env[name] = previousKeys[index]; });
+    if (previousFile === undefined) delete process.env.GROQ_API_KEYS_FILE;
+    else process.env.GROQ_API_KEYS_FILE = previousFile;
+    unlinkSync(configFile);
+    rmdirSync(directory);
   });
   const keys = ["fixture-revoked", "fixture-primary", "fixture-secondary"];
-  [keys[0], ...keys].forEach((key, index) => {
-    process.env[envNames[index]] = key;
-  });
+  envNames.forEach((name) => { delete process.env[name]; });
+  writeFileSync(configFile, "\uFEFF" + JSON.stringify({
+    GROQ_API_KEYS: [` ${keys[0]} `, "", ...keys],
+  }));
+  process.env.GROQ_API_KEYS_FILE = configFile;
   const render = require("../index").suggestCaption.run;
   const payload = {
     image: Buffer.from([255, 216, 255, 0, 255, 217]).toString("base64"),

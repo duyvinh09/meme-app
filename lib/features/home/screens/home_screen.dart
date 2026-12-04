@@ -467,7 +467,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _measureGreeting();
     });
-    final background = AppColors.background(context);
+    final background = isDark ? const Color(0xFF0D1829) : Colors.white;
+    final headerTint = isDark ? const Color(0xFF17334F) : background;
     return Scaffold(
       backgroundColor: background,
       body: home.isLoading
@@ -500,15 +501,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                     : const [0.0, 0.724, 0.820, 0.915, 1.0],
                                 colors: [
                                   if (isDark) ...const [
-                                    Color(0xFF102844),
-                                    Color(0xFF102844),
-                                    Color(0xFF0D1E33),
-                                    Color(0xFF0A1424),
+                                    Color(0xFF1A385C),
+                                    Color(0xFF1A385C),
+                                    Color(0xFF172F4E),
+                                    Color(0xFF11233B),
                                   ] else ...const [
-                                    Color(0xFFBFE0FD),
-                                    Color(0xFFBFE0FD),
-                                    Color(0xFFDAEDFE),
-                                    Color(0xFFF2F8FE),
+                                    Color(0xFFBFE1FF),
+                                    Color(0xFFBFE1FF),
+                                    Color(0xFFCFE8FF),
+                                    Color(0xFFF2F8FF),
                                   ],
                                   background,
                                 ],
@@ -653,7 +654,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     right: 0,
                     child: HomeHeaderBackdrop(
                       scroll: _scroll,
-                      background: background,
+                      background: headerTint,
                       child: Padding(
                           padding: const EdgeInsets.symmetric(
                               horizontal: AppSizes.pagePadding),

@@ -74,6 +74,7 @@ class FeedController extends ChangeNotifier {
   List<String> _currentFriendIds = [];
   List<String> _currentGroupMemberIds = [];
   bool _isFeedActive = false;
+  int _fetchGeneration = 0;
   bool get isFeedActive => _isFeedActive;
 
   void setFeedActive(bool active) {
@@ -107,6 +108,11 @@ class FeedController extends ChangeNotifier {
   }
 
   Future<void> load(String uid) async {
+    if (_currentUid != null && _currentUid != uid) {
+      feedTransactions = [];
+      _currentFriendIds = [];
+      _currentGroupMemberIds = [];
+    }
     _currentUid = uid;
 
     isLoading = true;
@@ -115,10 +121,12 @@ class FeedController extends ChangeNotifier {
 
     await _friendSub?.cancel();
     await _groupsSub?.cancel();
+    if (_currentUid != uid) return;
     _stopPollingTimer();
 
     _friendSub = userRepository.streamFriendIds(uid).listen(
       (friendIds) async {
+        if (_currentUid != uid) return;
         _currentFriendIds = friendIds;
         await _fetchFeed(
           uid: uid,
@@ -127,6 +135,7 @@ class FeedController extends ChangeNotifier {
         );
       },
       onError: (e) {
+        if (_currentUid != uid) return;
         debugPrint('Friend stream error: $e');
         feedTransactions = [];
         isLoading = false;
@@ -137,6 +146,7 @@ class FeedController extends ChangeNotifier {
 
     _groupsSub = userRepository.streamGroups(uid).listen(
       (groups) async {
+        if (_currentUid != uid) return;
         final memberIdsSet = <String>{};
         for (final group in groups) {
           final members = (group['memberIds'] as List?)
@@ -181,6 +191,8 @@ class FeedController extends ChangeNotifier {
     List<String> groupMemberIds = const [],
     bool showLoading = true,
   }) async {
+    if (_currentUid != uid) return;
+    final generation = ++_fetchGeneration;
     try {
       if (showLoading) {
         isLoading = true;
@@ -190,13 +202,19 @@ class FeedController extends ChangeNotifier {
 
       final allIds = <String>{uid, ...friendIds, ...groupMemberIds}.toList();
 
-      final data = await transactionRepository.fetchFeedPosts(
-        viewerUid: uid,
-        userIds: allIds,
-        friendIds: friendIds,
-      );
+      final (data, failedPosts) = await (() async {
+        final data = await transactionRepository.fetchFeedPosts(
+          viewerUid: uid,
+          userIds: allIds,
+          friendIds: friendIds,
+        );
+        final failedPosts =
+            await FailedPostService.instance.getFailedPosts(uid);
+        return (data, failedPosts);
+      })()
+          .timeout(const Duration(seconds: 12));
+      if (_currentUid != uid || generation != _fetchGeneration) return;
 
-      final failedPosts = await FailedPostService.instance.getFailedPosts(uid);
       final failedTxs = failedPosts.map((f) => f.toTransactionModel()).toList();
 
       final Map<String, TransactionModel> dedupMap = {};
@@ -238,11 +256,14 @@ class FeedController extends ChangeNotifier {
       AppWidgetService.instance.cacheData(
         feedTransactions: feedTransactions,
       );
-    } catch (e) {
-      debugPrint('Feed load error: $e');
-      feedTransactions = [];
+    } on Object catch (error, stackTrace) {
+      if (_currentUid != uid || generation != _fetchGeneration) return;
+      debugPrint('Feed load error: $error\n$stackTrace');
       isLoading = false;
-      errorMessage = e.toString();
+      if (showLoading || feedTransactions.isEmpty) {
+        feedTransactions = [];
+        errorMessage = error.toString();
+      }
       notifyListeners();
     }
   }
@@ -297,6 +318,7 @@ class FeedController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _currentUid = null;
     _stopPollingTimer();
     _friendSub?.cancel();
     _groupsSub?.cancel();

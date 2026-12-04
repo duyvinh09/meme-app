@@ -58,12 +58,16 @@ void main() {
     }
   });
   testWidgets(
-      'Map distinguishes invalid coordinates from missing Android setup',
+      'Map checks Android setup early and distinguishes invalid coordinates',
       (tester) async {
     const channel = MethodChannel('com.duyvinh09.memeapp/maps');
+    var configurationChecks = 0;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       channel,
-      (_) async => false,
+      (_) async {
+        configurationChecks++;
+        return false;
+      },
     );
     addTearDown(() => tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null));
@@ -73,6 +77,9 @@ void main() {
     ]);
     await _ChartRobot.mount(tester,
         width: 360, textScale: 1, controller: stats);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(configurationChecks, 1);
+    expect(find.byType(TransactionMapPanel), findsNothing);
     await tester.tap(find.text('Map'));
     await tester.pumpAndSettle();
     expect(find.text('No map data yet'), findsOneWidget);
@@ -88,7 +95,7 @@ void main() {
     await tester.tap(find.text('Map'));
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(TransactionMapPanel)), same(panel));
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
     await (FontLoader('ProximaSoft')

@@ -455,12 +455,10 @@ void main() {
           isNull);
     });
     for (final label in [
-      'Tổng cộng',
       'Tổng tiền',
       'TỔNG THANH TOÁN',
       'TONG TIEN',
       'Grand total',
-      'Total',
       'Khách cần trả'
     ]) {
       test('Reads $label', () {

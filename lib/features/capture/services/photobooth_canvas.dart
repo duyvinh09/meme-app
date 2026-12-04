@@ -198,15 +198,27 @@ Future<Uint8List> exportPhotoboothJpeg(PhotoboothScene scene) async {
 }
 
 Uint8List _encodePhotoboothJpeg(Uint8List png) {
+  const maxBytes = 400000;
   final image = img.decodePng(png);
   if (image == null) throw StateError('Could not decode photobooth export');
   // JPEG has no alpha: flatten transparent parts onto white explicitly.
   final flattened = img.Image(width: image.width, height: image.height);
   img.fill(flattened, color: img.ColorRgb8(255, 255, 255));
   img.compositeImage(flattened, image);
-  for (final quality in [92, 85, 75, 60]) {
+  for (final quality in [90, 82, 74]) {
     final bytes = img.encodeJpg(flattened, quality: quality);
-    if (bytes.length < 6000000) return bytes;
+    if (bytes.length <= maxBytes) return bytes;
   }
-  throw StateError('Photobooth JPEG exceeds the 6 MB upload limit');
+
+  for (final side in [864, 720, 540, 360]) {
+    final resized = img.copyResize(
+      flattened,
+      width: side,
+      height: side,
+      interpolation: img.Interpolation.average,
+    );
+    final bytes = img.encodeJpg(resized, quality: 80);
+    if (bytes.length <= maxBytes) return bytes;
+  }
+  throw StateError('Photobooth JPEG exceeds the 400 KB export limit');
 }

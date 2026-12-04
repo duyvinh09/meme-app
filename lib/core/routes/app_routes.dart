@@ -595,16 +595,17 @@ class MainShellState extends State<MainShell>
     final uid = context.read<AuthController>().user?.uid;
     if (uid == null || isRefreshingFeed) return;
 
-    context.read<FeedController>().triggerScrollToTop();
+    final feed = context.read<FeedController>();
 
     setState(() {
       isRefreshingFeed = true;
     });
+    feed.triggerScrollToTop();
 
     final stopwatch = Stopwatch()..start();
 
     try {
-      await context.read<FeedController>().load(uid);
+      await feed.refresh();
     } finally {
       final remaining = 900 - stopwatch.elapsedMilliseconds;
 
@@ -620,7 +621,7 @@ class MainShellState extends State<MainShell>
     }
   }
 
-  Future<void> _onNavTap(BuildContext context, int value) async {
+  void _onNavTap(BuildContext context, int value) {
     // Chặn bấm nhầm vào các tab khi navbar đang trong hiệu ứng mở rộng từ thu gọn
     if (DateTime.now().difference(_lastExpandedAt).inMilliseconds < 300) {
       return;
@@ -639,7 +640,7 @@ class MainShellState extends State<MainShell>
     // Nếu bấm lại tab Bạn bè thì refresh feed.
     if (value == 2) {
       if (index == 2) {
-        await _reloadFeed(context);
+        unawaited(_reloadFeed(context));
         return;
       }
 

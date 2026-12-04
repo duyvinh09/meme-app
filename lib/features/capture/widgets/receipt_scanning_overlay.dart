@@ -77,20 +77,24 @@ class _ReceiptScanningOverlayState extends State<ReceiptScanningOverlay>
                                           end: Alignment.bottomCenter,
                                           colors: [
                                     widget.accent.withValues(alpha: 0),
-                                    widget.accent.withValues(alpha: 0.03),
-                                    widget.accent.withValues(alpha: 0.075),
-                                    Colors.white.withValues(alpha: 0.13),
-                                    widget.accent.withValues(alpha: 0.075),
-                                    widget.accent.withValues(alpha: 0.03),
+                                    widget.accent.withValues(alpha: 0.045),
+                                    widget.accent.withValues(alpha: 0.10),
+                                    Colors.white.withValues(alpha: 0.105),
+                                    Colors.white.withValues(alpha: 0.17),
+                                    Colors.white.withValues(alpha: 0.105),
+                                    widget.accent.withValues(alpha: 0.10),
+                                    widget.accent.withValues(alpha: 0.045),
                                     widget.accent.withValues(alpha: 0)
                                   ],
                                           stops: const [
                                     0,
-                                    0.16,
-                                    0.34,
+                                    0.12,
+                                    0.27,
+                                    0.40,
                                     0.5,
-                                    0.66,
-                                    0.84,
+                                    0.60,
+                                    0.73,
+                                    0.88,
                                     1
                                   ])))),
                           builder: (context, child) => Align(

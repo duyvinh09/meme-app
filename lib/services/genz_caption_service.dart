@@ -4,7 +4,6 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
@@ -12,8 +11,11 @@ import 'package:image/image.dart' as img;
 class GenZCaptionService {
   GenZCaptionService._();
 
-  static const _useLocalBackend = kDebugMode &&
-      bool.fromEnvironment('MEME_CAPTION_LOCAL', defaultValue: true);
+  static const _captionUrl = String.fromEnvironment(
+    'MEME_CAPTION_URL',
+    defaultValue: 'https://memecap.phamngocvu3.workers.dev/generacaption',
+  );
+  static const _maxCaptionWords = 15;
 
   static final GenZCaptionService instance = GenZCaptionService._();
 
@@ -21,69 +23,104 @@ class GenZCaptionService {
 
   Future<({String? caption, bool poolUnavailable})> suggest({
     required File? photo,
-    required String draft,
     required String category,
     required String language,
+    required String draft,
     required List<String> recent,
   }) async {
     const failed = (caption: null as String?, poolUnavailable: false);
+    const fallback = (caption: null as String?, poolUnavailable: true);
+    if (photo == null) return fallback;
     final client = http.Client();
     try {
       return await (() async {
         final user = FirebaseAuth.instance.currentUser;
         if (user == null) return failed;
-        final token = await user.getIdToken();
-        if (token == null) return failed;
-        final picture = photo == null
-            ? null
-            : await compute(_encodeCaptionPhoto, photo.path);
-        if ((photo != null && picture == null) ||
-            FirebaseAuth.instance.currentUser?.uid != user.uid) {
-          return failed;
+        final picture = await compute(_encodeCaptionPhoto, photo.path);
+        if (FirebaseAuth.instance.currentUser?.uid != user.uid) return failed;
+        if (picture == null) return fallback;
+        final endpoint = Uri.tryParse(_captionUrl);
+        if (endpoint == null ||
+            endpoint.scheme != 'https' ||
+            !endpoint.hasAuthority) {
+          return fallback;
         }
-        final project = Firebase.app().options.projectId;
-        final endpoint = _useLocalBackend
-            ? Uri.http('127.0.0.1:5001', '/$project/us-central1/suggestCaption')
-            : Uri.https(
-                'us-central1-$project.cloudfunctions.net', '/suggestCaption');
         final response = await client.post(
           endpoint,
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Content-Type': 'application/json',
-          },
+          headers: {'Content-Type': 'application/json'},
           body: jsonEncode({
-            'data': {
-              if (picture != null) 'image': picture,
-              'draft': draft,
-              'category': category,
-              'language': language,
-              'recent': recent,
-              'examples': _defaultCaptions(category, language).take(3).toList(),
-            },
+            'promt': buildCaptionPrompt(
+              category: category,
+              language: language,
+              draft: draft,
+            ),
+            'img_url': picture,
           }),
         );
-        if (response.statusCode != 200) return failed;
-        final payload = jsonDecode(utf8.decode(response.bodyBytes));
-        if (payload is! Map<String, dynamic>) return failed;
-        final result = payload['result'] ?? payload['data'];
-        if (result is! Map<String, dynamic>) return failed;
-        final caption = result['caption'];
-        return (
-          caption: result['status'] == 'generated' &&
-                  caption is String &&
-                  caption.trim().isNotEmpty
-              ? caption
-              : null,
-          poolUnavailable: result['status'] == 'pool_unavailable',
-        );
+        if (FirebaseAuth.instance.currentUser?.uid != user.uid) return failed;
+        final contentType = response.headers['content-type'];
+        if (response.statusCode != 200 ||
+            contentType?.split(';').first.trim().toLowerCase() !=
+                'text/plain') {
+          return fallback;
+        }
+        final suggestion = limitCaptionWords(utf8.decode(response.bodyBytes));
+        if (suggestion.isEmpty || recent.contains(suggestion)) return fallback;
+        return (caption: suggestion, poolUnavailable: false);
       })()
-          .timeout(const Duration(seconds: 10));
-    } on Exception {
-      return failed;
+          .timeout(const Duration(seconds: 15));
+    } on Exception catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('Caption request failed (${error.runtimeType})');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+      return fallback;
     } finally {
       client.close();
     }
+  }
+
+  @visibleForTesting
+  static String limitCaptionWords(String text) =>
+      text.trim().split(RegExp(r'\s+')).take(_maxCaptionWords).join(' ');
+
+  @visibleForTesting
+  String buildCaptionPrompt({
+    required String category,
+    required String language,
+    required String draft,
+  }) {
+    final english = _normalizeLanguageCode(language) == 'en';
+    final style = switch (_normalizeCategory(category)) {
+      'Ăn uống' => ('foodie and playful', 'vui tươi kiểu tín đồ ăn uống'),
+      'Mua sắm' => ('cheeky shopping humor', 'hóm hỉnh khi săn đồ'),
+      'Đi lại' => ('witty travel humor', 'dí dỏm về chuyện đi đường'),
+      'Học tập' => ('relatable study humor', 'hài hước về chuyện học hành'),
+      'Giải trí' => ('playful and upbeat', 'vui nhộn và sôi động'),
+      'Lương' => ('light payday humor', 'đùa nhẹ về ngày nhận lương'),
+      'Quà tặng' => ('warm and witty', 'ấm áp và dí dỏm'),
+      'Quỹ nhóm' => (
+          'friendly teamwork humor',
+          'vui vẻ về tinh thần góp chung'
+        ),
+      _ => ('casual everyday humor', 'hài hước đời thường'),
+    };
+    final context = jsonEncode(category.trim());
+    final seed = draft.trim();
+    if (english) {
+      return 'Write one English Gen Z caption, at most $_maxCaptionWords words '
+          'and 70 characters. '
+          'Use visible details from the photo and category $context. '
+          'Tone: ${style.$1}. '
+          '${seed.isEmpty ? '' : 'Rewrite the draft ${jsonEncode(seed)} while keeping its meaning. '}'
+          'Return only the caption. Omit private details.';
+    }
+    return 'Viết một caption Gen Z tiếng Việt, tối đa $_maxCaptionWords từ '
+        'và 70 ký tự. '
+        'Dựa vào chi tiết nhìn thấy trong ảnh và danh mục $context. '
+        'Phong cách: ${style.$2}. '
+        '${seed.isEmpty ? '' : 'Viết lại bản nháp ${jsonEncode(seed)} và giữ nguyên ý. '}'
+        'Chỉ trả caption. Bỏ thông tin riêng tư.';
   }
 
   final Random _random = Random();

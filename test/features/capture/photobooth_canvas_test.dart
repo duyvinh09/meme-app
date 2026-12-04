@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -114,6 +115,26 @@ void main() {
     expect(output.getPixel(810, 540).b, greaterThan(220));
     expect(output.getPixel(810, 540).r, lessThan(10));
     expect(output.getPixel(540, 20).g, greaterThan(245));
+  });
+
+  test('NativeCanvas_JpegExport_KeepsDetailedPhotoWithin400KB', () async {
+    final photo = img.Image(width: 1080, height: 1080);
+    final random = Random(42);
+    for (final pixel in photo) {
+      pixel.setRgb(
+          random.nextInt(256), random.nextInt(256), random.nextInt(256));
+    }
+    expect(img.encodeJpg(photo, quality: 92).length, greaterThan(400000));
+    final image = await decodePhotoboothImage(img.encodePng(photo));
+    addTearDown(image.dispose);
+
+    final bytes = await exportPhotoboothJpeg(
+      PhotoboothScene(frame: frame, shots: [PhotoboothShot(image)]),
+    );
+    expect(bytes.length, lessThanOrEqualTo(400000));
+    final output = img.decodeJpg(bytes);
+    expect(output, isNotNull);
+    expect(output?.width, output?.height);
   });
 
   test('NativeCanvas_FrontCamera_MirrorsSquareCropOnce', () async {

@@ -951,21 +951,29 @@ class _PreviewScreenState extends State<PreviewScreen> {
         return;
       }
       final photo = isVideo ? null : _previewPhoto;
+      if (photo == null &&
+          displayed.trim().isNotEmpty &&
+          (widget.scanReceipt || widget.receiptSnapshot != null)) {
+        _showCaptionSuggestionFailure();
+        return;
+      }
+      final category = _captionCategory;
       final result = await service.suggest(
         photo: photo,
-        draft: draft,
-        category: _captionCategory,
+        category: category,
         language: language,
-        recent: [..._recentCaptions, if (displayed != draft) displayed],
+        draft: draft,
+        recent: [..._recentCaptions, draft, displayed],
       );
       if (!mounted ||
           _submitTapBusy ||
           revision != _captionEditRevision ||
+          category != _captionCategory ||
           (!isVideo && photo?.path != _previewPhoto?.path)) {
         return;
       }
       final suggestion = result.poolUnavailable
-          ? service.getDefaultCaption(_captionCategory, language, displayed)
+          ? service.getDefaultCaption(category, language, displayed)
           : result.caption;
       if (suggestion == null || suggestion.trim().isEmpty) {
         _showCaptionSuggestionFailure();
@@ -1340,11 +1348,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
       effectiveCloseFriends = _selectedFriendUids.toList();
     }
 
-    final enteredCaption = captionController.text.trim();
-    final isReceipt = widget.scanReceipt || widget.receiptSnapshot != null;
-    final currentCaption = enteredCaption.isEmpty && !isReceipt
-        ? _suggestCaption()
-        : enteredCaption;
+    final currentCaption = captionController.text.trim();
     final canonicalCategory = _captionCategory;
     final mediaFile = _currentImageFile ?? _preparedCapture ?? widget.videoFile;
 

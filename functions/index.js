@@ -18,10 +18,14 @@ function captionKeyPool() {
       .filter(([name, value]) => /^GROQ_API_KEY_\d+$/.test(name) && value.trim())
       .sort(([first], [second]) => first.localeCompare(second, "en", { numeric: true }))
       .map(([, value]) => value);
-    const file = process.env.GROQ_API_KEYS_FILE;
-    const configured = numberedKeys.length > 0
-      ? numberedKeys
-      : file ? JSON.parse(readFileSync(resolve(__dirname, file), "utf8")) : [];
+    let configured = numberedKeys;
+    const file = process.env.GROQ_API_KEYS_FILE ||
+      (process.env.FUNCTIONS_EMULATOR === "true" ? ".env.json" : undefined);
+    if (configured.length === 0 && file) {
+      const contents = readFileSync(resolve(__dirname, file), "utf8").replace(/^\uFEFF/, "");
+      const parsed = JSON.parse(contents);
+      configured = Array.isArray(parsed) ? parsed : parsed?.GROQ_API_KEYS;
+    }
     const keys = Array.isArray(configured)
       ? configured.filter((key) => typeof key === "string").map((key) => key.trim())
       : [];

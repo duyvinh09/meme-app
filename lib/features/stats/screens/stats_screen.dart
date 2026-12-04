@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -51,6 +52,7 @@ class _StatsScreenState extends State<StatsScreen> {
   bool loaded = false;
   bool mapInteractionEnabled = false;
   bool _mapOpened = false;
+  Timer? _mapWarmupTimer;
 
   _MoneyType selectedType = _MoneyType.expense;
   _ViewMode selectedViewMode = _ViewMode.month;
@@ -67,6 +69,12 @@ class _StatsScreenState extends State<StatsScreen> {
     Color(0xFFFF8FD8),
     Color(0xFFFFA45B),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isActive) _scheduleMapWarmup();
+  }
 
   @override
   void didChangeDependencies() {
@@ -86,11 +94,25 @@ class _StatsScreenState extends State<StatsScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isActive && !widget.isActive) {
       mapInteractionEnabled = false;
+      _mapWarmupTimer?.cancel();
     }
+    if (!oldWidget.isActive && widget.isActive) _scheduleMapWarmup();
+  }
+
+  void _scheduleMapWarmup() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.isActive || _mapOpened) return;
+      // Give the statistics screen time to paint before native SDK startup.
+      _mapWarmupTimer = Timer(const Duration(milliseconds: 250), () {
+        if (!mounted || !widget.isActive || _mapOpened) return;
+        unawaited(TransactionMapPanel.warmUpAndroid());
+      });
+    });
   }
 
   @override
   void dispose() {
+    _mapWarmupTimer?.cancel();
     _scroll.dispose();
     super.dispose();
   }

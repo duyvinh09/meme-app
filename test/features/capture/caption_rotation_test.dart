@@ -2,6 +2,51 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:meme_app/services/genz_caption_service.dart';
 
 void main() {
+  test('Worker prompt uses photo context, category tone and the manual draft',
+      () {
+    final service = GenZCaptionService.instance;
+    final draftPrompt = service.buildCaptionPrompt(
+      category: 'Mua sắm',
+      language: 'vi',
+      draft: '  Mua áo mới  ',
+    );
+    expect(draftPrompt, contains('chi tiết nhìn thấy trong ảnh'));
+    expect(draftPrompt, contains('hóm hỉnh khi săn đồ'));
+    expect(draftPrompt, contains('tối đa 15 từ'));
+    expect(draftPrompt, contains('"Mua áo mới"'));
+
+    final newPrompt = service.buildCaptionPrompt(
+      category: 'Food',
+      language: 'en',
+      draft: '',
+    );
+    expect(newPrompt, contains('English Gen Z caption'));
+    expect(newPrompt, contains('foodie and playful'));
+    expect(newPrompt, contains('at most 15 words'));
+    expect(newPrompt, isNot(contains('Rewrite the draft')));
+  });
+
+  test('Worker response is trimmed to 15 words', () {
+    const fifteen = 'Một hai ba bốn năm sáu bảy tám chín mười '
+        'mười một mười hai xong';
+    expect(GenZCaptionService.limitCaptionWords('  $fifteen\n thêm '), fifteen);
+    expect(
+        GenZCaptionService.limitCaptionWords('  Cà  phê nhé! '), 'Cà phê nhé!');
+    expect(GenZCaptionService.limitCaptionWords('  '), isEmpty);
+  });
+
+  test('Missing image uses the existing rule path without a network call',
+      () async {
+    final result = await GenZCaptionService.instance.suggest(
+      photo: null,
+      category: 'Food',
+      language: 'en',
+      draft: 'Coffee before work',
+      recent: const [],
+    );
+    expect(result, (caption: null, poolUnavailable: true));
+  });
+
   test('food suggestions exhaust each language pool before repeating', () {
     final service = GenZCaptionService.instance;
     final languages = <Set<String>>[];

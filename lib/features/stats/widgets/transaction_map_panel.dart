@@ -8,6 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+// Uses the Android implementation already bundled by google_maps_flutter.
+// ignore: depend_on_referenced_packages
+import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 
@@ -58,6 +61,37 @@ String _localizedTransactionCategory(BuildContext context, String category) {
 }
 
 class TransactionMapPanel extends StatefulWidget {
+  static const _mapsChannel = MethodChannel('com.duyvinh09.memeapp/maps');
+  static Future<void>? _androidWarmup;
+
+  static Future<void> warmUpAndroid() async {
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android ||
+        _androidWarmup != null) {
+      return;
+    }
+    try {
+      final configured = await _mapsChannel.invokeMethod<bool>('isConfigured');
+      if (configured == true) {
+        await (_androidWarmup ??= _warmUpAndroidSdk());
+      }
+    } on PlatformException catch (error) {
+      debugPrint('Android Maps configuration unavailable: ${error.code}');
+    } on MissingPluginException {
+      debugPrint('Android Maps configuration channel is unavailable');
+    }
+  }
+
+  static Future<void> _warmUpAndroidSdk() async {
+    try {
+      await GoogleMapsFlutterAndroid().warmup();
+    } on PlatformException catch (error) {
+      debugPrint('Android Maps warmup unavailable: ${error.code}');
+    } on MissingPluginException {
+      debugPrint('Android Maps warmup channel is unavailable');
+    }
+  }
+
   final List<TransactionModel> transactions;
   final List<TransactionModel>? allTransactions;
   final DateTime? initialMonth;
@@ -106,9 +140,6 @@ class _TransactionMapPanelState extends State<TransactionMapPanel>
 
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       _mapConfigured = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _buildMarkers();
-      });
     } else {
       unawaited(_checkMapConfiguration());
     }
@@ -116,11 +147,11 @@ class _TransactionMapPanelState extends State<TransactionMapPanel>
 
   Future<void> _checkMapConfiguration() async {
     try {
-      const channel = MethodChannel('com.duyvinh09.memeapp/maps');
-      final configured = await channel.invokeMethod<bool>('isConfigured');
+      final configured = await TransactionMapPanel._mapsChannel
+          .invokeMethod<bool>('isConfigured');
+      if (configured == true) await TransactionMapPanel._androidWarmup;
       if (!mounted) return;
       setState(() => _mapConfigured = configured == true);
-      if (configured == true) unawaited(_buildMarkers());
     } on PlatformException {
       if (mounted) setState(() => _configurationCheckFailed = true);
     } on MissingPluginException {
@@ -258,10 +289,11 @@ class _TransactionMapPanelState extends State<TransactionMapPanel>
   }
 
   Future<void> _buildMarkers() async {
-    if (_mapConfigured != true) return;
+    if (_mapConfigured != true || _mapController == null) return;
     final generation = ++_markerGeneration;
     final items = locatedTransactions;
     if (items.isEmpty) {
+      if (!widget.isFullScreen) _mapController = null;
       if (mounted) setState(() => _markers = {});
       return;
     }
@@ -293,6 +325,8 @@ class _TransactionMapPanelState extends State<TransactionMapPanel>
             markerFor(group, BitmapDescriptor.defaultMarker),
         });
     final updated = {for (final marker in _markers) marker.markerId: marker};
+    // Let the map display its default pins before decoding marker thumbnails.
+    await WidgetsBinding.instance.endOfFrame;
     for (var start = 0; start < groups.length; start += 4) {
       if (!mounted || generation != _markerGeneration) return;
       await Future.wait(groups.skip(start).take(4).map((group) async {
@@ -1074,9 +1108,8 @@ class _TransactionMapPanelState extends State<TransactionMapPanel>
             ),
             onMapCreated: (controller) {
               _mapController = controller;
-              if (items.isNotEmpty) {
-                _fitAllMarkers();
-              }
+              _fitAllMarkers();
+              unawaited(_buildMarkers());
             },
             markers: _markers,
             style: _lightMapStyle,

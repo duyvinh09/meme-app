@@ -70,7 +70,7 @@ void main() {
     final outputBytes = await output.readAsBytes();
     expect(output.path, endsWith('.jpg'));
     expect(outputBytes.take(3), [0xff, 0xd8, 0xff]);
-    expect(outputBytes.length, lessThan(6000000));
+    expect(outputBytes.length, lessThanOrEqualTo(400000));
     expect(img.decodeJpg(outputBytes)!.width, 1080);
     expect(controller.capturedCount, 2);
     expect(controller.complete, isTrue);
