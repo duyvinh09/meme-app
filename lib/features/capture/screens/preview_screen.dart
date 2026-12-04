@@ -1592,7 +1592,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
     );
   }
 
-  Widget _buildPreviewMedia(double previewSize) {
+  Widget _buildPreviewMedia(double previewSize, String currency) {
     final hasMedia = isVideo || isImage;
     final borderColor = hasMedia
         ? Colors.white.withValues(alpha: 0.12)
@@ -1682,7 +1682,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     captionController: captionController,
                     amountPrefix:
                         isContribution ? '+' : (type == 'expense' ? '-' : '+'),
-                    currency: 'đ',
+                    currency: currency,
                     onTapAmount: _openCalculatorKeypad,
                     onTapCaption: _closeCalculatorKeypad,
                     onAmountChanged: _onAmountChanged,
@@ -1994,7 +1994,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _buildPreviewMedia(previewSize),
+                          _buildPreviewMedia(previewSize, currency),
 
                           SizedBox(height: isShort ? 10 : 14),
 
