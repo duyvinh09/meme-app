@@ -68,8 +68,9 @@ class ReceiptAmountReader {
       r'\b(?:giam gia|chiet khau|khuyen mai|discount|vat|thue|tax|phi dich vu|service charge|phu phi|surcharge)\b');
   static final _paymentMethod =
       RegExp(r'^thanh toan (?:bang|tien mat|the|chuyen khoan|qr)(?=\b|\d)');
-  static final _foreign =
-      RegExp(r'\b(?:usd|eur|khr|gbp|jpy|thb)\b|[€£¥៛฿]|\$\s*[0-9]|[0-9]\s*\$|^\s*\$\s*$', caseSensitive: false);
+  static final _foreign = RegExp(
+      r'\b(?:usd|eur|khr|gbp|jpy|thb)\b|[€£¥៛฿]|\$\s*[0-9]|[0-9]\s*\$|^\s*\$\s*$',
+      caseSensitive: false);
 
   static RegExp _labels(List<String> labels) {
     final longestFirst = [...labels]
@@ -80,6 +81,17 @@ class ReceiptAmountReader {
 
   static bool hasForeignCurrency(List<ReceiptLine> lines) =>
       lines.any((line) => _foreign.hasMatch(line.text));
+
+  static bool hasTotalLabel(String line) {
+    final text = normalizeReceiptText(line)
+        .replaceFirst(RegExp(r'^[+\-•]+\s*'), '')
+        .trim();
+    return !_notTotal.hasMatch(text) &&
+        !_paymentMethod.hasMatch(text) &&
+        (_payable.hasMatch(text) ||
+            _total.hasMatch(text) ||
+            _productTotal.hasMatch(text));
+  }
 
   // Match the entire label to the left of a valid amount. This permits OCR
   // punctuation/digits inside words without changing the amount itself.
@@ -242,8 +254,7 @@ class ReceiptAmountReader {
 
   // Keep cents as integers. Match a complete total row so phone numbers,
   // cash, change and item amounts cannot supply a partial match.
-  static final _usdRow = RegExp(
-      r'^(.+?)\s*[:：]?\s*((?:us\$|\$|\(?usd\)?)?)\s*'
+  static final _usdRow = RegExp(r'^(.+?)\s*[:：]?\s*((?:us\$|\$|\(?usd\)?)?)\s*'
       r'(\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+(?:[.,]\d{2})?)'
       r'\s*(usd|us\$|\$)?$');
   static final _explicitUsd = RegExp(r'\busd\b|\bus\$');
@@ -268,7 +279,9 @@ class ReceiptAmountReader {
       if (!explicit && marker.isEmpty) continue;
       final labelText = match[1]!.replaceFirst(RegExp(r'[\s:：]+$'), '');
       if (RegExp(r'[0-9.,$-]$').hasMatch(labelText.trim())) continue;
-      final label = labelText.trim() == 'tong tt' ? 'tong thanh toan' : _canonicalLabel(labelText);
+      final label = labelText.trim() == 'tong tt'
+          ? 'tong thanh toan'
+          : _canonicalLabel(labelText);
       if (label == null || label == 'thanh tien') continue;
       var number = match[3]!;
       if (RegExp(r'^\d+,\d{2}$').hasMatch(number)) {
@@ -277,7 +290,8 @@ class ReceiptAmountReader {
       final digits = number.replaceAll(',', '').split('.');
       final dollars = int.tryParse(digits.first);
       if (dollars == null || dollars > maxAmount) continue;
-      final cents = dollars * 100 + (digits.length == 2 ? int.parse(digits.last) : 0);
+      final cents =
+          dollars * 100 + (digits.length == 2 ? int.parse(digits.last) : 0);
       if (cents > 0) {
         (_payableLabels.contains(label) ? payable : values).add(cents);
       }

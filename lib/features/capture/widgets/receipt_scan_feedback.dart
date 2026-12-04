@@ -95,11 +95,12 @@ class ReceiptScanFeedback extends StatelessWidget {
                         if (amount != null && currency != 'VND')
                           Text(l10n.receiptCurrencyNotice,
                               style: AppTextStyles.bodySecondary(context)),
-                        Text(
-                            label == null
-                                ? l10n.receiptCategoryUnknown
-                                : l10n.receiptDetectedCategory(label),
-                            style: AppTextStyles.bodySecondary(context)),
+                        if (data?.apiCategories.isEmpty ?? true)
+                          Text(
+                              label == null
+                                  ? l10n.receiptCategoryUnknown
+                                  : l10n.receiptDetectedCategory(label),
+                              style: AppTextStyles.bodySecondary(context)),
                         if (data != null && data.recognizedText.isNotEmpty)
                           ExpansionTile(
                             tilePadding: EdgeInsets.zero,

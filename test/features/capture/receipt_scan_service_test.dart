@@ -132,6 +132,20 @@ void main() {
     expect(result.category, isNull);
     expect(calls.last.method, 'vision#closeTextRecognizer');
   });
+  test('OCR leaves the amount blank when it only finds a receipt number',
+      () async {
+    lines = ['PHUC LONG', 'Ma hoa don 123456'];
+    final result =
+        await ReceiptScanService().scan(File('unreadable-total.jpg'));
+    expect(result.hasText, isTrue);
+    expect(result.amountVnd, isNull);
+  });
+  test('Receipt AI recovers a damaged payment amount corroborated by VAT',
+      () async {
+    lines = ['Subtotal: 100,000', 'VAT 10%: 10,000', 'Payment amount: 110,00o'];
+    final result = await ReceiptScanService().scan(File('tax-receipt.jpg'));
+    expect(result.amountVnd, 110000);
+  });
   test('Foreign-currency receipt is never interpreted as a VND amount',
       () async {
     lines = ['PHUC LONG', 'Grand total 120 USD'];
