@@ -61,6 +61,7 @@ class PostPublishingService extends ChangeNotifier {
 
   bool _isNavbarCollapsed = false;
   bool get isNavbarCollapsed => _isNavbarCollapsed;
+  final bannerDockProgress = ValueNotifier<double>(0);
 
   int _currentTabIndex = 0;
   int get currentTabIndex => _currentTabIndex;
@@ -74,7 +75,9 @@ class PostPublishingService extends ChangeNotifier {
     }
   }
 
-  void updateNavState({required bool isCollapsed, required int currentTabIndex}) {
+  void updateNavState(
+      {required bool isCollapsed, required int currentTabIndex}) {
+    if (!isCollapsed) bannerDockProgress.value = 0;
     bool changed = false;
     if (_isNavbarCollapsed != isCollapsed) {
       _isNavbarCollapsed = isCollapsed;
@@ -156,7 +159,10 @@ class PostPublishingService extends ChangeNotifier {
           // Trigger home widget update after uploading moment/transaction
           unawaited(AppWidgetService.instance.updateWidgets(
             transactions: [tx, ...AppWidgetService.instance.cachedTransactions],
-            feedTransactions: [tx, ...AppWidgetService.instance.cachedFeedTransactions],
+            feedTransactions: [
+              tx,
+              ...AppWidgetService.instance.cachedFeedTransactions
+            ],
           ));
 
           _startAutoDismissTimer(const Duration(seconds: 5));

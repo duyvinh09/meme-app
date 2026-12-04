@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -17,10 +18,13 @@ import '../../../core/constants/app_sizes.dart';
 import '../../../core/routes/app_routes.dart';
 import '../../../core/routes/route_names.dart';
 import '../../../core/services/post_publishing_service.dart';
+import '../../../core/services/tflite_service.dart';
 import '../../../core/utils/app_toast.dart';
 import '../../../core/utils/budget_name_localizer.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../data/repositories/user_repository.dart';
+import '../../../services/genz_caption_service.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../budget/controllers/budget_controller.dart';
 import '../../budget/services/budget_cycle_helper.dart';
@@ -31,6 +35,11 @@ import '../../profile/widgets/avatar_with_frame.dart';
 import '../../../core/services/failed_post_service.dart';
 import '../../../data/models/failed_post_model.dart';
 import '../controllers/capture_controller.dart';
+import '../controllers/receipt_scan_controller.dart';
+import '../models/receipt_autofill_policy.dart';
+import '../models/receipt_scan_result.dart';
+import '../models/image_category_policy.dart';
+import '../widgets/receipt_scan_feedback.dart';
 import '../models/photobooth_preview_capture.dart';
 import '../services/photobooth_canvas.dart';
 import '../widgets/amount_calculator_keypad_sheet.dart';
@@ -38,8 +47,15 @@ import 'camera_screen.dart';
 import 'square_crop_screen.dart';
 
 class PreviewScreen extends StatefulWidget {
+  static ImageProvider photoProvider(File file) =>
+      ResizeImage(FileImage(file), width: 800);
+
   final File? imageFile;
+  final Future<File> Function(File)? prepareMedia;
+  final bool mirrorPendingPhoto;
   final PhotoboothPreviewCapture? photobooth;
+  final bool scanReceipt;
+  final ReceiptScanSnapshot? receiptSnapshot;
   final File? originalImageFile;
   final SquareCropState? initialCropState;
   final bool isFromGallery;
@@ -59,7 +75,11 @@ class PreviewScreen extends StatefulWidget {
   const PreviewScreen({
     super.key,
     required this.imageFile,
+    this.prepareMedia,
+    this.mirrorPendingPhoto = false,
     this.photobooth,
+    this.scanReceipt = false,
+    this.receiptSnapshot,
     this.originalImageFile,
     this.initialCropState,
     this.isFromGallery = false,
@@ -82,8 +102,21 @@ class PreviewScreen extends StatefulWidget {
 }
 
 class _PreviewScreenState extends State<PreviewScreen> {
+  final _receiptScan = ReceiptScanController();
+  bool _receiptSnapshotApplied = false;
+  int _receiptAmountRevision = 0;
+  int _receiptCategoryRevision = 0;
+  bool _isAiClassifying = false;
+  int _imageCategoryRequest = 0;
+  bool _photoboothCategoryStarted = false;
   final amountController = TextEditingController();
   final captionController = TextEditingController();
+  String _lastCaptionText = '';
+  bool _captionFromRules = false;
+  bool _suggestingCaption = false;
+  int _captionEditRevision = 0;
+  String _captionDraft = '';
+  final _recentCaptions = <String>[];
   final ValueNotifier<bool> _hasAmountNotifier = ValueNotifier<bool>(false);
 
   static const int kMaxAmountDigits = 12;
@@ -175,6 +208,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
   File? _currentImageFile;
   Future<void>? _photoboothResolution;
+  Future<void>? _captureResolution;
+  File? _preparedCapture;
   File? _originalImageFile;
   SquareCropState? _lastCropState;
 
@@ -352,6 +387,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   @override
   void initState() {
     super.initState();
+    captionController.addListener(_onCaptionChanged);
     if (widget.initialType != null) {
       type = widget.initialType!;
     }
@@ -371,6 +407,13 @@ class _PreviewScreenState extends State<PreviewScreen> {
       category = 'Quỹ nhóm';
     }
     _currentImageFile = widget.imageFile;
+    final prepare = widget.prepareMedia;
+    final source = widget.imageFile ?? widget.videoFile;
+    if (prepare != null && source != null) {
+      _captureResolution = _resolveCapture(source, prepare);
+    }
+    final receiptSnapshot = widget.receiptSnapshot;
+    if (receiptSnapshot != null) _receiptScan.restoreSnapshot(receiptSnapshot);
     if (widget.photobooth != null) {
       _photoboothResolution = _resolvePhotoboothImage();
     }
@@ -378,6 +421,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
     _lastCropState = widget.initialCropState;
     _prepareVideoIfNeeded();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (widget.scanReceipt && widget.receiptSnapshot == null) {
+        _startReceiptScan();
+      }
+      unawaited(_autoClassifyCategory());
       final uid = context.read<AuthController>().user?.uid;
       if (uid != null && uid.isNotEmpty) {
         final userRepo = context.read<UserRepository>();
@@ -412,6 +460,29 @@ class _PreviewScreenState extends State<PreviewScreen> {
     });
   }
 
+  Future<void> _resolveCapture(
+      File source, Future<File> Function(File) prepare) async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    try {
+      final file = await prepare(source);
+      if (!mounted) return;
+      setState(() {
+        _preparedCapture = file;
+        if (!isVideo) _currentImageFile = file;
+      });
+    } catch (error) {
+      debugPrint('Captured media preparation failed: $error');
+      if (mounted) {
+        AppToast.show(
+            context,
+            isVideo
+                ? context.l10n.momentViewerSaveVideoFailed
+                : context.l10n.cropFailed);
+      }
+    }
+  }
+
   Future<void> _resolvePhotoboothImage() async {
     try {
       final file = await widget.photobooth!.file;
@@ -425,7 +496,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
     }
   }
 
-  Future<bool> _ensurePhotoboothFile() async {
+  Future<bool> _ensureMediaReady() async {
+    if (_captureResolution != null) {
+      await _captureResolution;
+      if (!mounted || _preparedCapture == null) return false;
+    }
     if (widget.photobooth == null) return mounted;
     await _photoboothResolution;
     if (!mounted) return false;
@@ -437,6 +512,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   Future<void> _openCropEditor() async {
+    if (_captureResolution != null && !await _ensureMediaReady()) return;
+    if (!mounted) return;
     final imageToCrop = _originalImageFile ?? _currentImageFile;
     if (imageToCrop == null) return;
 
@@ -460,6 +537,66 @@ class _PreviewScreenState extends State<PreviewScreen> {
           _lastCropState = updatedCropState;
         }
       });
+      unawaited(_autoClassifyCategory());
+    }
+  }
+
+  Future<void> _autoClassifyCategory() async {
+    if (isVideo) return;
+    if (_captureResolution != null && !await _ensureMediaReady()) return;
+    final file = _currentImageFile;
+    final photobooth = widget.photobooth;
+    if ((file == null && photobooth == null) ||
+        isVideo ||
+        widget.scanReceipt ||
+        widget.receiptSnapshot != null ||
+        isContribution ||
+        _receiptCategoryRevision != 0) {
+      return;
+    }
+    if (photobooth != null) {
+      if (_photoboothCategoryStarted) return;
+      _photoboothCategoryStarted = true;
+    }
+    final request = ++_imageCategoryRequest;
+    final originalType = type;
+    setState(() {
+      categoryOpen = false;
+      _isAiClassifying = true;
+    });
+    try {
+      final AiCategoryResult result;
+      if (photobooth != null) {
+        final bytes = await photobooth.categoryImage;
+        if (!mounted ||
+            request != _imageCategoryRequest ||
+            _receiptCategoryRevision != 0 ||
+            type != originalType) {
+          return;
+        }
+        result = await TFLiteService.instance.classifyImageBytes(bytes);
+      } else {
+        result = await TFLiteService.instance.classifyImage(file!.path);
+      }
+      if (!mounted ||
+          request != _imageCategoryRequest ||
+          (photobooth == null && file?.path != _currentImageFile?.path) ||
+          type != originalType) {
+        return;
+      }
+      final suggested = ImageCategoryPolicy.categoryFor(result,
+          type: type,
+          manualEdit: _receiptCategoryRevision != 0,
+          isBill: widget.scanReceipt || widget.receiptSnapshot != null,
+          isContribution: isContribution);
+      if (suggested != null) setState(() => _setCategory(suggested));
+    } catch (error) {
+      // Optional suggestion: manual category selection remains available.
+      debugPrint('Image category unavailable (${error.runtimeType})');
+    } finally {
+      if (mounted && request == _imageCategoryRequest) {
+        setState(() => _isAiClassifying = false);
+      }
     }
   }
 
@@ -467,15 +604,18 @@ class _PreviewScreenState extends State<PreviewScreen> {
     if (!isVideo) return;
 
     final file = widget.videoFile;
-    if (file == null || !await file.exists()) return;
+    if (file == null) return;
 
     final controller = VideoPlayerController.file(file);
     _videoController = controller;
 
     try {
       await controller.initialize();
+      if (!mounted) return;
       await controller.setLooping(true);
+      if (!mounted) return;
       await controller.setVolume(0);
+      if (!mounted) return;
       await controller.play();
 
       if (!mounted) return;
@@ -491,6 +631,19 @@ class _PreviewScreenState extends State<PreviewScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final snapshot = widget.receiptSnapshot;
+    if (!_receiptSnapshotApplied && snapshot != null) {
+      _receiptSnapshotApplied = true;
+      final result = snapshot.result;
+      if (result != null) {
+        _applyReceiptResult(
+            result,
+            ReceiptAutofillPolicy(
+                amountRevision: _receiptAmountRevision,
+                categoryRevision: _receiptCategoryRevision,
+                currency: context.read<ProfileController>().currency));
+      }
+    }
 
     if (!_loadedBudgets) {
       final uid = context.read<AuthController>().user?.uid;
@@ -515,6 +668,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
   @override
   void dispose() {
+    _receiptScan.dispose();
     widget.photobooth?.dispose();
     _previewScrollController.dispose();
     _hasAmountNotifier.dispose();
@@ -522,6 +676,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
     _closeFriendsSub?.cancel();
     _groupsSub?.cancel();
     amountController.dispose();
+    captionController.removeListener(_onCaptionChanged);
     captionController.dispose();
     _videoController?.dispose();
     super.dispose();
@@ -737,7 +892,177 @@ class _PreviewScreenState extends State<PreviewScreen> {
     });
   }
 
+  String get _captionCategory =>
+      isContribution ? 'Quỹ nhóm' : _toCanonicalCategory(category);
+
+  String get _captionLanguage => Localizations.localeOf(context).languageCode;
+
+  void _onCaptionChanged() {
+    if (_lastCaptionText == captionController.text) return;
+    _lastCaptionText = captionController.text;
+    _captionDraft = _lastCaptionText;
+    _captionEditRevision++;
+    _captionFromRules = false;
+  }
+
+  String _setCaption(String text, {required bool fromRules}) {
+    final caption = text
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim()
+        .characters
+        .take(kMaxCaptionLength)
+        .toString()
+        .trimRight();
+    _lastCaptionText = caption;
+    _captionFromRules = fromRules;
+    captionController.value = TextEditingValue(
+      text: caption,
+      selection: TextSelection.collapsed(offset: caption.length),
+    );
+    return caption;
+  }
+
+  String _suggestCaption() => _setCaption(
+        GenZCaptionService.instance.getDefaultCaption(
+            _captionCategory, _captionLanguage, captionController.text),
+        fromRules: true,
+      );
+
+  void _onCaptionWandPressed() {
+    if (_suggestingCaption || _submitTapBusy) return;
+    _closeCalculatorKeypad();
+    unawaited(_generateCaptionSuggestion());
+  }
+
+  Future<void> _generateCaptionSuggestion() async {
+    final revision = _captionEditRevision;
+    final language = _captionLanguage;
+    final draft = _captionDraft;
+    final displayed = captionController.text;
+    final service = GenZCaptionService.instance;
+    setState(() => _suggestingCaption = true);
+    try {
+      final pendingPhoto = _photoboothResolution;
+      if (!isVideo && _previewPhoto == null && pendingPhoto != null) {
+        await pendingPhoto.timeout(const Duration(seconds: 2),
+            onTimeout: () {});
+      }
+      if (!mounted || _submitTapBusy || revision != _captionEditRevision) {
+        return;
+      }
+      final photo = isVideo ? null : _previewPhoto;
+      if (photo == null &&
+          displayed.trim().isNotEmpty &&
+          (widget.scanReceipt || widget.receiptSnapshot != null)) {
+        _showCaptionSuggestionFailure();
+        return;
+      }
+      final category = _captionCategory;
+      final result = await service.suggest(
+        photo: photo,
+        category: category,
+        language: language,
+        draft: draft,
+        recent: [..._recentCaptions, draft, displayed],
+      );
+      if (!mounted ||
+          _submitTapBusy ||
+          revision != _captionEditRevision ||
+          category != _captionCategory ||
+          (!isVideo && photo?.path != _previewPhoto?.path)) {
+        return;
+      }
+      final suggestion = result.poolUnavailable
+          ? service.getDefaultCaption(category, language, displayed)
+          : result.caption;
+      if (suggestion == null || suggestion.trim().isEmpty) {
+        _showCaptionSuggestionFailure();
+        return;
+      }
+      final caption =
+          _setCaption(suggestion, fromRules: result.poolUnavailable);
+      _recentCaptions.add(caption);
+      if (_recentCaptions.length > 5) _recentCaptions.removeAt(0);
+    } finally {
+      if (mounted) setState(() => _suggestingCaption = false);
+    }
+  }
+
+  void _showCaptionSuggestionFailure() {
+    AppToast.show(
+      context,
+      _captionLanguage == 'en'
+          ? 'Could not suggest a caption. You can still write your own.'
+          : 'Chưa gợi ý được chú thích. Bạn vẫn có thể tự nhập.',
+    );
+  }
+
+  void _setCategory(String value) {
+    if (value == category) return;
+    category = value;
+    if (_captionFromRules && !_suggestingCaption) _suggestCaption();
+  }
+
+  void _startReceiptScan() {
+    // OCR must read exactly the saved image displayed in the preview.
+    final file = _currentImageFile;
+    if (!mounted ||
+        file == null ||
+        type != 'expense' ||
+        isContribution ||
+        _receiptScan.phase == ReceiptScanPhase.loading) {
+      return;
+    }
+    final policy = ReceiptAutofillPolicy(
+      amountRevision: _receiptAmountRevision,
+      categoryRevision: _receiptCategoryRevision,
+      currency: context.read<ProfileController>().currency,
+    );
+    unawaited(
+        _readReceipt(file, policy).catchError((Object error, StackTrace stack) {
+      debugPrint('Receipt autofill failed (${error.runtimeType})\n$stack');
+      if (mounted) AppToast.show(context, context.l10n.receiptFailed);
+    }));
+  }
+
+  Future<void> _readReceipt(File file, ReceiptAutofillPolicy policy) async {
+    final result = await _receiptScan.scan(file);
+    if (!mounted || result == null) return;
+    _applyReceiptResult(result, policy);
+  }
+
+  void _applyReceiptResult(
+      ReceiptScanResult result, ReceiptAutofillPolicy policy) {
+    final currency = context.read<ProfileController>().currency;
+    final expense = type == 'expense' && !isContribution;
+    setState(() {
+      final usd = currency == 'USD' && result.usdCents != null;
+      final amount = usd ? result.usdCents : result.amountVnd;
+      if (amount != null &&
+          amount > 0 &&
+          amount <= (usd ? kMaxAmountValue * 100 : kMaxAmountValue) &&
+          policy.canFillAmount(
+              receiptCurrency: usd ? 'USD' : 'VND',
+              currentRevision: _receiptAmountRevision,
+              currentText: amountController.text,
+              currentCurrency: currency,
+              isExpense: expense)) {
+        amountController.text = usd
+            ? result.usdText!
+            : NumberFormat.decimalPattern('vi_VN').format(amount);
+        _onAmountChanged(amountController.text);
+      }
+      final suggested = result.category;
+      if (suggested != null &&
+          policy.canFillCategory(
+              currentRevision: _receiptCategoryRevision, isExpense: expense)) {
+        _setCategory(suggested.category);
+      }
+    });
+  }
+
   void _onAmountChanged(String value) {
+    _receiptAmountRevision++;
     final currency = context.read<ProfileController>().currency;
 
     final raw = currency == 'USD'
@@ -832,7 +1157,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   Future<void> _shareMoment() async {
-    if (!await _ensurePhotoboothFile() || !mounted) return;
+    if (!await _ensureMediaReady() || !mounted) return;
     if (!hasMedia) {
       return;
     }
@@ -885,7 +1210,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
       shareText.writeln(context.l10n.sharePrivacy(privacyText));
 
-      final mediaFile = isVideo ? widget.videoFile : _currentImageFile;
+      final mediaFile =
+          isVideo ? (_preparedCapture ?? widget.videoFile) : _currentImageFile;
 
       if (mediaFile != null && await mediaFile.exists()) {
         final tempDir = await getTemporaryDirectory();
@@ -913,7 +1239,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   Future<void> _saveTransaction() async {
-    if (!await _ensurePhotoboothFile() || !mounted) return;
+    if (!await _ensureMediaReady() || !mounted) return;
     final currentCurrency = context.read<ProfileController>().currency;
 
     final rawAmount = currentCurrency == 'USD'
@@ -970,7 +1296,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
     if (isVideo && widget.videoFile != null) {
       capture.setVideo(
-        widget.videoFile!,
+        _preparedCapture ?? widget.videoFile!,
         durationMs: _effectiveDurationMs,
         isFrontCamera: widget.isFrontCamera,
       );
@@ -1023,9 +1349,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
     }
 
     final currentCaption = captionController.text.trim();
-    final canonicalCategory =
-        isContribution ? 'Quỹ nhóm' : _toCanonicalCategory(category);
-    final mediaFile = _currentImageFile ?? widget.videoFile;
+    final canonicalCategory = _captionCategory;
+    final mediaFile = _currentImageFile ?? _preparedCapture ?? widget.videoFile;
 
     // Create draft failed post in local persistent storage so it persists if offline/error
     FailedPostModel? draftFailedPost;
@@ -1193,9 +1518,10 @@ class _PreviewScreenState extends State<PreviewScreen> {
                       onTap: () {
                         HapticFeedback.selectionClick();
                         setState(() {
+                          _receiptCategoryRevision++;
                           final isBudget = item['isCustomBudget'] == true;
-                          category =
-                              isBudget ? label : _toCanonicalCategory(label);
+                          _setCategory(
+                              isBudget ? label : _toCanonicalCategory(label));
                           categoryOpen = false;
                         });
                       },
@@ -1399,13 +1725,14 @@ class _PreviewScreenState extends State<PreviewScreen> {
       final categories = expenseCategoriesForAction();
 
       setState(() {
+        _receiptCategoryRevision++;
         type = 'expense';
         final currentCanonical = _toCanonicalCategory(category);
-        category = categories.any(
+        _setCategory(categories.any(
           (item) => _toCanonicalCategory(item) == currentCanonical,
         )
             ? currentCanonical
-            : _toCanonicalCategory(categories.first);
+            : _toCanonicalCategory(categories.first));
         categoryOpen = false;
       });
 
@@ -1419,13 +1746,14 @@ class _PreviewScreenState extends State<PreviewScreen> {
       final categories = incomeCategoriesForAction();
 
       setState(() {
+        _receiptCategoryRevision++;
         type = 'income';
         final currentCanonical = _toCanonicalCategory(category);
-        category = categories.any(
+        _setCategory(categories.any(
           (item) => _toCanonicalCategory(item) == currentCanonical,
         )
             ? currentCanonical
-            : _toCanonicalCategory(categories.first);
+            : _toCanonicalCategory(categories.first));
         categoryOpen = false;
       });
 
@@ -1592,7 +1920,19 @@ class _PreviewScreenState extends State<PreviewScreen> {
     );
   }
 
+  // Exporting a square copy changes the saved file, not the displayed photo.
+  bool get _showCapturedSource =>
+      widget.prepareMedia != null &&
+      widget.imageFile != null &&
+      (_currentImageFile == widget.imageFile ||
+          _currentImageFile == _preparedCapture);
+
+  File? get _previewPhoto =>
+      _showCapturedSource ? widget.imageFile : _currentImageFile;
+
   Widget _buildPreviewMedia(double previewSize, String currency) {
+    final showCapturedSource = _showCapturedSource;
+    final displayFile = _previewPhoto;
     final hasMedia = isVideo || isImage;
     final borderColor = hasMedia
         ? Colors.white.withValues(alpha: 0.12)
@@ -1636,13 +1976,17 @@ class _PreviewScreenState extends State<PreviewScreen> {
                         ? CustomPaint(
                             painter: PhotoboothCanvasPainter(
                                 widget.photobooth!.scene))
-                        : _currentImageFile != null
-                            ? Image.file(
-                                _currentImageFile!,
-                                key: ValueKey(_currentImageFile!.path),
-                                fit: BoxFit.cover,
-                                cacheWidth: 800,
-                              )
+                        : displayFile != null
+                            ? Transform.flip(
+                                flipX: widget.mirrorPendingPhoto &&
+                                    showCapturedSource,
+                                child: Image(
+                                  image:
+                                      PreviewScreen.photoProvider(displayFile),
+                                  fit: widget.scanReceipt
+                                      ? BoxFit.contain
+                                      : BoxFit.cover,
+                                ))
                             : _CategoryFallbackPreview(
                                 color: currentCategoryColor,
                                 icon: currentCategoryIcon,
@@ -1685,6 +2029,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     currency: currency,
                     onTapAmount: _openCalculatorKeypad,
                     onTapCaption: _closeCalculatorKeypad,
+                    onSuggestCaption: _onCaptionWandPressed,
+                    suggestingCaption: _suggestingCaption,
                     onAmountChanged: _onAmountChanged,
                     onMaxDigitsExceeded: _showMaxDigitsWarning,
                     myUid: context.read<AuthController>().user?.uid ?? '',
@@ -1713,12 +2059,14 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       GestureDetector(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          setState(() {
-                            categoryOpen = !categoryOpen;
-                          });
-                        },
+                        onTap: _isAiClassifying
+                            ? null
+                            : () {
+                                HapticFeedback.selectionClick();
+                                setState(() {
+                                  categoryOpen = !categoryOpen;
+                                });
+                              },
                         child: ClipRRect(
                           borderRadius:
                               BorderRadius.circular(AppSizes.radiusPill),
@@ -1747,42 +2095,54 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                   ),
                                 ],
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    currentCategoryIcon,
-                                    color: currentCategoryColor,
-                                    size: 16,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      maxWidth: previewSize * 0.52,
-                                    ),
-                                    child: Text(
-                                      _localizedCategoryLabel(category),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  AnimatedRotation(
-                                    turns: categoryOpen ? 0.5 : 0.0,
-                                    duration: const Duration(milliseconds: 180),
-                                    curve: Curves.easeOut,
-                                    child: const Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ),
+                              child: PreviewCategoryScanSlot(
+                                request: _imageCategoryRequest,
+                                entries: [
+                                  if (_isAiClassifying)
+                                    for (final entry in categoryMeta.entries)
+                                      if (entry.key != 'Quỹ nhóm')
+                                        (
+                                          entry.value['icon'] as IconData,
+                                          _localizedCategoryLabel(entry.key)
+                                        ),
                                 ],
+                                selection: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        currentCategoryIcon,
+                                        color: currentCategoryColor,
+                                        size: 16,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxWidth: previewSize * 0.52,
+                                        ),
+                                        child: Text(
+                                          _localizedCategoryLabel(category),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      AnimatedRotation(
+                                        turns: categoryOpen ? 0.5 : 0.0,
+                                        duration:
+                                            const Duration(milliseconds: 180),
+                                        curve: Curves.easeOut,
+                                        child: const Icon(
+                                          Icons.keyboard_arrow_down_rounded,
+                                          color: Colors.white,
+                                          size: 20,
+                                        ),
+                                      ),
+                                    ]),
                               ),
                             ),
                           ),
@@ -1995,6 +2355,18 @@ class _PreviewScreenState extends State<PreviewScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _buildPreviewMedia(previewSize, currency),
+                          if (widget.scanReceipt)
+                            ListenableBuilder(
+                              listenable: _receiptScan,
+                              builder: (context, _) => ReceiptScanFeedback(
+                                requiresRestart: _receiptScan.requiresRestart,
+                                phase: _receiptScan.phase,
+                                result: _receiptScan.result,
+                                onRetry: widget.receiptSnapshot == null
+                                    ? _startReceiptScan
+                                    : null,
+                              ),
+                            ),
 
                           SizedBox(height: isShort ? 10 : 14),
 
@@ -2024,7 +2396,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                   _selectedGroupMemberIds = [];
                                   if (category == 'Quỹ nhóm' ||
                                       category == 'Group Fund') {
-                                    category = 'Ăn uống';
+                                    _setCategory('Ăn uống');
                                   }
                                 });
                                 _notifyPrivacyTagAdjustmentIfNeeded('private');
@@ -2038,7 +2410,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                   _selectedGroupMemberIds = [];
                                   if (category == 'Quỹ nhóm' ||
                                       category == 'Group Fund') {
-                                    category = 'Ăn uống';
+                                    _setCategory('Ăn uống');
                                   }
                                 });
                                 _notifyPrivacyTagAdjustmentIfNeeded('friends');
@@ -2053,7 +2425,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                   _selectedFriendUids.addAll(_closeFriendUids);
                                   if (category == 'Quỹ nhóm' ||
                                       category == 'Group Fund') {
-                                    category = 'Ăn uống';
+                                    _setCategory('Ăn uống');
                                   }
                                 });
                                 _notifyPrivacyTagAdjustmentIfNeeded(
@@ -2098,7 +2470,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
                                   if (category == 'Quỹ nhóm' ||
                                       category == 'Group Fund') {
-                                    category = 'Ăn uống';
+                                    _setCategory('Ăn uống');
                                   }
                                 });
                                 _notifyPrivacyTagAdjustmentIfNeeded(privacy);
@@ -2126,7 +2498,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                       Navigator.pushReplacement(
                                         context,
                                         MaterialPageRoute(
-                                          builder: (_) => const CameraScreen(),
+                                          builder: (context) =>
+                                              AppTheme.photoTheme(context,
+                                                  const CameraScreen()),
                                         ),
                                       );
                                     }
@@ -2184,6 +2558,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                     ignoring: !_isKeypadOpen,
                     child: AmountCalculatorKeypadSheet(
                       key: const ValueKey('calc_keypad_docked'),
+                      finalizeOnDispose: false,
                       initialAmount: amountController.text,
                       currency: currency,
                       amountPrefix: isContribution
@@ -2521,6 +2896,8 @@ class _InputOverlayCard extends StatefulWidget {
   final String currency;
   final VoidCallback onTapAmount;
   final VoidCallback? onTapCaption;
+  final VoidCallback onSuggestCaption;
+  final bool suggestingCaption;
   final ValueChanged<String> onAmountChanged;
   final VoidCallback onMaxDigitsExceeded;
   final String myUid;
@@ -2537,6 +2914,8 @@ class _InputOverlayCard extends StatefulWidget {
     required this.currency,
     required this.onTapAmount,
     this.onTapCaption,
+    required this.onSuggestCaption,
+    required this.suggestingCaption,
     required this.onAmountChanged,
     required this.onMaxDigitsExceeded,
     required this.myUid,
@@ -2894,6 +3273,33 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                       decoration: InputDecoration(
                         isDense: true,
                         hintText: context.l10n.addDetails,
+                        suffixIcon: IconButton(
+                          icon: widget.suggestingCaption
+                              ? SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                    semanticsLabel:
+                                        Localizations.localeOf(context)
+                                                    .languageCode ==
+                                                'en'
+                                            ? 'Suggesting a caption'
+                                            : 'Đang gợi ý chú thích',
+                                  ),
+                                )
+                              : const Icon(Icons.auto_fix_high_rounded,
+                                  color: Colors.white),
+                          tooltip: widget.suggestingCaption
+                              ? null
+                              : Localizations.localeOf(context).languageCode ==
+                                      'en'
+                                  ? 'Suggest a caption'
+                                  : 'Gợi ý caption',
+                          onPressed: widget.suggestingCaption
+                              ? null
+                              : widget.onSuggestCaption,
+                        ),
                         hintStyle: TextStyle(
                           color: Colors.white.withValues(alpha: 0.50),
                           fontWeight: FontWeight.w600,
@@ -2907,10 +3313,7 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
                         disabledBorder: InputBorder.none,
                         errorBorder: InputBorder.none,
                         focusedErrorBorder: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 42,
-                          vertical: 8,
-                        ),
+                        contentPadding: const EdgeInsets.fromLTRB(48, 8, 0, 8),
                       ),
                     ),
                   ],
@@ -2920,6 +3323,94 @@ class _InputOverlayCardState extends State<_InputOverlayCard> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class PreviewCategoryScanSlot extends StatelessWidget {
+  const PreviewCategoryScanSlot(
+      {super.key,
+      required this.request,
+      required this.entries,
+      required this.selection});
+  final int request;
+  final List<(IconData, String)> entries;
+  final Widget selection;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(alignment: Alignment.center, children: [
+      // The manual selector sets the pill dimensions, even during inference.
+      Visibility(
+          visible: entries.isEmpty,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: selection),
+      if (entries.isNotEmpty)
+        Positioned.fill(
+            child: _CategoryScanIndicator(
+                key: ValueKey(request), entries: entries)),
+    ]);
+  }
+}
+
+class _CategoryScanIndicator extends StatefulWidget {
+  const _CategoryScanIndicator({super.key, required this.entries});
+  final List<(IconData, String)> entries;
+
+  @override
+  State<_CategoryScanIndicator> createState() => _CategoryScanIndicatorState();
+}
+
+class _CategoryScanIndicatorState extends State<_CategoryScanIndicator> {
+  int _index = 0;
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 430), (_) {
+      setState(() => _index = (_index + 1) % widget.entries.length);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, label) = widget.entries[_index];
+    return Semantics(
+      label: context.l10n.aiAnalyzing,
+      liveRegion: true,
+      child: ExcludeSemantics(
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey(label),
+          tween: Tween(begin: 0.55, end: 1),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 120),
+          builder: (_, opacity, child) =>
+              Opacity(opacity: opacity, child: child),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 16, color: Colors.white70),
+              const SizedBox(width: 8),
+              Text(label,
+                  maxLines: 1,
+                  style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white70)),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -3129,6 +3620,8 @@ class _FriendMentionSuggestionsCard extends StatelessWidget {
                               child: Row(
                                 children: [
                                   AvatarWithFrame(
+                                    accountId: (friend['uid'] ?? '').toString(),
+                                    name: name,
                                     avatarUrl: avatarUrl,
                                     frameId: avatarFrame,
                                     size: 30,
@@ -3484,7 +3977,7 @@ class _CaptureAudienceSelectorRow extends StatelessWidget {
         name.isNotEmpty ? name : (username.isNotEmpty ? username : 'User');
     const textSecondary = Colors.white60;
 
-    final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : '?';
+    final accountId = (friend['uid'] ?? '').toString();
 
     return GestureDetector(
       onTap: () {
@@ -3527,9 +4020,9 @@ class _CaptureAudienceSelectorRow extends StatelessWidget {
                           height: 36,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) =>
-                              _buildFallbackInitial(initial),
+                              _buildFallbackInitial(name, accountId),
                         )
-                      : _buildFallbackInitial(initial),
+                      : _buildFallbackInitial(name, accountId),
                 ),
               ),
 
@@ -3602,28 +4095,14 @@ class _CaptureAudienceSelectorRow extends StatelessWidget {
     );
   }
 
-  Widget _buildFallbackInitial(String initial) {
-    final colors = [
-      const Color(0xFF00796B),
-      const Color(0xFF1E88E5),
-      const Color(0xFF5E35B1),
-      const Color(0xFFD81B60),
-      const Color(0xFF3949AB),
-      const Color(0xFF00897B),
-      const Color(0xFF43A047),
-      const Color(0xFFFB8C00),
-    ];
-    final color = colors[initial.codeUnitAt(0) % colors.length];
-
-    return Container(
+  Widget _buildFallbackInitial(String name, String accountId) {
+    return SizedBox(
       width: 36,
       height: 36,
-      color: color,
-      alignment: Alignment.center,
-      child: Text(
-        initial,
+      child: AvatarInitials(
+        name,
+        accountId: accountId,
         style: const TextStyle(
-          color: Colors.white,
           fontSize: 15,
           fontWeight: FontWeight.w800,
         ),

@@ -72,10 +72,38 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
   bool _hasMoreMessages = true;
 
   static const List<String> emojiList = [
-    '🤣', '🥺', '😱', '🔥', '❤️', '👏', '😍', '🎉',
-    '😎', '💯', '👀', '💀', '😭', '🤯', '🥳', '✨',
-    '👍', '🙏', '🥰', '🤩', '💩', '🤑', '🤫', '🥱',
-    '🫶', '🚀', '💖', '🙈', '🤤', '😈', '💤', '🍕',
+    '🤣',
+    '🥺',
+    '😱',
+    '🔥',
+    '❤️',
+    '👏',
+    '😍',
+    '🎉',
+    '😎',
+    '💯',
+    '👀',
+    '💀',
+    '😭',
+    '🤯',
+    '🥳',
+    '✨',
+    '👍',
+    '🙏',
+    '🥰',
+    '🤩',
+    '💩',
+    '🤑',
+    '🤫',
+    '🥱',
+    '🫶',
+    '🚀',
+    '💖',
+    '🙈',
+    '🤤',
+    '😈',
+    '💤',
+    '🍕',
   ];
 
   @override
@@ -85,7 +113,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
     _currentPostReply = widget.initialPostReply;
 
     // Load unsent draft if available
-    final draft = context.read<LocalSettingsService>().getDraft(widget.friend.uid);
+    final draft =
+        context.read<LocalSettingsService>().getDraft(widget.friend.uid);
     if (draft != null && draft.isNotEmpty) {
       _textController.text = draft;
       _textController.selection = TextSelection.fromPosition(
@@ -103,9 +132,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
       context.read<ChatController>().setActiveChatFriend(widget.friend.uid);
       if (myUid != null) {
         context.read<ChatController>().markChatAsRead(
-          myUid: myUid,
-          friendUid: widget.friend.uid,
-        );
+              myUid: myUid,
+              friendUid: widget.friend.uid,
+            );
         _loadCloseFriendStatus(myUid);
       }
       if (mounted) {
@@ -158,10 +187,12 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
 
     if (offset > 20) {
       final maxScroll = _scrollController.position.maxScrollExtent;
-      final stackBox = _listStackKey.currentContext?.findRenderObject() as RenderBox?;
-      final double listTopGlobalY = (stackBox != null && stackBox.hasSize && stackBox.attached)
-          ? stackBox.localToGlobal(Offset.zero).dy
-          : 0.0;
+      final stackBox =
+          _listStackKey.currentContext?.findRenderObject() as RenderBox?;
+      final double listTopGlobalY =
+          (stackBox != null && stackBox.hasSize && stackBox.attached)
+              ? stackBox.localToGlobal(Offset.zero).dy
+              : 0.0;
       const double floatingHeaderTriggerY = 10.0;
       final double triggerGlobalY = listTopGlobalY + floatingHeaderTriggerY;
 
@@ -273,9 +304,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
 
     // Persist draft in local settings
     context.read<LocalSettingsService>().setDraft(
-      widget.friend.uid,
-      hasTextNow ? rawText : null,
-    );
+          widget.friend.uid,
+          hasTextNow ? rawText : null,
+        );
 
     final myUid = context.read<AuthController>().user?.uid;
     if (myUid == null || myUid.isEmpty) return;
@@ -629,18 +660,20 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
     if (myUid == null) return;
 
     HapticFeedback.mediumImpact();
-    final targetFriendUid = msg.senderId == myUid ? msg.receiverId : msg.senderId;
+    final targetFriendUid =
+        msg.senderId == myUid ? msg.receiverId : msg.senderId;
 
     await context.read<ChatController>().toggleMessageReaction(
-      myUid: myUid,
-      friendUid: targetFriendUid,
-      messageId: msg.id,
-      emoji: emoji,
-      messageText: msg.text,
-    );
+          myUid: myUid,
+          friendUid: targetFriendUid,
+          messageId: msg.id,
+          emoji: emoji,
+          messageText: msg.text,
+        );
   }
 
-  void _handleMessageAction(ChatMessageModel msg, MessageMenuAction action) async {
+  void _handleMessageAction(
+      ChatMessageModel msg, MessageMenuAction action) async {
     final myUid = context.read<AuthController>().user?.uid;
     if (myUid == null) return;
 
@@ -691,7 +724,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E222D) : Colors.white,
+        backgroundColor: isDark ? AppColors.darkCard : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           l10n.unsendConfirm,
@@ -721,23 +754,26 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFFF4D4F),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () async {
               Navigator.pop(dialogCtx);
               final myUid = context.read<AuthController>().user?.uid;
               if (myUid == null) return;
-              if (DateTime.now().difference(msg.createdAt).inSeconds > 15 * 60) {
+              if (DateTime.now().difference(msg.createdAt).inSeconds >
+                  15 * 60) {
                 AppToast.show(context, l10n.recallTimeExpired);
                 return;
               }
               await context.read<ChatController>().unsendMessage(
-                myUid: myUid,
-                friendUid: widget.friend.uid,
-                messageId: msg.id,
-              );
+                    myUid: myUid,
+                    friendUid: widget.friend.uid,
+                    messageId: msg.id,
+                  );
             },
-            child: Text(l10n.unsend, style: const TextStyle(fontWeight: FontWeight.w700)),
+            child: Text(l10n.unsend,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -751,7 +787,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E222D) : Colors.white,
+        backgroundColor: isDark ? AppColors.darkCard : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           l10n.deleteForMeConfirm,
@@ -781,19 +817,21 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFFF4D4F),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () async {
               Navigator.pop(dialogCtx);
               final myUid = context.read<AuthController>().user?.uid;
               if (myUid == null) return;
               await context.read<ChatController>().deleteMessageForMe(
-                myUid: myUid,
-                friendUid: widget.friend.uid,
-                messageId: msg.id,
-              );
+                    myUid: myUid,
+                    friendUid: widget.friend.uid,
+                    messageId: msg.id,
+                  );
             },
-            child: Text(l10n.deleteForMe, style: const TextStyle(fontWeight: FontWeight.w700)),
+            child: Text(l10n.deleteForMe,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -818,7 +856,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
       builder: (sheetCtx) {
         return Container(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E222D) : Colors.white,
+            color: isDark ? AppColors.darkCard : Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
@@ -859,7 +897,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                 ...reasons.map((reason) {
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.radio_button_unchecked_rounded, size: 20),
+                    leading: const Icon(Icons.radio_button_unchecked_rounded,
+                        size: 20),
                     title: Text(
                       reason,
                       style: TextStyle(
@@ -873,12 +912,12 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                       final myUid = context.read<AuthController>().user?.uid;
                       if (myUid == null) return;
                       await context.read<ChatController>().reportMessage(
-                        reporterId: myUid,
-                        reportedUserId: msg.senderId,
-                        messageId: msg.id,
-                        messageText: msg.text,
-                        reason: reason,
-                      );
+                            reporterId: myUid,
+                            reportedUserId: msg.senderId,
+                            messageId: msg.id,
+                            messageText: msg.text,
+                            reason: reason,
+                          );
                       if (mounted) {
                         AppToast.show(
                           context,
@@ -957,7 +996,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
     final isVi = Localizations.localeOf(context).languageCode == 'vi';
 
     if (isVi) {
-      final timeStr = DateFormat('h:mm a').format(date)
+      final timeStr = DateFormat('h:mm a')
+          .format(date)
           .replaceAll('AM', 'SA')
           .replaceAll('PM', 'CH');
       if (msgDay == today) {
@@ -994,16 +1034,6 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
     return emojiRegex.hasMatch(trimmed) && trimmed.length <= 4;
   }
 
-  String _getInitials(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return 'U';
-    final parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
-    }
-    return trimmed.substring(0, trimmed.length >= 2 ? 2 : 1).toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
@@ -1015,8 +1045,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
 
     final userRepo = context.read<UserRepository>();
     final chatRepo = context.read<ChatRepository>();
-    final chatId = myUid.isNotEmpty ? ChatRepository.getChatId(myUid, widget.friend.uid) : '';
-    final myShowActiveStatus = context.watch<LocalSettingsService>().showActiveStatus;
+    final chatId = myUid.isNotEmpty
+        ? ChatRepository.getChatId(myUid, widget.friend.uid)
+        : '';
+    final myShowActiveStatus =
+        context.watch<LocalSettingsService>().showActiveStatus;
 
     return StreamBuilder<bool>(
       stream: userRepo.streamIsFriend(myUid, widget.friend.uid),
@@ -1029,961 +1062,1181 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
           initialData: widget.friend,
           builder: (context, friendSnapshot) {
             final liveFriend = friendSnapshot.data ?? widget.friend;
-            final canShowPresence = liveFriend.isPresenceVisibleTo(isFriend: isFriend) &&
+            final canShowPresence = liveFriend.isPresenceVisibleTo(
+                    isFriend: isFriend) &&
                 (liveFriend.activeStatusMode == 'public' || myShowActiveStatus);
             final isOnline = canShowPresence && liveFriend.isCurrentlyOnline;
             final statusText = canShowPresence
                 ? _formatPresenceStatus(liveFriend, context.l10n)
                 : '';
 
-        return Scaffold(
-          backgroundColor: bgColor,
-          appBar: AppBar(
-            backgroundColor: headerColor,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            centerTitle: false,
-            leading: IconButton(
-              icon: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: isDark ? Colors.white : Colors.black87,
-                size: 20,
-              ),
-              onPressed: () => Navigator.pop(context),
-            ),
-            titleSpacing: 0,
-            title: Row(
-              children: [
-                // Friend Avatar with Online Indicator
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    if (liveFriend.avatarUrl.isNotEmpty)
-                      AvatarWithFrame(
-                        avatarUrl: liveFriend.avatarUrl,
-                        frameId: liveFriend.avatarFrame,
-                        size: 38,
-                      )
-                    else
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: isDark
-                              ? const Color(0xFF374151)
-                              : const Color(0xFFE5E7EB),
-                        ),
-                        child: Center(
-                          child: Text(
-                            _getInitials(liveFriend.name),
-                            style: TextStyle(
-                              color: isDark ? Colors.white : const Color(0xFF111827),
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (isOnline)
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          width: 10.5,
-                          height: 10.5,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF10B981),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: headerColor,
-                              width: 2,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(width: 10),
-
-                // Friend Name & Status
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        liveFriend.name.isNotEmpty
-                            ? liveFriend.name
-                            : liveFriend.username,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: isDark ? Colors.white : const Color(0xFF111827),
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      if (statusText.isNotEmpty) ...[
-                        const SizedBox(height: 1),
-                        Text(
-                          statusText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: isOnline
-                                ? const Color(0xFF10B981)
-                                : (isDark ? Colors.white54 : const Color(0xFF6B7280)),
-                            fontSize: 11.5,
-                            fontWeight: isOnline ? FontWeight.w600 : FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ],
+            return Scaffold(
+              backgroundColor: bgColor,
+              appBar: AppBar(
+                backgroundColor: headerColor,
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                centerTitle: false,
+                leading: IconButton(
+                  icon: Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: isDark ? Colors.white : Colors.black87,
+                    size: 20,
                   ),
+                  onPressed: () => Navigator.pop(context),
                 ),
-              ],
-            ),
-            actions: [
-              // Mute Notification Bell
-              if (chatId.isNotEmpty)
-                StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                  stream: FirebaseFirestore.instance
-                      .collection('chats')
-                      .doc(chatId)
-                      .snapshots(),
-                  builder: (btnCtx, snapshot) {
-                    final chatData = snapshot.data?.data();
-                    final isMuted = chatRepo.isChatMuted(chatData, myUid);
-                    return IconButton(
-                      tooltip: isMuted ? 'Bật thông báo' : 'Tắt thông báo',
-                      icon: Icon(
-                        isMuted
-                            ? Icons.notifications_off_rounded
-                            : Icons.notifications_outlined,
-                        color: isMuted
-                            ? const Color(0xFFFF5252)
-                            : (isDark ? Colors.white : Colors.black87),
-                        size: 22,
-                      ),
-                      onPressed: () {
-                        MuteChatSheet.show(
-                          context,
-                          chatId: chatId,
-                          myUid: myUid,
-                          isCurrentlyMuted: isMuted,
-                          isGroup: false,
-                        );
-                      },
-                    );
-                  },
-                ),
-
-              // Star (Bạn thân)
-              IconButton(
-                icon: Icon(
-                  _isCloseFriend ? Icons.star_rounded : Icons.star_outline_rounded,
-                  color: _isCloseFriend ? const Color(0xFFFFB800) : (isDark ? Colors.white : Colors.black87),
-                  size: 25,
-                ),
-                onPressed: _toggleStarFriend,
-              ),
-
-              // Chat Bubble Theme Picker (...)
-              IconButton(
-                icon: Icon(
-                  Icons.more_horiz_rounded,
-                  color: isDark ? Colors.white : Colors.black87,
-                  size: 24,
-                ),
-                onPressed: () async {
-                  HapticFeedback.lightImpact();
-                  final updatedTheme = await Navigator.pushNamed(
-                    context,
-                    RouteNames.chatBubbleTheme,
-                  );
-                  if (updatedTheme is String && mounted) {
-                    setState(() {});
-                  }
-                },
-              ),
-              const SizedBox(width: 4),
-            ],
-          ),
-          body: SafeArea(
-            child: Column(
-              children: [
-                // Message List Area (Tap anywhere outside footer to dismiss virtual keyboard)
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _unfocusKeyboard,
-                    child: StreamBuilder<bool>(
-                      stream: myUid.isNotEmpty
-                          ? chatCtrl.streamFriendTyping(
-                              myUid: myUid,
-                              friendUid: widget.friend.uid,
-                            )
-                          : const Stream.empty(),
-                      initialData: false,
-                      builder: (context, typingSnapshot) {
-                        final isFriendTyping = typingSnapshot.data == true;
-
-                        return Stack(
-                          key: _listStackKey,
-                          children: [
-                            Positioned.fill(
-                              child: StreamBuilder<List<ChatMessageModel>>(
-                                stream: chatCtrl.messagesStream(
-                                  myUid: myUid,
-                                  friendUid: widget.friend.uid,
-                                  limit: _messageLimit,
-                                ),
-                                builder: (context, snapshot) {
-                                  if (snapshot.connectionState == ConnectionState.waiting &&
-                                      !snapshot.hasData) {
-                                    return const Center(
-                                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                                    );
-                                  }
-
-                                  final allMessages = snapshot.data ?? [];
-                                  if (snapshot.hasData) {
-                                    if (allMessages.length < _messageLimit) {
-                                      _hasMoreMessages = false;
-                                    }
-                                    _isLoadingMore = false;
-                                  }
-
-                                  final messages = allMessages
-                                      .where((m) => !m.deletedFor.contains(myUid))
-                                      .toList();
-
-                                  // Immediately mark incoming unread messages as read in real time
-                                  if (messages.isNotEmpty && myUid.isNotEmpty) {
-                                    final hasUnread = messages.any(
-                                      (m) => m.receiverId == myUid && !m.isRead,
-                                    );
-                                    if (hasUnread) {
-                                      chatCtrl.markChatAsRead(
-                                        myUid: myUid,
-                                        friendUid: widget.friend.uid,
-                                      );
-                                    }
-                                  }
-
-                                  if (messages.isEmpty && !isFriendTyping) {
-                                    return Center(
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 32),
-                                        child: Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            if (liveFriend.avatarUrl.isNotEmpty)
-                                              AvatarWithFrame(
-                                                avatarUrl: liveFriend.avatarUrl,
-                                                frameId: liveFriend.avatarFrame,
-                                                size: 84,
-                                              )
-                                            else
-                                              Container(
-                                                width: 84,
-                                                height: 84,
-                                                decoration: BoxDecoration(
-                                                  shape: BoxShape.circle,
-                                                  color: isDark
-                                                      ? const Color(0xFF26262B)
-                                                      : const Color(0xFFE5E7EB),
-                                                ),
-                                                child: Center(
-                                                  child: Text(
-                                                    _getInitials(liveFriend.name),
-                                                    style: TextStyle(
-                                                      color: isDark
-                                                          ? Colors.white
-                                                          : const Color(0xFF111827),
-                                                      fontSize: 28,
-                                                      fontWeight: FontWeight.w800,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            const SizedBox(height: 16),
-                                            Text(
-                                              liveFriend.name.isNotEmpty
-                                                  ? liveFriend.name
-                                                  : liveFriend.username,
-                                              style: TextStyle(
-                                                color: isDark ? Colors.white : const Color(0xFF111827),
-                                                fontSize: 19,
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              '@${liveFriend.username}',
-                                              style: TextStyle(
-                                                color: isDark ? Colors.white54 : const Color(0xFF6B7280),
-                                                fontSize: 13.5,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 16),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                horizontal: 16,
-                                                vertical: 8,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: isDark
-                                                    ? Colors.white.withValues(alpha: 0.05)
-                                                    : Colors.black.withValues(alpha: 0.04),
-                                                borderRadius: BorderRadius.circular(999),
-                                              ),
-                                              child: Text(
-                                                context.l10n.emptyConversationPrompt,
-                                                style: TextStyle(
-                                                  color: isDark ? Colors.white70 : const Color(0xFF4B5563),
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    );
-                                  }
-
-                                  final lastMyMessageIndex = messages.indexWhere((m) => m.senderId == myUid);
-                                  final bool showTopLoading = _isLoadingMore && _hasMoreMessages;
-                                  final int totalItemCount = messages.length +
-                                      (isFriendTyping ? 1 : 0) +
-                                      (showTopLoading ? 1 : 0);
-
-                                  return NotificationListener<ScrollNotification>(
-                                    onNotification: (notification) {
-                                      if (notification is ScrollUpdateNotification ||
-                                          notification is UserScrollNotification) {
-                                        _updateFloatingHeader(messages);
-                                        _checkLoadMore();
-                                      } else if (notification is ScrollEndNotification) {
-                                        _startFloatingHeaderTimer();
-                                        _checkLoadMore();
-                                      }
-                                      return false;
-                                    },
-                                    child: ListView.builder(
-                                      controller: _scrollController,
-                                      reverse: true,
-                                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
-                                      physics: const BouncingScrollPhysics(),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 10,
-                                      ),
-                                      itemCount: totalItemCount,
-                                    itemBuilder: (context, index) {
-                                      if (isFriendTyping && index == 0) {
-                                        return ChatTypingBubble(
-                                          friend: liveFriend,
-                                          isDark: isDark,
-                                        );
-                                      }
-
-                                      final msgIndex = isFriendTyping ? index - 1 : index;
-
-                                      if (showTopLoading && msgIndex == messages.length) {
-                                        return const Padding(
-                                          padding: EdgeInsets.symmetric(vertical: 16),
-                                          child: Center(
-                                            child: SizedBox(
-                                              width: 22,
-                                              height: 22,
-                                              child: CircularProgressIndicator(strokeWidth: 2.2),
-                                            ),
-                                          ),
-                                        );
-                                      }
-
-                                      final msg = messages[msgIndex];
-                                      final isMe = msg.senderId == myUid;
-                                      final isLatestMyMessage = isMe && msgIndex == lastMyMessageIndex;
-                                      // Clustering calculations
-                                      final prevMsg = msgIndex > 0 ? messages[msgIndex - 1] : null; // newer
-                                      final nextMsg = msgIndex < messages.length - 1 ? messages[msgIndex + 1] : null; // older
-
-                                      final bool isThisSpecial = msg.type == 'reaction' ||
-                                          (msg.postImageUrl != null && msg.postImageUrl!.isNotEmpty) ||
-                                          _isMessagePureEmoji(msg.text);
-
-                                      final bool isPrevSpecial = prevMsg != null &&
-                                          (prevMsg.type == 'reaction' ||
-                                              (prevMsg.postImageUrl != null && prevMsg.postImageUrl!.isNotEmpty) ||
-                                              _isMessagePureEmoji(prevMsg.text));
-
-                                      final bool isNextSpecial = nextMsg != null &&
-                                          (nextMsg.type == 'reaction' ||
-                                              (nextMsg.postImageUrl != null && nextMsg.postImageUrl!.isNotEmpty) ||
-                                              _isMessagePureEmoji(nextMsg.text));
-
-                                      final bool isFirstInGroup = nextMsg == null ||
-                                          nextMsg.senderId != msg.senderId ||
-                                          isThisSpecial ||
-                                          isNextSpecial ||
-                                          msg.createdAt.difference(nextMsg.createdAt).inMinutes > 4;
-
-                                      final bool isLastInGroup = prevMsg == null ||
-                                          prevMsg.senderId != msg.senderId ||
-                                          isThisSpecial ||
-                                          isPrevSpecial ||
-                                          prevMsg.createdAt.difference(msg.createdAt).inMinutes > 4;
-
-                                      final bool isDayBoundary = nextMsg == null ||
-                                          msg.createdAt.year != nextMsg.createdAt.year ||
-                                          msg.createdAt.month != nextMsg.createdAt.month ||
-                                          msg.createdAt.day != nextMsg.createdAt.day;
-
-                                      final bool showTimeHeader = isDayBoundary ||
-                                          msg.createdAt.difference(nextMsg.createdAt).inMinutes >= 15;
-
-                                      final itemKey = _itemKeys.putIfAbsent(msg.id, () => GlobalKey());
-
-                                      return Container(
-                                        key: itemKey,
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            // Inline Time Header Pill when gap is >= 15 mins (e.g. "Hôm nay 7:12 CH")
-                                            if (showTimeHeader)
-                                              Padding(
-                                                padding: const EdgeInsets.symmetric(vertical: 14),
-                                                child: Center(
-                                                  child: Container(
-                                                    padding: const EdgeInsets.symmetric(
-                                                      horizontal: 13,
-                                                      vertical: 4.5,
-                                                    ),
-                                                    decoration: BoxDecoration(
-                                                      color: isDark
-                                                          ? const Color(0xFF1E2430).withValues(alpha: 0.70)
-                                                          : const Color(0xFFE5E7EB).withValues(alpha: 0.85),
-                                                      borderRadius: BorderRadius.circular(16),
-                                                      border: Border.all(
-                                                        color: isDark
-                                                            ? Colors.white.withValues(alpha: 0.12)
-                                                            : Colors.black.withValues(alpha: 0.06),
-                                                        width: 0.8,
-                                                      ),
-                                                    ),
-                                                    child: Text(
-                                                      _formatSeparatorTime(msg.createdAt),
-                                                      style: TextStyle(
-                                                        color: isDark
-                                                            ? Colors.white.withValues(alpha: 0.80)
-                                                            : const Color(0xFF4B5563),
-                                                        fontSize: 11.5,
-                                                        fontWeight: FontWeight.w600,
-                                                        letterSpacing: 0.2,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-
-                                            _ChatMessageBubble(
-                                              key: ValueKey(msg.id),
-                                              message: msg,
-                                              isMe: isMe,
-                                              myUid: myUid,
-                                              friend: liveFriend,
-                                              timeText: _formatMessageTime(msg.createdAt),
-                                              isDark: isDark,
-                                              isLatestMyMessage: isLatestMyMessage,
-                                              isFirstInGroup: isFirstInGroup,
-                                              isLastInGroup: isLastInGroup,
-                                              onDoubleTap: () => _toggleReactionOnMessage(msg, '❤️'),
-                                              onReactionTap: (emoji) => _toggleReactionOnMessage(msg, emoji),
-                                              onActionSelected: (action) => _handleMessageAction(msg, action),
-                                              onSwipeToReply: (targetMsg) {
-                                                setState(() {
-                                                  _replyingToMessage = targetMsg;
-                                                  _currentPostReply = null;
-                                                });
-                                                _textFocusNode.requestFocus();
-                                              },
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                );
-                              },
+                titleSpacing: 0,
+                title: Row(
+                  children: [
+                    // Friend Avatar with Online Indicator
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        if (liveFriend.avatarUrl.isNotEmpty)
+                          AvatarWithFrame(
+                            accountId: liveFriend.uid,
+                            name: liveFriend.name,
+                            avatarUrl: liveFriend.avatarUrl,
+                            frameId: liveFriend.avatarFrame,
+                            size: 38,
+                          )
+                        else
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isDark
+                                  ? const Color(0xFF374151)
+                                  : const Color(0xFFE5E7EB),
                             ),
-                          ),
-
-                          // Floating Sticky Time Header Pill (appears when scrolling through history)
-                          Positioned(
-                            top: 10,
-                            left: 0,
-                            right: 0,
                             child: Center(
-                              child: IgnorePointer(
-                                child: AnimatedOpacity(
-                                  opacity: _showFloatingDate && _floatingDateText.isNotEmpty ? 1.0 : 0.0,
-                                  duration: const Duration(milliseconds: 200),
-                                  curve: Curves.easeOutCubic,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 5.5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: isDark ? const Color(0xFF181C26).withValues(alpha: 0.92) : Colors.white.withValues(alpha: 0.92),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: isDark ? Colors.white.withValues(alpha: 0.18) : Colors.black.withValues(alpha: 0.08),
-                                        width: 1.0,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(alpha: 0.20),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 3),
-                                        ),
-                                      ],
-                                    ),
-                                    child: AnimatedSwitcher(
-                                      duration: const Duration(milliseconds: 180),
-                                      switchInCurve: Curves.easeOutCubic,
-                                      switchOutCurve: Curves.easeInCubic,
-                                      layoutBuilder: (currentChild, previousChildren) {
-                                        return Stack(
-                                          alignment: Alignment.center,
-                                          children: <Widget>[
-                                            ...previousChildren,
-                                            if (currentChild != null) currentChild,
-                                          ],
-                                        );
-                                      },
-                                      transitionBuilder: (Widget child, Animation<double> animation) {
-                                        final slide = Tween<Offset>(
-                                          begin: const Offset(0, 0.10),
-                                          end: Offset.zero,
-                                        ).animate(
-                                          CurvedAnimation(
-                                            parent: animation,
-                                            curve: Curves.easeOutCubic,
-                                          ),
-                                        );
-
-                                        return FadeTransition(
-                                          opacity: animation,
-                                          child: SlideTransition(
-                                            position: slide,
-                                            child: child,
-                                          ),
-                                        );
-                                      },
-                                      child: Text(
-                                        _floatingDateText,
-                                        key: ValueKey<String>(_floatingDateText),
-                                        style: TextStyle(
-                                          color: isDark ? Colors.white : Colors.black87,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: 0.2,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          // Floating Scroll-to-Bottom Button (transforms into typing dots when friend is typing)
-                          Positioned(
-                            bottom: 12,
-                            right: 14,
-                            child: ChatScrollToBottomButton(
-                              isVisible: _showScrollToBottom ||
-                                  (isFriendTyping &&
-                                      _scrollController.hasClients &&
-                                      _scrollController.offset > 40),
-                              isFriendTyping: isFriendTyping,
-                              friend: liveFriend,
-                              isDark: isDark,
-                              onTap: () {
-                                HapticFeedback.lightImpact();
-                                if (_showScrollToBottom) {
-                                  setState(() {
-                                    _showScrollToBottom = false;
-                                  });
-                                }
-                                if (_scrollController.hasClients) {
-                                  _scrollController.animateTo(
-                                    0,
-                                    duration: const Duration(milliseconds: 250),
-                                    curve: Curves.easeOutQuad,
-                                  );
-                                }
-                              },
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ),
-
-            // Replying to Message Banner Preview (Swipe to reply)
-            if (_replyingToMessage != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E212B) : const Color(0xFFEFF6FF),
-                  border: Border(
-                    top: BorderSide(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.10)
-                          : const Color(0xFFBFDBFE),
-                    ),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 3.5,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0084FF),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.reply_rounded,
-                                size: 14,
-                                color: Color(0xFF0084FF),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                _replyingToMessage!.senderId == myUid
-                                    ? context.l10n.replyingToSelf
-                                    : context.l10n.replyingToUser(
-                                        liveFriend.name.isNotEmpty
-                                            ? liveFriend.name
-                                            : liveFriend.username,
-                                      ),
-                                style: const TextStyle(
-                                  color: Color(0xFF0084FF),
-                                  fontSize: 12.5,
+                              child: AvatarInitials(
+                                liveFriend.name,
+                                accountId: liveFriend.uid,
+                                style: TextStyle(
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF111827),
+                                  fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 1.5),
-                          Text(
-                            _replyingToMessage!.text,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: isDark ? Colors.white70 : const Color(0xFF4B5563),
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w400,
                             ),
                           ),
-                        ],
-                      ),
+                        if (isOnline)
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              width: 10.5,
+                              height: 10.5,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF10B981),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: headerColor,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                    IconButton(
-                      icon: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.12)
-                              : Colors.black.withValues(alpha: 0.08),
-                        ),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 16,
-                          color: isDark ? Colors.white70 : Colors.black87,
-                        ),
-                      ),
-                      onPressed: () => setState(() => _replyingToMessage = null),
-                    ),
-                  ],
-                ),
-              ),
+                    const SizedBox(width: 10),
 
-            // Replying to Post Banner Preview
-            if (_currentPostReply != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E212B) : const Color(0xFFEFF6FF),
-                  border: Border(
-                    top: BorderSide(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.10)
-                          : const Color(0xFFBFDBFE),
-                    ),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    if (_currentPostReply!.displayImageUrl.isNotEmpty)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.network(
-                          _currentPostReply!.displayImageUrl,
-                          width: 44,
-                          height: 44,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const SizedBox(),
-                        ),
-                      ),
-                    const SizedBox(width: 12),
+                    // Friend Name & Status
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.reply_rounded,
-                                size: 15,
-                                color: Color(0xFF0084FF),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                context.l10n.replyingToPost(
-                                  widget.friend.name.isNotEmpty
-                                      ? widget.friend.name
-                                      : widget.friend.username,
-                                ),
-                                style: const TextStyle(
-                                  color: Color(0xFF0084FF),
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
                           Text(
-                            _currentPostReply!.caption.isNotEmpty
-                                ? _currentPostReply!.caption
-                                : 'Khoảnh khắc',
+                            liveFriend.name.isNotEmpty
+                                ? liveFriend.name
+                                : liveFriend.username,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: isDark ? Colors.white70 : const Color(0xFF4B5563),
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF111827),
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.2,
                             ),
                           ),
+                          if (statusText.isNotEmpty) ...[
+                            const SizedBox(height: 1),
+                            Text(
+                              statusText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: isOnline
+                                    ? const Color(0xFF10B981)
+                                    : (isDark
+                                        ? Colors.white54
+                                        : const Color(0xFF6B7280)),
+                                fontSize: 11.5,
+                                fontWeight: isOnline
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
-                    IconButton(
-                      icon: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.12)
-                              : Colors.black.withValues(alpha: 0.08),
-                        ),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 16,
-                          color: isDark ? Colors.white70 : Colors.black87,
-                        ),
-                      ),
-                      onPressed: () => setState(() => _currentPostReply = null),
-                    ),
                   ],
                 ),
-              ),
+                actions: [
+                  // Mute Notification Bell
+                  if (chatId.isNotEmpty)
+                    StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                      stream: FirebaseFirestore.instance
+                          .collection('chats')
+                          .doc(chatId)
+                          .snapshots(),
+                      builder: (btnCtx, snapshot) {
+                        final chatData = snapshot.data?.data();
+                        final isMuted = chatRepo.isChatMuted(chatData, myUid);
+                        return IconButton(
+                          tooltip: isMuted ? 'Bật thông báo' : 'Tắt thông báo',
+                          icon: Icon(
+                            isMuted
+                                ? Icons.notifications_off_rounded
+                                : Icons.notifications_outlined,
+                            color: isMuted
+                                ? const Color(0xFFFF5252)
+                                : (isDark ? Colors.white : Colors.black87),
+                            size: 22,
+                          ),
+                          onPressed: () {
+                            MuteChatSheet.show(
+                              context,
+                              chatId: chatId,
+                              myUid: myUid,
+                              isCurrentlyMuted: isMuted,
+                              isGroup: false,
+                            );
+                          },
+                        );
+                      },
+                    ),
 
-            // Modern Input Bar
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.card(context),
-                border: Border(
-                  top: BorderSide(
-                    color: isDark ? Colors.white10 : Colors.black12,
-                    width: 0.5,
-                  ),
-                ),
-              ),
-              child: Row(
-                children: [
+                  // Star (Bạn thân)
                   IconButton(
                     icon: Icon(
-                      _showEmojiGrid
-                          ? Icons.keyboard_rounded
-                          : Icons.sentiment_satisfied_alt_rounded,
-                      color: _showEmojiGrid
-                          ? AppColors.primaryBlue
-                          : AppColors.textSecondary(context),
+                      _isCloseFriend
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      color: _isCloseFriend
+                          ? const Color(0xFFFFB800)
+                          : (isDark ? Colors.white : Colors.black87),
+                      size: 25,
+                    ),
+                    onPressed: _toggleStarFriend,
+                  ),
+
+                  // Chat Bubble Theme Picker (...)
+                  IconButton(
+                    icon: Icon(
+                      Icons.more_horiz_rounded,
+                      color: isDark ? Colors.white : Colors.black87,
                       size: 24,
                     ),
-                    onPressed: () {
-                      if (_showEmojiGrid) {
-                        setState(() => _showEmojiGrid = false);
-                        _textFocusNode.requestFocus();
-                      } else {
-                        FocusScope.of(context).unfocus();
-                        setState(() => _showEmojiGrid = true);
+                    onPressed: () async {
+                      HapticFeedback.lightImpact();
+                      final updatedTheme = await Navigator.pushNamed(
+                        context,
+                        RouteNames.chatBubbleTheme,
+                      );
+                      if (updatedTheme is String && mounted) {
+                        setState(() {});
                       }
                     },
                   ),
-                  Expanded(
-                    child: AnimatedBuilder(
-                      animation: _textFocusNode,
-                      builder: (context, child) {
-                        final isFocused = _textFocusNode.hasFocus;
-                        return AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? (isFocused
-                                    ? Colors.white.withValues(alpha: 0.12)
-                                    : Colors.white.withValues(alpha: 0.08))
-                                : (isFocused
-                                    ? Colors.black.withValues(alpha: 0.07)
-                                    : Colors.black.withValues(alpha: 0.05)),
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                              color: isFocused
-                                  ? AppColors.primaryBlue
-                                  : (isDark
-                                      ? Colors.white.withValues(alpha: 0.10)
-                                      : Colors.black.withValues(alpha: 0.08)),
-                              width: 1.2,
-                            ),
-                          ),
-                          child: child,
-                        );
-                      },
-                      child: Theme(
-                        data: Theme.of(context).copyWith(
-                          inputDecorationTheme: const InputDecorationTheme(
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            disabledBorder: InputBorder.none,
-                            errorBorder: InputBorder.none,
-                            focusedErrorBorder: InputBorder.none,
-                            filled: false,
-                            fillColor: Colors.transparent,
-                          ),
-                        ),
-                        child: TextField(
-                          controller: _textController,
-                          focusNode: _textFocusNode,
-                          autofocus: true,
-                          maxLines: 4,
-                          minLines: 1,
-                          textAlignVertical: TextAlignVertical.center,
-                          textCapitalization: TextCapitalization.sentences,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            color: AppColors.textPrimary(context),
-                          ),
-                          decoration: InputDecoration(
-                            hintText: context.l10n.typeMessageHint,
-                            hintStyle: TextStyle(
-                              fontSize: 14.5,
-                              color: AppColors.textSecondary(context).withValues(alpha: 0.7),
-                            ),
-                            filled: false,
-                            fillColor: Colors.transparent,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            disabledBorder: InputBorder.none,
-                            errorBorder: InputBorder.none,
-                            focusedErrorBorder: InputBorder.none,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                          ),
-                          onSubmitted: (_) => _sendMessage(),
-                          onTap: () {
-                            if (_showEmojiGrid) {
-                              setState(() => _showEmojiGrid = false);
-                            }
+                  const SizedBox(width: 4),
+                ],
+              ),
+              body: SafeArea(
+                child: Column(
+                  children: [
+                    // Message List Area (Tap anywhere outside footer to dismiss virtual keyboard)
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _unfocusKeyboard,
+                        child: StreamBuilder<bool>(
+                          stream: myUid.isNotEmpty
+                              ? chatCtrl.streamFriendTyping(
+                                  myUid: myUid,
+                                  friendUid: widget.friend.uid,
+                                )
+                              : const Stream.empty(),
+                          initialData: false,
+                          builder: (context, typingSnapshot) {
+                            final isFriendTyping = typingSnapshot.data == true;
+
+                            return Stack(
+                              key: _listStackKey,
+                              children: [
+                                Positioned.fill(
+                                  child: StreamBuilder<List<ChatMessageModel>>(
+                                    stream: chatCtrl.messagesStream(
+                                      myUid: myUid,
+                                      friendUid: widget.friend.uid,
+                                      limit: _messageLimit,
+                                    ),
+                                    builder: (context, snapshot) {
+                                      if (snapshot.connectionState ==
+                                              ConnectionState.waiting &&
+                                          !snapshot.hasData) {
+                                        return const Center(
+                                          child: CircularProgressIndicator(
+                                              strokeWidth: 2.5),
+                                        );
+                                      }
+
+                                      final allMessages = snapshot.data ?? [];
+                                      if (snapshot.hasData) {
+                                        if (allMessages.length <
+                                            _messageLimit) {
+                                          _hasMoreMessages = false;
+                                        }
+                                        _isLoadingMore = false;
+                                      }
+
+                                      final messages = allMessages
+                                          .where((m) =>
+                                              !m.deletedFor.contains(myUid))
+                                          .toList();
+
+                                      // Immediately mark incoming unread messages as read in real time
+                                      if (messages.isNotEmpty &&
+                                          myUid.isNotEmpty) {
+                                        final hasUnread = messages.any(
+                                          (m) =>
+                                              m.receiverId == myUid &&
+                                              !m.isRead,
+                                        );
+                                        if (hasUnread) {
+                                          chatCtrl.markChatAsRead(
+                                            myUid: myUid,
+                                            friendUid: widget.friend.uid,
+                                          );
+                                        }
+                                      }
+
+                                      if (messages.isEmpty && !isFriendTyping) {
+                                        return Center(
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 32),
+                                            child: Column(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                if (liveFriend
+                                                    .avatarUrl.isNotEmpty)
+                                                  AvatarWithFrame(
+                                                    accountId: liveFriend.uid,
+                                                    name: liveFriend.name,
+                                                    avatarUrl:
+                                                        liveFriend.avatarUrl,
+                                                    frameId:
+                                                        liveFriend.avatarFrame,
+                                                    size: 84,
+                                                  )
+                                                else
+                                                  Container(
+                                                    width: 84,
+                                                    height: 84,
+                                                    decoration: BoxDecoration(
+                                                      shape: BoxShape.circle,
+                                                      color: isDark
+                                                          ? const Color(
+                                                              0xFF26262B)
+                                                          : const Color(
+                                                              0xFFE5E7EB),
+                                                    ),
+                                                    child: Center(
+                                                      child: AvatarInitials(
+                                                        liveFriend.name,
+                                                        accountId:
+                                                            liveFriend.uid,
+                                                        style: TextStyle(
+                                                          color: isDark
+                                                              ? Colors.white
+                                                              : const Color(
+                                                                  0xFF111827),
+                                                          fontSize: 28,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                const SizedBox(height: 16),
+                                                Text(
+                                                  liveFriend.name.isNotEmpty
+                                                      ? liveFriend.name
+                                                      : liveFriend.username,
+                                                  style: TextStyle(
+                                                    color: isDark
+                                                        ? Colors.white
+                                                        : const Color(
+                                                            0xFF111827),
+                                                    fontSize: 19,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  '@${liveFriend.username}',
+                                                  style: TextStyle(
+                                                    color: isDark
+                                                        ? Colors.white54
+                                                        : const Color(
+                                                            0xFF6B7280),
+                                                    fontSize: 13.5,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 16),
+                                                Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 16,
+                                                    vertical: 8,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: isDark
+                                                        ? Colors.white
+                                                            .withValues(
+                                                                alpha: 0.05)
+                                                        : Colors.black
+                                                            .withValues(
+                                                                alpha: 0.04),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            999),
+                                                  ),
+                                                  child: Text(
+                                                    context.l10n
+                                                        .emptyConversationPrompt,
+                                                    style: TextStyle(
+                                                      color: isDark
+                                                          ? Colors.white70
+                                                          : const Color(
+                                                              0xFF4B5563),
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      }
+
+                                      final lastMyMessageIndex =
+                                          messages.indexWhere(
+                                              (m) => m.senderId == myUid);
+                                      final bool showTopLoading =
+                                          _isLoadingMore && _hasMoreMessages;
+                                      final int totalItemCount =
+                                          messages.length +
+                                              (isFriendTyping ? 1 : 0) +
+                                              (showTopLoading ? 1 : 0);
+
+                                      return NotificationListener<
+                                          ScrollNotification>(
+                                        onNotification: (notification) {
+                                          if (notification
+                                                  is ScrollUpdateNotification ||
+                                              notification
+                                                  is UserScrollNotification) {
+                                            _updateFloatingHeader(messages);
+                                            _checkLoadMore();
+                                          } else if (notification
+                                              is ScrollEndNotification) {
+                                            _startFloatingHeaderTimer();
+                                            _checkLoadMore();
+                                          }
+                                          return false;
+                                        },
+                                        child: ListView.builder(
+                                          controller: _scrollController,
+                                          reverse: true,
+                                          keyboardDismissBehavior:
+                                              ScrollViewKeyboardDismissBehavior
+                                                  .manual,
+                                          physics:
+                                              const BouncingScrollPhysics(),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 10,
+                                          ),
+                                          itemCount: totalItemCount,
+                                          itemBuilder: (context, index) {
+                                            if (isFriendTyping && index == 0) {
+                                              return ChatTypingBubble(
+                                                friend: liveFriend,
+                                                isDark: isDark,
+                                              );
+                                            }
+
+                                            final msgIndex = isFriendTyping
+                                                ? index - 1
+                                                : index;
+
+                                            if (showTopLoading &&
+                                                msgIndex == messages.length) {
+                                              return const Padding(
+                                                padding: EdgeInsets.symmetric(
+                                                    vertical: 16),
+                                                child: Center(
+                                                  child: SizedBox(
+                                                    width: 22,
+                                                    height: 22,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                            strokeWidth: 2.2),
+                                                  ),
+                                                ),
+                                              );
+                                            }
+
+                                            final msg = messages[msgIndex];
+                                            final isMe = msg.senderId == myUid;
+                                            final isLatestMyMessage = isMe &&
+                                                msgIndex == lastMyMessageIndex;
+                                            // Clustering calculations
+                                            final prevMsg = msgIndex > 0
+                                                ? messages[msgIndex - 1]
+                                                : null; // newer
+                                            final nextMsg =
+                                                msgIndex < messages.length - 1
+                                                    ? messages[msgIndex + 1]
+                                                    : null; // older
+
+                                            final bool isThisSpecial = msg
+                                                        .type ==
+                                                    'reaction' ||
+                                                (msg.postImageUrl != null &&
+                                                    msg.postImageUrl!
+                                                        .isNotEmpty) ||
+                                                _isMessagePureEmoji(msg.text);
+
+                                            final bool isPrevSpecial =
+                                                prevMsg != null &&
+                                                    (prevMsg.type ==
+                                                            'reaction' ||
+                                                        (prevMsg.postImageUrl !=
+                                                                null &&
+                                                            prevMsg
+                                                                .postImageUrl!
+                                                                .isNotEmpty) ||
+                                                        _isMessagePureEmoji(
+                                                            prevMsg.text));
+
+                                            final bool isNextSpecial =
+                                                nextMsg != null &&
+                                                    (nextMsg.type ==
+                                                            'reaction' ||
+                                                        (nextMsg.postImageUrl !=
+                                                                null &&
+                                                            nextMsg
+                                                                .postImageUrl!
+                                                                .isNotEmpty) ||
+                                                        _isMessagePureEmoji(
+                                                            nextMsg.text));
+
+                                            final bool isFirstInGroup =
+                                                nextMsg == null ||
+                                                    nextMsg.senderId !=
+                                                        msg.senderId ||
+                                                    isThisSpecial ||
+                                                    isNextSpecial ||
+                                                    msg.createdAt
+                                                            .difference(nextMsg
+                                                                .createdAt)
+                                                            .inMinutes >
+                                                        4;
+
+                                            final bool isLastInGroup =
+                                                prevMsg == null ||
+                                                    prevMsg.senderId !=
+                                                        msg.senderId ||
+                                                    isThisSpecial ||
+                                                    isPrevSpecial ||
+                                                    prevMsg.createdAt
+                                                            .difference(
+                                                                msg.createdAt)
+                                                            .inMinutes >
+                                                        4;
+
+                                            final bool isDayBoundary =
+                                                nextMsg == null ||
+                                                    msg.createdAt.year !=
+                                                        nextMsg
+                                                            .createdAt.year ||
+                                                    msg.createdAt.month !=
+                                                        nextMsg
+                                                            .createdAt.month ||
+                                                    msg.createdAt.day !=
+                                                        nextMsg.createdAt.day;
+
+                                            final bool showTimeHeader =
+                                                isDayBoundary ||
+                                                    msg.createdAt
+                                                            .difference(nextMsg
+                                                                .createdAt)
+                                                            .inMinutes >=
+                                                        15;
+
+                                            final itemKey =
+                                                _itemKeys.putIfAbsent(
+                                                    msg.id, () => GlobalKey());
+
+                                            return Container(
+                                              key: itemKey,
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  // Inline Time Header Pill when gap is >= 15 mins (e.g. "Hôm nay 7:12 CH")
+                                                  if (showTimeHeader)
+                                                    Padding(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          vertical: 14),
+                                                      child: Center(
+                                                        child: Container(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                            horizontal: 13,
+                                                            vertical: 4.5,
+                                                          ),
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: isDark
+                                                                ? const Color(
+                                                                        0xFF1E2430)
+                                                                    .withValues(
+                                                                        alpha:
+                                                                            0.70)
+                                                                : const Color(
+                                                                        0xFFE5E7EB)
+                                                                    .withValues(
+                                                                        alpha:
+                                                                            0.85),
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        16),
+                                                            border: Border.all(
+                                                              color: isDark
+                                                                  ? Colors.white
+                                                                      .withValues(
+                                                                          alpha:
+                                                                              0.12)
+                                                                  : Colors.black
+                                                                      .withValues(
+                                                                          alpha:
+                                                                              0.06),
+                                                              width: 0.8,
+                                                            ),
+                                                          ),
+                                                          child: Text(
+                                                            _formatSeparatorTime(
+                                                                msg.createdAt),
+                                                            style: TextStyle(
+                                                              color: isDark
+                                                                  ? Colors.white
+                                                                      .withValues(
+                                                                          alpha:
+                                                                              0.80)
+                                                                  : const Color(
+                                                                      0xFF4B5563),
+                                                              fontSize: 11.5,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              letterSpacing:
+                                                                  0.2,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+
+                                                  _ChatMessageBubble(
+                                                    key: ValueKey(msg.id),
+                                                    message: msg,
+                                                    isMe: isMe,
+                                                    myUid: myUid,
+                                                    friend: liveFriend,
+                                                    timeText:
+                                                        _formatMessageTime(
+                                                            msg.createdAt),
+                                                    isDark: isDark,
+                                                    isLatestMyMessage:
+                                                        isLatestMyMessage,
+                                                    isFirstInGroup:
+                                                        isFirstInGroup,
+                                                    isLastInGroup:
+                                                        isLastInGroup,
+                                                    onDoubleTap: () =>
+                                                        _toggleReactionOnMessage(
+                                                            msg, '❤️'),
+                                                    onReactionTap: (emoji) =>
+                                                        _toggleReactionOnMessage(
+                                                            msg, emoji),
+                                                    onActionSelected: (action) =>
+                                                        _handleMessageAction(
+                                                            msg, action),
+                                                    onSwipeToReply:
+                                                        (targetMsg) {
+                                                      setState(() {
+                                                        _replyingToMessage =
+                                                            targetMsg;
+                                                        _currentPostReply =
+                                                            null;
+                                                      });
+                                                      _textFocusNode
+                                                          .requestFocus();
+                                                    },
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+
+                                // Floating Sticky Time Header Pill (appears when scrolling through history)
+                                Positioned(
+                                  top: 10,
+                                  left: 0,
+                                  right: 0,
+                                  child: Center(
+                                    child: IgnorePointer(
+                                      child: AnimatedOpacity(
+                                        opacity: _showFloatingDate &&
+                                                _floatingDateText.isNotEmpty
+                                            ? 1.0
+                                            : 0.0,
+                                        duration:
+                                            const Duration(milliseconds: 200),
+                                        curve: Curves.easeOutCubic,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 5.5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: isDark
+                                                ? const Color(0xFF181C26)
+                                                    .withValues(alpha: 0.92)
+                                                : Colors.white
+                                                    .withValues(alpha: 0.92),
+                                            borderRadius:
+                                                BorderRadius.circular(20),
+                                            border: Border.all(
+                                              color: isDark
+                                                  ? Colors.white
+                                                      .withValues(alpha: 0.18)
+                                                  : Colors.black
+                                                      .withValues(alpha: 0.08),
+                                              width: 1.0,
+                                            ),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: Colors.black
+                                                    .withValues(alpha: 0.20),
+                                                blurRadius: 10,
+                                                offset: const Offset(0, 3),
+                                              ),
+                                            ],
+                                          ),
+                                          child: AnimatedSwitcher(
+                                            duration: const Duration(
+                                                milliseconds: 180),
+                                            switchInCurve: Curves.easeOutCubic,
+                                            switchOutCurve: Curves.easeInCubic,
+                                            layoutBuilder: (currentChild,
+                                                previousChildren) {
+                                              return Stack(
+                                                alignment: Alignment.center,
+                                                children: <Widget>[
+                                                  ...previousChildren,
+                                                  if (currentChild != null)
+                                                    currentChild,
+                                                ],
+                                              );
+                                            },
+                                            transitionBuilder: (Widget child,
+                                                Animation<double> animation) {
+                                              final slide = Tween<Offset>(
+                                                begin: const Offset(0, 0.10),
+                                                end: Offset.zero,
+                                              ).animate(
+                                                CurvedAnimation(
+                                                  parent: animation,
+                                                  curve: Curves.easeOutCubic,
+                                                ),
+                                              );
+
+                                              return FadeTransition(
+                                                opacity: animation,
+                                                child: SlideTransition(
+                                                  position: slide,
+                                                  child: child,
+                                                ),
+                                              );
+                                            },
+                                            child: Text(
+                                              _floatingDateText,
+                                              key: ValueKey<String>(
+                                                  _floatingDateText),
+                                              style: TextStyle(
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : Colors.black87,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: 0.2,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+
+                                // Floating Scroll-to-Bottom Button (transforms into typing dots when friend is typing)
+                                Positioned(
+                                  bottom: 12,
+                                  right: 14,
+                                  child: ChatScrollToBottomButton(
+                                    isVisible: _showScrollToBottom ||
+                                        (isFriendTyping &&
+                                            _scrollController.hasClients &&
+                                            _scrollController.offset > 40),
+                                    isFriendTyping: isFriendTyping,
+                                    friend: liveFriend,
+                                    isDark: isDark,
+                                    onTap: () {
+                                      HapticFeedback.lightImpact();
+                                      if (_showScrollToBottom) {
+                                        setState(() {
+                                          _showScrollToBottom = false;
+                                        });
+                                      }
+                                      if (_scrollController.hasClients) {
+                                        _scrollController.animateTo(
+                                          0,
+                                          duration:
+                                              const Duration(milliseconds: 250),
+                                          curve: Curves.easeOutQuad,
+                                        );
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ],
+                            );
                           },
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  AnimatedScale(
-                    scale: _hasText ? 1.0 : 0.85,
-                    duration: const Duration(milliseconds: 150),
-                    child: IconButton(
-                      onPressed: _hasText ? _sendMessage : null,
-                      icon: Icon(
-                        IconsaxPlusBold.send_2,
-                        color: _hasText
-                            ? AppColors.primaryBlue
-                            : AppColors.textSecondary(context).withValues(alpha: 0.35),
-                        size: 32,
+
+                    // Replying to Message Banner Preview (Swipe to reply)
+                    if (_replyingToMessage != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? AppColors.darkCard
+                              : const Color(0xFFEFF6FF),
+                          border: Border(
+                            top: BorderSide(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.10)
+                                  : const Color(0xFFBFDBFE),
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 3.5,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0084FF),
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.reply_rounded,
+                                        size: 14,
+                                        color: Color(0xFF0084FF),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        _replyingToMessage!.senderId == myUid
+                                            ? context.l10n.replyingToSelf
+                                            : context.l10n.replyingToUser(
+                                                liveFriend.name.isNotEmpty
+                                                    ? liveFriend.name
+                                                    : liveFriend.username,
+                                              ),
+                                        style: const TextStyle(
+                                          color: Color(0xFF0084FF),
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 1.5),
+                                  Text(
+                                    _replyingToMessage!.text,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? Colors.white70
+                                          : const Color(0xFF4B5563),
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.12)
+                                      : Colors.black.withValues(alpha: 0.08),
+                                ),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 16,
+                                  color:
+                                      isDark ? Colors.white70 : Colors.black87,
+                                ),
+                              ),
+                              onPressed: () =>
+                                  setState(() => _replyingToMessage = null),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    // Replying to Post Banner Preview
+                    if (_currentPostReply != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? AppColors.darkCard
+                              : const Color(0xFFEFF6FF),
+                          border: Border(
+                            top: BorderSide(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.10)
+                                  : const Color(0xFFBFDBFE),
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            if (_currentPostReply!.displayImageUrl.isNotEmpty)
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.network(
+                                  _currentPostReply!.displayImageUrl,
+                                  width: 44,
+                                  height: 44,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      const SizedBox(),
+                                ),
+                              ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.reply_rounded,
+                                        size: 15,
+                                        color: Color(0xFF0084FF),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        context.l10n.replyingToPost(
+                                          widget.friend.name.isNotEmpty
+                                              ? widget.friend.name
+                                              : widget.friend.username,
+                                        ),
+                                        style: const TextStyle(
+                                          color: Color(0xFF0084FF),
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _currentPostReply!.caption.isNotEmpty
+                                        ? _currentPostReply!.caption
+                                        : 'Khoảnh khắc',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? Colors.white70
+                                          : const Color(0xFF4B5563),
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.12)
+                                      : Colors.black.withValues(alpha: 0.08),
+                                ),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 16,
+                                  color:
+                                      isDark ? Colors.white70 : Colors.black87,
+                                ),
+                              ),
+                              onPressed: () =>
+                                  setState(() => _currentPostReply = null),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    // Modern Input Bar
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.card(context),
+                        border: Border(
+                          top: BorderSide(
+                            color: isDark ? Colors.white10 : Colors.black12,
+                            width: 0.5,
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            icon: Icon(
+                              _showEmojiGrid
+                                  ? Icons.keyboard_rounded
+                                  : Icons.sentiment_satisfied_alt_rounded,
+                              color: _showEmojiGrid
+                                  ? AppColors.primaryBlue
+                                  : AppColors.textSecondary(context),
+                              size: 24,
+                            ),
+                            onPressed: () {
+                              if (_showEmojiGrid) {
+                                setState(() => _showEmojiGrid = false);
+                                _textFocusNode.requestFocus();
+                              } else {
+                                FocusScope.of(context).unfocus();
+                                setState(() => _showEmojiGrid = true);
+                              }
+                            },
+                          ),
+                          Expanded(
+                            child: AnimatedBuilder(
+                              animation: _textFocusNode,
+                              builder: (context, child) {
+                                final isFocused = _textFocusNode.hasFocus;
+                                return AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? (isFocused
+                                            ? Colors.white
+                                                .withValues(alpha: 0.12)
+                                            : Colors.white
+                                                .withValues(alpha: 0.08))
+                                        : (isFocused
+                                            ? Colors.black
+                                                .withValues(alpha: 0.07)
+                                            : Colors.black
+                                                .withValues(alpha: 0.05)),
+                                    borderRadius: BorderRadius.circular(24),
+                                    border: Border.all(
+                                      color: isFocused
+                                          ? AppColors.primaryBlue
+                                          : (isDark
+                                              ? Colors.white
+                                                  .withValues(alpha: 0.10)
+                                              : Colors.black
+                                                  .withValues(alpha: 0.08)),
+                                      width: 1.2,
+                                    ),
+                                  ),
+                                  child: child,
+                                );
+                              },
+                              child: Theme(
+                                data: Theme.of(context).copyWith(
+                                  inputDecorationTheme:
+                                      const InputDecorationTheme(
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    disabledBorder: InputBorder.none,
+                                    errorBorder: InputBorder.none,
+                                    focusedErrorBorder: InputBorder.none,
+                                    filled: false,
+                                    fillColor: Colors.transparent,
+                                  ),
+                                ),
+                                child: TextField(
+                                  controller: _textController,
+                                  focusNode: _textFocusNode,
+                                  autofocus: true,
+                                  maxLines: 4,
+                                  minLines: 1,
+                                  textAlignVertical: TextAlignVertical.center,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    color: AppColors.textPrimary(context),
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: context.l10n.typeMessageHint,
+                                    hintStyle: TextStyle(
+                                      fontSize: 14.5,
+                                      color: AppColors.textSecondary(context)
+                                          .withValues(alpha: 0.7),
+                                    ),
+                                    filled: false,
+                                    fillColor: Colors.transparent,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    disabledBorder: InputBorder.none,
+                                    errorBorder: InputBorder.none,
+                                    focusedErrorBorder: InputBorder.none,
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        vertical: 10),
+                                  ),
+                                  onSubmitted: (_) => _sendMessage(),
+                                  onTap: () {
+                                    if (_showEmojiGrid) {
+                                      setState(() => _showEmojiGrid = false);
+                                    }
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          AnimatedScale(
+                            scale: _hasText ? 1.0 : 0.85,
+                            duration: const Duration(milliseconds: 150),
+                            child: IconButton(
+                              onPressed: _hasText ? _sendMessage : null,
+                              icon: Icon(
+                                IconsaxPlusBold.send_2,
+                                color: _hasText
+                                    ? AppColors.primaryBlue
+                                    : AppColors.textSecondary(context)
+                                        .withValues(alpha: 0.35),
+                                size: 32,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
 
-            // Emoji Quick Drawer (if opened)
-            if (_showEmojiGrid)
-              Container(
-                height: 180,
-                color: isDark ? const Color(0xFF181A22) : const Color(0xFFF3F4F6),
-                child: GridView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 8,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                  ),
-                  itemCount: emojiList.length,
-                  itemBuilder: (context, index) {
-                    final em = emojiList[index];
-                    return GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _sendEmojiDirect(em),
-                      child: Center(
-                        child: Text(em, style: const TextStyle(fontSize: 26)),
+                    // Emoji Quick Drawer (if opened)
+                    if (_showEmojiGrid)
+                      Container(
+                        height: 180,
+                        color: isDark
+                            ? const Color(0xFF181A22)
+                            : const Color(0xFFF3F4F6),
+                        child: GridView.builder(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 8,
+                            mainAxisSpacing: 10,
+                            crossAxisSpacing: 10,
+                          ),
+                          itemCount: emojiList.length,
+                          itemBuilder: (context, index) {
+                            final em = emojiList[index];
+                            return GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _sendEmojiDirect(em),
+                              child: Center(
+                                child: Text(em,
+                                    style: const TextStyle(fontSize: 26)),
+                              ),
+                            );
+                          },
+                        ),
                       ),
-                    );
-                  },
+                  ],
                 ),
               ),
-          ],
-        ),
-      ),
-    );
+            );
           },
         );
       },
@@ -2237,14 +2490,10 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
             vertical: 1.5,
           ),
           decoration: BoxDecoration(
-            color: widget.isDark
-                ? const Color(0xFF242526)
-                : Colors.white,
+            color: widget.isDark ? const Color(0xFF242526) : Colors.white,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: widget.isDark
-                  ? Colors.black
-                  : const Color(0xFFE4E6EB),
+              color: widget.isDark ? Colors.black : const Color(0xFFE4E6EB),
               width: 1.5,
             ),
             boxShadow: [
@@ -2310,16 +2559,6 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
       r'^(\u00a9|\u00ae|[\u2000-\u3300]|\ud83c[\ud000-\udfff]|\ud83d[\ud000-\udfff]|\ud83e[\ud000-\udfff])+$',
     );
     return emojiRegex.hasMatch(trimmed) && trimmed.length <= 4;
-  }
-
-  String _getInitials(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return 'U';
-    final parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
-    }
-    return trimmed.substring(0, trimmed.length >= 2 ? 2 : 1).toUpperCase();
   }
 
   String _formatFeedTime(BuildContext context, DateTime? createdAt) {
@@ -2459,14 +2698,16 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                     }
                   }
                   if (isMe) {
-                    final isReplyToSelf = widget.message.replyToSenderName == 'chính mình' ||
-                        widget.message.replyToSenderName == 'yourself' ||
-                        widget.message.replyToSenderName == null ||
-                        widget.message.replyToSenderName == 'You';
+                    final isReplyToSelf =
+                        widget.message.replyToSenderName == 'chính mình' ||
+                            widget.message.replyToSenderName == 'yourself' ||
+                            widget.message.replyToSenderName == null ||
+                            widget.message.replyToSenderName == 'You';
                     if (isReplyToSelf) {
                       return l10n.youRepliedToYourself;
                     } else {
-                      final targetName = (widget.message.replyToSenderName != null &&
+                      final targetName = (widget.message.replyToSenderName !=
+                                  null &&
                               widget.message.replyToSenderName!.isNotEmpty &&
                               widget.message.replyToSenderName != 'chính mình')
                           ? widget.message.replyToSenderName!
@@ -2474,10 +2715,12 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                       return l10n.youRepliedToUser(targetName);
                     }
                   } else {
-                    final isReplyToThemself = widget.message.replyToSenderName == 'chính mình' ||
-                        widget.message.replyToSenderName == 'yourself' ||
-                        widget.message.replyToSenderName == friendName ||
-                        widget.message.replyToSenderName == widget.friend.username;
+                    final isReplyToThemself =
+                        widget.message.replyToSenderName == 'chính mình' ||
+                            widget.message.replyToSenderName == 'yourself' ||
+                            widget.message.replyToSenderName == friendName ||
+                            widget.message.replyToSenderName ==
+                                widget.friend.username;
                     if (isReplyToThemself) {
                       return l10n.userRepliedToThemself(friendName);
                     } else {
@@ -2488,7 +2731,8 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
-                  color: widget.isDark ? Colors.white54 : const Color(0xFF6B7280),
+                  color:
+                      widget.isDark ? Colors.white54 : const Color(0xFF6B7280),
                 ),
               ),
             ],
@@ -2539,9 +2783,10 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
       if (widget.message.postOwnerId == widget.myUid) {
         headerText = l10n.replyingToSelf;
       } else {
-        headerText = l10n.replyingToPost(widget.message.postAuthorName?.isNotEmpty == true
-            ? widget.message.postAuthorName!
-            : friendName);
+        headerText = l10n.replyingToPost(
+            widget.message.postAuthorName?.isNotEmpty == true
+                ? widget.message.postAuthorName!
+                : friendName);
       }
     } else {
       if (widget.message.postOwnerId == widget.myUid) {
@@ -2588,6 +2833,8 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
         padding: const EdgeInsets.only(right: 8),
         child: widget.friend.avatarUrl.isNotEmpty
             ? AvatarWithFrame(
+                accountId: widget.friend.uid,
+                name: widget.friend.name,
                 avatarUrl: widget.friend.avatarUrl,
                 frameId: widget.friend.avatarFrame,
                 size: 28,
@@ -2602,8 +2849,9 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                       : const Color(0xFFE5E7EB),
                 ),
                 child: Center(
-                  child: Text(
-                    _getInitials(widget.friend.name),
+                  child: AvatarInitials(
+                    widget.friend.name,
+                    accountId: widget.friend.uid,
                     style: TextStyle(
                       color: widget.isDark
                           ? Colors.white
@@ -2698,7 +2946,9 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
     // All my messages dynamically synchronize with my active chat bubble theme!
     final effectiveThemeId = widget.isMe
         ? localThemeId
-        : (friendThemeId.isNotEmpty ? friendThemeId : (msgThemeId ?? 'classic'));
+        : (friendThemeId.isNotEmpty
+            ? friendThemeId
+            : (msgThemeId ?? 'classic'));
     final currentTheme = ChatBubbleTheme.getTheme(effectiveThemeId);
 
     Widget content;
@@ -2788,21 +3038,25 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                       child: Builder(
                         builder: (context) {
                           final authUser = context.read<AuthController>().user;
-                          final profileUser = context.read<ProfileController>().user;
+                          final profileUser =
+                              context.read<ProfileController>().user;
                           final myUid = authUser?.uid ?? '';
-                          final myName = (profileUser?.name.trim().isNotEmpty == true)
+                          final myName = (profileUser?.name.trim().isNotEmpty ==
+                                  true)
                               ? profileUser!.name.trim()
                               : (profileUser?.username.trim().isNotEmpty == true
                                   ? profileUser!.username.trim()
-                                  : (authUser?.displayName?.trim().isNotEmpty == true
+                                  : (authUser?.displayName?.trim().isNotEmpty ==
+                                          true
                                       ? authUser!.displayName!.trim()
                                       : 'Bạn'));
                           final myAvatar = profileUser?.avatarUrl ?? '';
                           final myFrame = profileUser?.avatarFrame ?? 'plain';
 
-                          final friendName = widget.friend.name.trim().isNotEmpty
-                              ? widget.friend.name.trim()
-                              : widget.friend.username.trim();
+                          final friendName =
+                              widget.friend.name.trim().isNotEmpty
+                                  ? widget.friend.name.trim()
+                                  : widget.friend.username.trim();
                           final friendAvatar = widget.friend.avatarUrl;
                           final friendFrame = widget.friend.avatarFrame;
 
@@ -2811,10 +3065,15 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                           String displayAuthorFrame;
 
                           if (widget.message.postAuthorName != null &&
-                              widget.message.postAuthorName!.trim().isNotEmpty) {
-                            displayAuthorName = widget.message.postAuthorName!.trim();
-                            displayAuthorAvatar = widget.message.postAuthorAvatar ?? '';
-                            displayAuthorFrame = widget.message.postAuthorFrame ?? 'plain';
+                              widget.message.postAuthorName!
+                                  .trim()
+                                  .isNotEmpty) {
+                            displayAuthorName =
+                                widget.message.postAuthorName!.trim();
+                            displayAuthorAvatar =
+                                widget.message.postAuthorAvatar ?? '';
+                            displayAuthorFrame =
+                                widget.message.postAuthorFrame ?? 'plain';
                           } else if (widget.message.postOwnerId != null &&
                               widget.message.postOwnerId!.isNotEmpty) {
                             if (widget.message.postOwnerId == myUid) {
@@ -2842,6 +3101,8 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                             children: [
                               if (displayAuthorAvatar.isNotEmpty)
                                 AvatarWithFrame(
+                                  accountId: widget.message.postOwnerId,
+                                  name: displayAuthorName,
                                   avatarUrl: displayAuthorAvatar,
                                   frameId: displayAuthorFrame,
                                   size: 24,
@@ -2855,8 +3116,9 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                                     color: Color(0xFF374151),
                                   ),
                                   child: Center(
-                                    child: Text(
-                                      _getInitials(displayAuthorName),
+                                    child: AvatarInitials(
+                                      displayAuthorName,
+                                      accountId: widget.message.postOwnerId,
                                       style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 9.5,
@@ -2876,7 +3138,8 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
                                     shadows: [
-                                      Shadow(color: Colors.black54, blurRadius: 4),
+                                      Shadow(
+                                          color: Colors.black54, blurRadius: 4),
                                     ],
                                   ),
                                 ),
@@ -2889,7 +3152,8 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                                     fontSize: 11,
                                     fontWeight: FontWeight.w500,
                                     shadows: const [
-                                      Shadow(color: Colors.black54, blurRadius: 4),
+                                      Shadow(
+                                          color: Colors.black54, blurRadius: 4),
                                     ],
                                   ),
                                 ),
@@ -2997,8 +3261,8 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                                 widget.message.text,
                                 style: TextStyle(
                                   color: widget.isDark
-                                  ? Colors.white
-                                  : const Color(0xFF050505),
+                                      ? Colors.white
+                                      : const Color(0xFF050505),
                                   fontSize: 15,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -3176,8 +3440,7 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
         ),
         child: Stack(
           clipBehavior: Clip.none,
-          alignment:
-              widget.isMe ? Alignment.centerRight : Alignment.centerLeft,
+          alignment: widget.isMe ? Alignment.centerRight : Alignment.centerLeft,
           children: [
             // Reply icon reveal animation (left for friend, right for me)
             if (absOffset > 0)
@@ -3228,11 +3491,13 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
     // Only show status when:
     // 1. User manually tapped bubble (_showDetails == true)
     // 2. OR it is the last message in a cluster (isLastInGroup == true)
-    final shouldShow = _showDetails || widget.isLastInGroup || widget.isLatestMyMessage;
+    final shouldShow =
+        _showDetails || widget.isLastInGroup || widget.isLatestMyMessage;
     if (!shouldShow) return const SizedBox.shrink();
 
     if (!widget.isMe) {
-      if (!_showDetails && !widget.isLastInGroup) return const SizedBox.shrink();
+      if (!_showDetails && !widget.isLastInGroup)
+        return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.only(left: 36, top: 4),
         child: Text(
@@ -3289,8 +3554,9 @@ class _ChatMessageBubbleState extends State<_ChatMessageBubble>
                         : const Color(0xFFD1D5DB),
                   ),
                   child: Center(
-                    child: Text(
-                      _getInitials(widget.friend.name),
+                    child: AvatarInitials(
+                      widget.friend.name,
+                      accountId: widget.friend.uid,
                       style: const TextStyle(
                         fontSize: 8,
                         fontWeight: FontWeight.w800,

@@ -34,36 +34,50 @@ class AppColors {
   static const Color darkTextPrimary = Colors.white;
   static const Color darkTextSecondary = Color(0xFFA3A6B2);
 
+  static const Color darkSelectedSurface = darkBorder;
+
   static bool isDark(BuildContext context) {
     return Theme.of(context).brightness == Brightness.dark;
   }
 
   static Color background(BuildContext context) {
-    return isDark(context) ? darkBackground : lightBackground;
+    return isDark(context)
+        ? Theme.of(context).scaffoldBackgroundColor
+        : lightBackground;
   }
 
   static Color card(BuildContext context) {
-    return isDark(context) ? darkCard : lightCard;
+    return isDark(context) ? Theme.of(context).colorScheme.surface : lightCard;
   }
 
   static Color surface(BuildContext context) {
-    return isDark(context) ? darkSurface : lightSurface;
+    return isDark(context)
+        ? Theme.of(context).colorScheme.surfaceContainer
+        : lightSurface;
   }
 
   static Color border(BuildContext context) {
-    return isDark(context) ? darkBorder : lightBorder;
+    return isDark(context)
+        ? Theme.of(context).colorScheme.outline
+        : lightBorder;
   }
 
   static Color innerBorder(BuildContext context) {
-    return isDark(context) ? darkInnerBorder : lightInnerBorder;
+    return isDark(context)
+        ? Theme.of(context).colorScheme.outlineVariant
+        : lightInnerBorder;
   }
 
   static Color textPrimary(BuildContext context) {
-    return isDark(context) ? darkTextPrimary : lightTextPrimary;
+    return isDark(context)
+        ? Theme.of(context).colorScheme.onSurface
+        : lightTextPrimary;
   }
 
   static Color textSecondary(BuildContext context) {
-    return isDark(context) ? darkTextSecondary : lightTextSecondary;
+    return isDark(context)
+        ? Theme.of(context).colorScheme.onSurfaceVariant
+        : lightTextSecondary;
   }
 
   static Color subtleOverlay(BuildContext context) {

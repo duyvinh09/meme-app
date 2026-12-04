@@ -99,19 +99,11 @@ class TypingAvatarsStack extends StatelessWidget {
     required this.isDark,
   });
 
-  String _getInitials(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return 'U';
-    final parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
-    }
-    return trimmed.substring(0, trimmed.length >= 2 ? 2 : 1).toUpperCase();
-  }
-
   Widget _buildSingleAvatar(UserModel user, double avatarSize) {
     if (user.avatarUrl.isNotEmpty) {
       return AvatarWithFrame(
+        accountId: user.uid,
+        name: user.name,
         avatarUrl: user.avatarUrl,
         frameId: user.avatarFrame,
         size: avatarSize,
@@ -125,8 +117,9 @@ class TypingAvatarsStack extends StatelessWidget {
         color: isDark ? const Color(0xFF374151) : const Color(0xFFE5E7EB),
       ),
       child: Center(
-        child: Text(
-          _getInitials(user.name),
+        child: AvatarInitials(
+          user.name,
+          accountId: user.uid,
           style: TextStyle(
             color: isDark ? Colors.white : const Color(0xFF111827),
             fontSize: avatarSize * 0.40,
@@ -137,7 +130,8 @@ class TypingAvatarsStack extends StatelessWidget {
     );
   }
 
-  Widget _buildAvatarWithBorder({required Widget child, required double avatarSize}) {
+  Widget _buildAvatarWithBorder(
+      {required Widget child, required double avatarSize}) {
     final borderColor = isDark ? const Color(0xFF18181B) : Colors.white;
     return Container(
       width: avatarSize,
@@ -191,7 +185,9 @@ class TypingAvatarsStack extends StatelessWidget {
                   height: size,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: isDark ? const Color(0xFF4B5563) : const Color(0xFF9CA3AF),
+                    color: isDark
+                        ? const Color(0xFF4B5563)
+                        : const Color(0xFF9CA3AF),
                   ),
                   child: Center(
                     child: Text(

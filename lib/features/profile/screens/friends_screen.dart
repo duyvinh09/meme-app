@@ -35,6 +35,40 @@ class _FriendsScreenState extends State<FriendsScreen> {
   static const int _pageSize = 25;
   int _displayedCount = _pageSize;
   int _totalFilteredCount = 0;
+  String? _streamUid;
+  UserRepository? _streamRepository;
+  Stream<List<Map<String, dynamic>>>? _friendsStream;
+  Stream<List<Map<String, dynamic>>>? _receivedRequestsStream;
+  Stream<List<Map<String, dynamic>>>? _sentRequestsStream;
+  final _closeFriendOverrides = <String, bool>{};
+  final _closeFriendWrites = <String>{};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final uid = context.watch<AuthController>().user?.uid;
+    final repo = context.watch<UserRepository>();
+    if (uid == _streamUid && identical(repo, _streamRepository)) return;
+    _streamUid = uid;
+    _streamRepository = repo;
+    _friendsStream = uid == null ? null : repo.streamFriends(uid);
+    _receivedRequestsStream =
+        uid == null ? null : repo.streamFriendRequests(uid);
+    _sentRequestsStream =
+        uid == null ? null : repo.streamSentFriendRequests(uid);
+    _closeFriendOverrides.clear();
+    _closeFriendWrites.clear();
+  }
+
+  bool _isCloseFriend(Map<String, dynamic> friend) {
+    final uid = (friend['uid'] ?? '').toString();
+    final confirmed = friend['isCloseFriend'] == true;
+    final override = _closeFriendOverrides[uid];
+    if (override == confirmed && !_closeFriendWrites.contains(uid)) {
+      _closeFriendOverrides.remove(uid);
+    }
+    return override ?? confirmed;
+  }
 
   static String _removeVietnameseDiacritics(String str) {
     const withDia =
@@ -105,16 +139,27 @@ class _FriendsScreenState extends State<FriendsScreen> {
     required bool currentStatus,
     required String friendName,
   }) async {
+    final repo = context.read<UserRepository>();
+    if (friendUid.isEmpty || _closeFriendWrites.contains(friendUid)) return;
     HapticFeedback.selectionClick();
-    final newStatus = !currentStatus;
-
-    await context.read<UserRepository>().toggleCloseFriend(
-          myUid: myUid,
-          friendUid: friendUid,
-          isCloseFriend: newStatus,
-        );
-
-    if (mounted) {
+    final previousOverride = _closeFriendOverrides[friendUid];
+    final newStatus = !(previousOverride ?? currentStatus);
+    setState(() {
+      _closeFriendWrites.add(friendUid);
+      _closeFriendOverrides[friendUid] = newStatus;
+    });
+    try {
+      await repo.toggleCloseFriend(
+        myUid: myUid,
+        friendUid: friendUid,
+        isCloseFriend: newStatus,
+      );
+      if (!mounted ||
+          _streamUid != myUid ||
+          !identical(_streamRepository, repo)) {
+        return;
+      }
+      setState(() => _closeFriendWrites.remove(friendUid));
       AppToast.show(
         context,
         newStatus
@@ -122,6 +167,22 @@ class _FriendsScreenState extends State<FriendsScreen> {
             : context.l10n.removedFromCloseFriends(friendName),
         icon: newStatus ? Icons.star_rounded : Icons.star_outline_rounded,
       );
+    } catch (_) {
+      if (!mounted ||
+          _streamUid != myUid ||
+          !identical(_streamRepository, repo)) {
+        return;
+      }
+      setState(() {
+        _closeFriendWrites.remove(friendUid);
+        if (previousOverride == null) {
+          _closeFriendOverrides.remove(friendUid);
+        } else {
+          _closeFriendOverrides[friendUid] = previousOverride;
+        }
+      });
+      AppToast.show(context, context.l10n.closeFriendUpdateFailed,
+          isError: true);
     }
   }
 
@@ -270,6 +331,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
               Row(
                 children: [
                   AvatarWithFrame(
+                    accountId: friendUid,
+                    name: friendName,
                     avatarUrl: avatarUrl,
                     frameId: avatarFrame,
                     size: 46,
@@ -588,6 +651,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
                                 child: Row(
                                   children: [
                                     AvatarWithFrame(
+                                      accountId: toUid,
+                                      name: name,
                                       avatarUrl: avatarUrl,
                                       frameId: avatarFrame,
                                       size: 42,
@@ -873,18 +938,18 @@ class _FriendsScreenState extends State<FriendsScreen> {
         onTap: () => FocusScope.of(context).unfocus(),
         child: SafeArea(
           child: StreamBuilder<List<Map<String, dynamic>>>(
-            stream: repo.streamFriends(uid),
+            stream: _friendsStream,
             builder: (context, friendsSnapshot) {
               final allFriends = friendsSnapshot.data ?? [];
 
               return StreamBuilder<List<Map<String, dynamic>>>(
-                stream: repo.streamFriendRequests(uid),
+                stream: _receivedRequestsStream,
                 builder: (context, receivedSnapshot) {
                   final receivedRequests = receivedSnapshot.data ?? [];
                   final pendingCount = receivedRequests.length;
 
                   return StreamBuilder<List<Map<String, dynamic>>>(
-                    stream: repo.streamSentFriendRequests(uid),
+                    stream: _sentRequestsStream,
                     builder: (context, sentSnapshot) {
                       final sentRequests = sentSnapshot.data ?? [];
 
@@ -919,7 +984,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         }
 
                         if (_activeTab == 'close') {
-                          return item['isCloseFriend'] == true;
+                          return _isCloseFriend(item);
                         }
 
                         return true;
@@ -969,9 +1034,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         screenTitle =
                             '${context.l10n.friendRequests} ($pendingCount)';
                       } else if (_activeTab == 'close') {
-                        final closeCount = allFriends
-                            .where((f) => f['isCloseFriend'] == true)
-                            .length;
+                        final closeCount =
+                            allFriends.where(_isCloseFriend).length;
                         screenTitle =
                             '${context.l10n.friendsTabClose} ($closeCount)';
                       } else {
@@ -1397,8 +1461,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                                                             'plain')
                                                         .toString();
                                                 final isCloseFriend =
-                                                    item['isCloseFriend'] ==
-                                                        true;
+                                                    _isCloseFriend(item);
                                                 final isOnline =
                                                     myShowActiveStatus &&
                                                         item['isOnline'] ==
@@ -1427,14 +1490,21 @@ class _FriendsScreenState extends State<FriendsScreen> {
                                                               item),
                                                     },
                                                   ),
-                                                  onToggleClose: () =>
-                                                      _toggleCloseFriend(
-                                                    myUid: uid,
-                                                    friendUid: friendUid,
-                                                    currentStatus:
-                                                        isCloseFriend,
-                                                    friendName: friendName,
-                                                  ),
+                                                  onToggleClose:
+                                                      _closeFriendWrites
+                                                              .contains(
+                                                                  friendUid)
+                                                          ? null
+                                                          : () =>
+                                                              _toggleCloseFriend(
+                                                                myUid: uid,
+                                                                friendUid:
+                                                                    friendUid,
+                                                                currentStatus:
+                                                                    isCloseFriend,
+                                                                friendName:
+                                                                    friendName,
+                                                              ),
                                                   onOpenOptions: () =>
                                                       _showFriendOptionsModal(
                                                     context: context,
@@ -1735,6 +1805,8 @@ class _ReceivedRequestItemCardState extends State<_ReceivedRequestItemCard> {
           Row(
             children: [
               AvatarWithFrame(
+                accountId: (item['fromUid'] ?? '').toString(),
+                name: name,
                 avatarUrl: avatarUrl,
                 frameId: avatarFrame,
                 size: 46,
@@ -1848,7 +1920,7 @@ class _FriendCardItem extends StatelessWidget {
   final bool isCloseFriend;
   final bool isOnline;
   final VoidCallback onOpenChat;
-  final VoidCallback onToggleClose;
+  final VoidCallback? onToggleClose;
   final VoidCallback onOpenOptions;
 
   const _FriendCardItem({
@@ -1886,11 +1958,13 @@ class _FriendCardItem extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Avatar with Frame & Conditional Online Status
+          // Avatar frame and status badges.
           Stack(
             clipBehavior: Clip.none,
             children: [
               AvatarWithFrame(
+                accountId: friendUid,
+                name: friendName,
                 avatarUrl: avatarUrl,
                 frameId: avatarFrame,
                 size: 48,
@@ -1898,7 +1972,8 @@ class _FriendCardItem extends StatelessWidget {
               if (isOnline)
                 Positioned(
                   bottom: 0,
-                  right: 0,
+                  right: isCloseFriend ? null : 0,
+                  left: isCloseFriend ? 0 : null,
                   child: Container(
                     width: 13,
                     height: 13,
@@ -1922,12 +1997,42 @@ class _FriendCardItem extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (isCloseFriend)
+                Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: IgnorePointer(
+                    child: Semantics(
+                      label: context.l10n.closeFriendBadge,
+                      child: Container(
+                        width: 15,
+                        height: 15,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isDark
+                              ? const Color(0xFF2A2210)
+                              : const Color(0xFFFEF3C7),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF1B1E2B)
+                                : AppColors.card(context),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.star_rounded,
+                          size: 11,
+                          color: Color(0xFFF59E0B),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
 
           const SizedBox(width: 14),
 
-          // Friend Name & Tag / Close Friend Badge
+          // Friend name and username.
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1945,78 +2050,17 @@ class _FriendCardItem extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 3),
-                Row(
-                  children: [
-                    if (friendUsername.isNotEmpty)
-                      Flexible(
-                        child: Text(
-                          '@$friendUsername',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: textSecondary.withValues(alpha: 0.8),
-                          ),
-                        ),
-                      )
-                    else
-                      Flexible(
-                        child: Text(
-                          displayHandle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: textSecondary.withValues(alpha: 0.75),
-                          ),
-                        ),
-                      ),
-                    if (isCloseFriend) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0xFF2A2210)
-                              : const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: const Color(0xFFF59E0B).withValues(
-                              alpha: isDark ? 0.35 : 0.50,
-                            ),
-                            width: 0.8,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.star_rounded,
-                              size: 11,
-                              color: Color(0xFFF59E0B),
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              context.l10n.closeFriendBadge,
-                              style: TextStyle(
-                                color: isDark
-                                    ? const Color(0xFFFDE68A)
-                                    : const Color(0xFF92400E),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                height: 1.0,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
+                Text(
+                  displayHandle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: textSecondary.withValues(
+                      alpha: friendUsername.isNotEmpty ? 0.8 : 0.75,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -2040,6 +2084,9 @@ class _FriendCardItem extends StatelessWidget {
           // Star Toggle Button
           IconButton(
             onPressed: onToggleClose,
+            tooltip: isCloseFriend
+                ? context.l10n.removeFromCloseFriends
+                : context.l10n.addToCloseFriends,
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
             padding: const EdgeInsets.all(5),

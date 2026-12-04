@@ -873,14 +873,16 @@ class _BudgetChartCardState extends State<_BudgetChartCard>
                               top: Radius.circular(6),
                             ),
                             color: barColor,
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                barColor.withValues(alpha: 0.92),
-                                barColor.withValues(alpha: 0.42),
-                              ],
-                            ),
+                            gradient: AppColors.isDark(context)
+                                ? null
+                                : LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      barColor.withValues(alpha: 0.92),
+                                      barColor.withValues(alpha: 0.42),
+                                    ],
+                                  ),
                           ),
                         ],
                         showingTooltipIndicators:

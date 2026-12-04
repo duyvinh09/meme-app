@@ -8,10 +8,43 @@ service cloud.firestore {
       return request.auth != null;
     }
     
-    // 2. Cho phép mọi người dùng ĐÃ ĐĂNG NHẬP được đọc & ghi tất cả các collection/tài liệu
-    // (Bỏ qua giới hạn hết hạn 30 ngày mặc định của Firebase)
-    match /{document=**} {
+    // Preserve existing access outside the top-level profiles and username index.
+    match /{collection}/{doc}/{rest=**} {
+      allow read, write: if isAuthenticated() && !(collection in ['users','usernameClaims']);
+    }
+    match /users/{uid}/{collection}/{doc}/{rest=**} {
       allow read, write: if isAuthenticated();
+    }
+    function validClaim(uid) {
+      let name = request.resource.data.username;
+      return request.auth.uid == uid && name is string
+        && name.matches('^[a-z0-9._]{3,20}$')
+        && getAfter(/databases/$(database)/documents/usernameClaims/$('u_' + name)).data.uid == uid
+        && exists(/databases/$(database)/documents/usernameClaims/ready);
+    }
+    match /users/{uid} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && validClaim(uid);
+      allow update: if isAuthenticated() && request.auth.uid == uid && (
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['username','isDeleted'])
+        || validClaim(uid)
+        || (request.resource.data.isDeleted == true
+            && request.resource.data.username == 'deleted_user'));
+      allow delete: if isAuthenticated() && request.auth.uid == uid;
+    }
+    match /usernameClaims/ready {
+      allow get: if true;
+    }
+    match /usernameClaims/{key} {
+      allow get: if isAuthenticated();
+      allow create: if isAuthenticated() && key.matches('^u_[a-z0-9._]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && exists(/databases/$(database)/documents/usernameClaims/ready)
+        && key == 'u_' + getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username;
+      allow delete: if isAuthenticated() && key.matches('^u_.*')
+        && resource.data.uid == request.auth.uid
+        && key != 'u_' + getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username;
     }
     
     // 3. Quy tắc riêng cho Collection Group 'transactions'

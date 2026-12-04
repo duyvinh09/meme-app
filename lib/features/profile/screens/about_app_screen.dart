@@ -111,13 +111,16 @@ class _ThankYouCard extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [
-              colors.primary.withValues(alpha: 0.14),
-              AppColors.primaryPink.withValues(alpha: 0.08),
-            ]),
+        color: AppColors.isDark(context) ? colors.surface : null,
+        gradient: AppColors.isDark(context)
+            ? null
+            : LinearGradient(
+                begin: AlignmentDirectional.topStart,
+                end: AlignmentDirectional.bottomEnd,
+                colors: [
+                    colors.primary.withValues(alpha: 0.14),
+                    AppColors.primaryPink.withValues(alpha: 0.08),
+                  ]),
         border: Border.all(color: colors.primary.withValues(alpha: 0.18)),
       ),
       child: Padding(

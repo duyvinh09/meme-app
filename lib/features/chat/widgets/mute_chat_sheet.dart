@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/notification_service.dart';
 import '../../../core/utils/app_toast.dart';
 import '../../../data/repositories/chat_repository.dart';
 
@@ -54,13 +55,12 @@ class _MuteChatBottomSheet extends StatelessWidget {
   ) async {
     final chatRepo = context.read<ChatRepository>();
     final isEn = Localizations.localeOf(context).languageCode == 'en';
-    Navigator.pop(context, true);
-
-    await chatRepo.muteChat(
-      chatId: chatId,
-      uid: myUid,
-      duration: duration,
-    );
+    try {
+      await chatRepo.muteChat(chatId: chatId, uid: myUid, duration: duration);
+    } on Exception {
+      if (context.mounted) _showSaveError(context, isEn);
+      return;
+    }
 
     if (!context.mounted) return;
 
@@ -77,25 +77,45 @@ class _MuteChatBottomSheet extends StatelessWidget {
       toastMsg,
       icon: Icons.notifications_off_rounded,
     );
+    Navigator.pop(context, true);
   }
 
   Future<void> _handleUnmute(BuildContext context) async {
     final chatRepo = context.read<ChatRepository>();
     final isEn = Localizations.localeOf(context).languageCode == 'en';
-    Navigator.pop(context, false);
-
-    await chatRepo.unmuteChat(
-      chatId: chatId,
-      uid: myUid,
-    );
+    try {
+      await chatRepo.unmuteChat(chatId: chatId, uid: myUid);
+    } on Exception {
+      if (context.mounted) _showSaveError(context, isEn);
+      return;
+    }
+    if (!context.mounted) return;
+    final allowed = isGroup ||
+        await NotificationService.instance.directMessageNotificationsAllowed();
 
     if (!context.mounted) return;
 
     AppToast.show(
       context,
-      isEn ? 'Unmuted notifications' : 'Đã bật lại thông báo',
-      icon: Icons.notifications_active_rounded,
+      allowed
+          ? (isEn ? 'Unmuted notifications' : 'Đã bật lại thông báo')
+          : (isEn
+              ? 'Chat unmuted. Allow MeMe chat notifications in system settings.'
+              : 'Đã bỏ tắt tiếng. Hãy cho phép thông báo tin nhắn MeMe trong cài đặt hệ thống.'),
+      icon: allowed
+          ? Icons.notifications_active_rounded
+          : Icons.notifications_off_rounded,
     );
+    Navigator.pop(context, false);
+  }
+
+  void _showSaveError(BuildContext context, bool isEn) {
+    AppToast.show(
+        context,
+        isEn
+            ? 'Could not update notifications.'
+            : 'Không thể cập nhật thông báo.',
+        isError: true);
   }
 
   @override
@@ -104,7 +124,7 @@ class _MuteChatBottomSheet extends StatelessWidget {
     final isEn = Localizations.localeOf(context).languageCode == 'en';
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
-    final sheetBg = isDark ? const Color(0xFF1E212B) : Colors.white;
+    final sheetBg = isDark ? AppColors.darkCard : Colors.white;
     final dividerColor = isDark
         ? Colors.white.withValues(alpha: 0.08)
         : Colors.black.withValues(alpha: 0.07);

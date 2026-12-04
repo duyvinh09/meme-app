@@ -107,12 +107,13 @@ class ChatRepository {
         chatRef,
         {
           'lastMessage': text,
+          'lastMessageId': messageId,
           'lastSenderId': senderId,
           'lastType': type,
           'lastPostId': postId,
           'lastPostImageUrl': postImageUrl,
           'lastReactionEmoji': reactionEmoji,
-          'updatedAt': Timestamp.fromDate(now),
+          'updatedAt': FieldValue.serverTimestamp(),
           'participants': [senderId, receiverId],
           'unreadBy': [receiverId],
           'lastMessageIsRead': false,
@@ -121,36 +122,6 @@ class ChatRepository {
       );
 
       await batch.commit();
-
-      // Trigger FCM Push notification directly
-      unawaited(() async {
-        try {
-          // Check if receiver muted this chat
-          final chatDoc = await _firestore.collection('chats').doc(chatId).get();
-          final chatData = chatDoc.data();
-          if (chatData != null && isChatMuted(chatData, receiverId)) {
-            return;
-          }
-
-          final senderDoc =
-              await _firestore.collection('users').doc(senderId).get();
-          final senderData = senderDoc.data();
-          final senderName =
-              senderData?['name'] ?? senderData?['username'] ?? 'Bạn bè';
-          final senderAvatar = senderData?['avatarUrl']?.toString();
-
-          await FcmPushService.instance.sendChatMessageNotification(
-            senderId: senderId,
-            receiverId: receiverId,
-            senderName: senderName,
-            senderAvatar: senderAvatar,
-            messageText: text,
-            type: type,
-            reactionEmoji: reactionEmoji,
-          );
-        } catch (_) {}
-      }());
-
       return true;
     } catch (_) {
       return false;
@@ -397,7 +368,6 @@ class ChatRepository {
     } catch (_) {}
   }
 
-
   /// Mark all received messages in a chat as read
   Future<void> markMessagesAsRead(String chatId, String myUid) async {
     try {
@@ -427,6 +397,7 @@ class ChatRepository {
       if (hasUpdates) {
         await batch.commit();
       }
+
     } catch (_) {}
   }
 
@@ -857,8 +828,10 @@ class ChatRepository {
     String? postImageUrl,
     String? postCaption,
     DateTime? postCreatedAt,
+
     /// Metadata for Nearby Place Suggestions: category of the expense
     String? transactionCategory,
+
     /// Metadata for Nearby Place Suggestions: amount of the expense
     double? transactionAmount,
   }) async {
@@ -877,7 +850,6 @@ class ChatRepository {
       final targetMembers = rawParticipants
           .where((id) => id != actorUid)
           .toList();
-
       final message = ChatMessageModel(
         id: messageId,
         senderId: actorUid ?? 'system',
@@ -894,7 +866,6 @@ class ChatRepository {
         transactionCategory: transactionCategory,
         transactionAmount: transactionAmount,
       );
-
       final batch = _firestore.batch();
       final messageRef = _firestore
           .collection('chats')
@@ -1232,17 +1203,16 @@ class ChatRepository {
       }
 
       await chatRef.update(updateData);
-    } catch (e) {
-      try {
-        final chatRef = _firestore.collection('chats').doc(chatId);
-        final untilDate = duration != null ? DateTime.now().add(duration) : null;
-        await chatRef.set({
-          'mutedBy': FieldValue.arrayUnion([uid]),
-          'mutedUntil': {
-            uid: untilDate != null ? Timestamp.fromDate(untilDate) : null,
-          },
-        }, SetOptions(merge: true));
-      } catch (_) {}
+    } on FirebaseException catch (error) {
+      if (error.code != 'not-found') rethrow;
+      final chatRef = _firestore.collection('chats').doc(chatId);
+      final untilDate = duration != null ? DateTime.now().add(duration) : null;
+      await chatRef.set({
+        'mutedBy': FieldValue.arrayUnion([uid]),
+        'mutedUntil': {
+          uid: untilDate != null ? Timestamp.fromDate(untilDate) : null,
+        },
+      }, SetOptions(merge: true));
     }
   }
 
@@ -1257,16 +1227,8 @@ class ChatRepository {
         'mutedBy': FieldValue.arrayRemove([uid]),
         'mutedUntil.$uid': FieldValue.delete(),
       });
-    } catch (e) {
-      try {
-        final chatRef = _firestore.collection('chats').doc(chatId);
-        await chatRef.set({
-          'mutedBy': FieldValue.arrayRemove([uid]),
-          'mutedUntil': {
-            uid: FieldValue.delete(),
-          },
-        }, SetOptions(merge: true));
-      } catch (_) {}
+    } on FirebaseException catch (error) {
+      if (error.code != 'not-found') rethrow;
     }
   }
 

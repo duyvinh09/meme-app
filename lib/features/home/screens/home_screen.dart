@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import 'package:provider/provider.dart';
@@ -10,8 +11,6 @@ import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_text_styles.dart';
 import '../../../core/extensions/localization_extension.dart';
 import '../../../core/routes/route_names.dart';
-import '../../../core/utils/currency_formatter.dart';
-import '../../../core/widgets/meme_logo.dart';
 import '../../../data/models/transaction_model.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../budget/controllers/budget_controller.dart';
@@ -21,6 +20,7 @@ import '../controllers/home_controller.dart';
 import '../services/daily_moment_service.dart';
 import '../widgets/balance_card.dart';
 import '../widgets/calendar_section.dart';
+import '../widgets/home_header_backdrop.dart';
 import '../widgets/recent_transaction_card.dart';
 import '../widgets/shake_photo_memory_tray.dart';
 import '../widgets/streak_card.dart';
@@ -46,6 +46,28 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  static const double _headerHeight = 64;
+  final _scroll = ScrollController();
+  final _greetingKey = GlobalKey();
+  final _inHeader = ValueNotifier(false);
+
+  double? _greetingThreshold;
+
+  void _measureGreeting() {
+    final box = _greetingKey.currentContext?.findRenderObject();
+    if (!_scroll.hasClients || box is! RenderBox || !box.hasSize) return;
+    final top = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset;
+    _greetingThreshold = top - _headerHeight;
+    _syncGreeting();
+  }
+
+  void _syncGreeting() {
+    final threshold = _greetingThreshold;
+    if (threshold != null && _scroll.hasClients) {
+      _inHeader.value = _scroll.offset >= threshold;
+    }
+  }
+
   bool loaded = false;
   Timer? _timeUpdateTimer;
   static const int _pageSize = 7;
@@ -55,6 +77,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_syncGreeting);
     WidgetsBinding.instance.addObserver(this);
     // Tự động cập nhật greeting theo thời gian thực mỗi phút
     _timeUpdateTimer = Timer.periodic(const Duration(minutes: 1), (_) {
@@ -78,6 +101,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _timeUpdateTimer?.cancel();
+    _scroll.dispose();
+    _inHeader.dispose();
     super.dispose();
   }
 
@@ -93,88 +118,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
       loaded = true;
     }
-  }
-
-  bool _isSameDate(DateTime a, DateTime b) {
-    return a.year == b.year && a.month == b.month && a.day == b.day;
-  }
-
-  Widget _buildTodaySummary({
-    required HomeController home,
-    required String currency,
-  }) {
-    final now = DateTime.now();
-
-    final todayTransactions = home.transactions
-        .where((tx) => _isSameDate(tx.createdAt, now))
-        .toList();
-
-    if (todayTransactions.isEmpty) {
-      return Text(
-        context.l10n.noTransactionsToday,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: AppTextStyles.caption(context).copyWith(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          height: 1.35,
-        ),
-      );
-    }
-
-    final todayIncome = todayTransactions
-        .where((tx) => tx.isPersonalIncome)
-        .fold<double>(0, (sum, tx) => sum + tx.amount);
-
-    final todayExpense = todayTransactions
-        .where((tx) => tx.isPersonalExpense)
-        .fold<double>(0, (sum, tx) => sum + tx.amount);
-
-    String money(double value) {
-      return AppCurrencyFormatter.formatFromVnd(
-        amountVnd: value,
-        currency: currency,
-      );
-    }
-
-    final chips = <Widget>[];
-
-    if (todayIncome > 0) {
-      chips.add(
-        _SummaryChip(
-          icon: Icons.south_west_rounded,
-          text: context.l10n.receivedToday(money(todayIncome)),
-          accentColor: AppColors.income,
-        ),
-      );
-    }
-
-    if (todayExpense > 0) {
-      chips.add(
-        _SummaryChip(
-          icon: Icons.north_east_rounded,
-          text: context.l10n.spentToday(money(todayExpense)),
-          accentColor: AppColors.expense,
-        ),
-      );
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: chips.map((chip) {
-            return ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: constraints.maxWidth,
-              ),
-              child: chip,
-            );
-          }).toList(),
-        );
-      },
-    );
   }
 
   String _getFilterLabel(RecentTxSortFilter filter, String lang) {
@@ -196,7 +139,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildPaginationControls({
     required int currentPage,
     required int totalPages,
-    required int totalItems,
     required String languageCode,
   }) {
     final isDark = AppColors.isDark(context);
@@ -220,6 +162,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 4),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -331,8 +274,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           const SizedBox(height: 6),
           Text(
             isVi
-                ? 'Trang $currentPage / $totalPages ($totalItems giao dịch)'
-                : 'Page $currentPage of $totalPages ($totalItems transactions)',
+                ? 'Trang $currentPage / $totalPages'
+                : 'Page $currentPage of $totalPages',
+            textAlign: TextAlign.center,
             style: AppTextStyles.caption(context).copyWith(
               fontSize: 11.5,
               fontWeight: FontWeight.w500,
@@ -457,7 +401,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final profileController = context.watch<ProfileController>();
     final budgetController = context.watch<BudgetController>();
 
-    final currency = profileController.currency;
     final localeLang = Localizations.localeOf(context).languageCode;
     final languageCode = profileController.languageCode.isNotEmpty
         ? profileController.languageCode
@@ -520,294 +463,282 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final displayedTransactions =
         filteredRecent.skip(startIndex).take(_pageSize).toList();
 
+    final greeting = '${momentData.greetingIcon}  ${momentData.greetingText}';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _measureGreeting();
+    });
+    final background = isDark ? const Color(0xFF0D1829) : Colors.white;
+    final headerTint = isDark ? const Color(0xFF17334F) : background;
     return Scaffold(
-      backgroundColor: AppColors.background(context),
+      backgroundColor: background,
       body: home.isLoading
           ? const Center(
               child: CircularProgressIndicator(),
             )
-          : SingleChildScrollView(
-              clipBehavior: Clip.none,
-              physics: const AlwaysScrollableScrollPhysics(),
+          : SafeArea(
               child: Stack(
-                clipBehavior: Clip.none,
+                fit: StackFit.expand,
                 children: [
-                  // Top sky-blue gradient header that scrolls along with content (extends upwards for overscroll)
-                  Positioned(
-                    top: -1000,
-                    left: 0,
-                    right: 0,
-                    height: 1380,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: isDark
-                              ? const [0.0, 0.724, 0.833, 0.930, 1.0]
-                              : const [0.0, 0.724, 0.820, 0.915, 1.0],
-                          colors: isDark
-                              ? [
-                                  const Color(0xFF102844),
-                                  const Color(0xFF102844),
-                                  const Color(0xFF0D1E33),
-                                  const Color(0xFF0A1424),
-                                  AppColors.darkBackground,
-                                ]
-                              : [
-                                  const Color(0xFFBFE0FD),
-                                  const Color(0xFFBFE0FD),
-                                  const Color(0xFFDAEDFE),
-                                  const Color(0xFFF2F8FE),
-                                  AppColors.lightBackground,
+                  SingleChildScrollView(
+                    controller: _scroll,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: Stack(
+                      // Let the extended gradient paint into the viewport during overscroll.
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned(
+                          top: -1000,
+                          left: 0,
+                          right: 0,
+                          height: 1380,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                stops: isDark
+                                    ? const [0.0, 0.724, 0.833, 0.930, 1.0]
+                                    : const [0.0, 0.724, 0.820, 0.915, 1.0],
+                                colors: [
+                                  if (isDark) ...const [
+                                    Color(0xFF1A385C),
+                                    Color(0xFF1A385C),
+                                    Color(0xFF172F4E),
+                                    Color(0xFF11233B),
+                                  ] else ...const [
+                                    Color(0xFFBFE1FF),
+                                    Color(0xFFBFE1FF),
+                                    Color(0xFFCFE8FF),
+                                    Color(0xFFF2F8FF),
+                                  ],
+                                  background,
                                 ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Main scrollable content
-                  SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSizes.pagePadding,
-                        12,
-                        AppSizes.pagePadding,
-                        AppSizes.bottomNavSafePadding,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              const MemeLogo(
-                                height: 44,
-                                showSubtitle: true,
                               ),
-                              const Spacer(),
-                              _TopActionButton(
-                                icon: Icons.calendar_month_outlined,
-                                onTap: () {
-                                  Navigator.pushNamed(
-                                      context, RouteNames.calendar);
-                                },
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSizes.sectionGap),
-                          _WelcomeCard(
-                            avatarUrl: avatarUrl,
-                            avatarFrame: home.profile?.avatarFrame ?? 'plain',
-                            greetingIcon: momentData.greetingIcon,
-                            greetingText: momentData.greetingText,
-                            userName: home.profile?.name ?? context.l10n.you,
-                            todaySummary: _buildTodaySummary(
-                              home: home,
-                              currency: currency,
                             ),
                           ),
-                          const SizedBox(height: AppSizes.sectionGap),
-                          BalanceCard(
-                            transactions: home.transactions,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSizes.pagePadding,
+                            _headerHeight + 12,
+                            AppSizes.pagePadding,
+                            AppSizes.bottomNavSafePadding,
                           ),
-                          const SizedBox(height: AppSizes.sectionGap),
-                          StreakCard(
-                            streak: home.profile?.currentStreak ?? 0,
-                            lastActiveDate: home.profile?.lastActiveDate,
-                            onStartTap: () {
-                              Navigator.pushNamed(
-                                  context, RouteNames.addTransaction);
-                            },
-                          ),
-                          const SizedBox(height: AppSizes.sectionGap),
-                          _SectionContainer(
-                            clipBehavior: Clip.antiAlias,
-                            child: const CalendarSection(),
-                          ),
-                          const SizedBox(height: AppSizes.sectionGap),
-                          ShakePhotoMemoryTray(
-                            transactions: home.transactions,
-                            isActive: widget.isActive,
-                          ),
-                          const SizedBox(height: AppSizes.sectionGap),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      context.l10n.recentTransactions,
-                                      style:
-                                          AppTextStyles.sectionTitle(context),
+                              ValueListenableBuilder<bool>(
+                                key: _greetingKey,
+                                valueListenable: _inHeader,
+                                child: Text(greeting,
+                                    style:
+                                        AppTextStyles.bodySecondary(context)),
+                                builder: (_, pinned, child) => Visibility(
+                                  visible: !pinned,
+                                  maintainState: true,
+                                  maintainAnimation: true,
+                                  maintainSize: true,
+                                  child: child!,
+                                ),
+                              ),
+                              const SizedBox(height: AppSizes.sectionGap),
+                              BalanceCard(
+                                transactions: home.transactions,
+                              ),
+                              const SizedBox(height: AppSizes.sectionGap),
+                              StreakCard(
+                                streak: home.profile?.currentStreak ?? 0,
+                                lastActiveDate: home.profile?.lastActiveDate,
+                                onStartTap: () {
+                                  Navigator.pushNamed(
+                                      context, RouteNames.addTransaction);
+                                },
+                              ),
+                              const SizedBox(height: AppSizes.sectionGap),
+                              _SectionContainer(
+                                clipBehavior: Clip.antiAlias,
+                                child: const CalendarSection(),
+                              ),
+                              const SizedBox(height: AppSizes.sectionGap),
+                              ShakePhotoMemoryTray(
+                                transactions: home.transactions,
+                                isActive: widget.isActive,
+                              ),
+                              const SizedBox(height: AppSizes.sectionGap),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          context.l10n.recentTransactions,
+                                          style: AppTextStyles.sectionTitle(
+                                              context),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          languageCode == 'vi'
+                                              ? '7 ngày gần đây'
+                                              : 'Last 7 days',
+                                          style: AppTextStyles.caption(context)
+                                              .copyWith(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w500,
+                                            color: AppColors.textSecondary(
+                                                context),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      languageCode == 'vi'
-                                          ? 'Hiển thị các giao dịch trong 7 ngày gần đây'
-                                          : 'Showing transactions from the last 7 days',
-                                      style: AppTextStyles.caption(context)
-                                          .copyWith(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppColors.textSecondary(context),
+                                  ),
+                                  if (filteredRecent.isNotEmpty)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? AppColors.primaryBlue
+                                                .withValues(alpha: 0.18)
+                                            : AppColors.primaryBlue
+                                                .withValues(alpha: 0.08),
+                                        borderRadius: BorderRadius.circular(
+                                            AppSizes.radiusPill),
+                                        border: Border.all(
+                                          color: AppColors.primaryBlue
+                                              .withValues(alpha: 0.3),
+                                          width: 0.8,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        languageCode == 'vi'
+                                            ? '$totalItems giao dịch'
+                                            : '$totalItems txs',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primaryBlue,
+                                        ),
                                       ),
                                     ),
-                                  ],
-                                ),
+                                ],
                               ),
-                              if (filteredRecent.isNotEmpty)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
+                              const SizedBox(height: AppSizes.gapMedium),
+                              _buildFilterChips(languageCode),
+                              const SizedBox(height: AppSizes.gapMedium),
+                              if (displayedTransactions.isEmpty)
+                                const _EmptyTransactionCard()
+                              else ...[
+                                ...displayedTransactions.map((e) =>
+                                    RecentTransactionCard(transaction: e)),
+                                if (totalPages > 1)
+                                  _buildPaginationControls(
+                                    currentPage: _currentPage,
+                                    totalPages: totalPages,
+                                    languageCode: languageCode,
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? AppColors.primaryBlue
-                                            .withValues(alpha: 0.18)
-                                        : AppColors.primaryBlue
-                                            .withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(
-                                        AppSizes.radiusPill),
-                                    border: Border.all(
-                                      color: AppColors.primaryBlue
-                                          .withValues(alpha: 0.3),
-                                      width: 0.8,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    languageCode == 'vi'
-                                        ? '$totalItems giao dịch'
-                                        : '$totalItems txs',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.primaryBlue,
-                                    ),
-                                  ),
-                                ),
+                              ],
                             ],
                           ),
-                          const SizedBox(height: AppSizes.gapMedium),
-                          _buildFilterChips(languageCode),
-                          const SizedBox(height: AppSizes.gapMedium),
-                          if (displayedTransactions.isEmpty)
-                            const _EmptyTransactionCard()
-                          else ...[
-                            ...displayedTransactions.map(
-                                (e) => RecentTransactionCard(transaction: e)),
-                            if (totalPages > 1)
-                              _buildPaginationControls(
-                                currentPage: _currentPage,
-                                totalPages: totalPages,
-                                totalItems: totalItems,
-                                languageCode: languageCode,
-                              ),
-                          ],
-                        ],
-                      ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: HomeHeaderBackdrop(
+                      scroll: _scroll,
+                      background: headerTint,
+                      child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AppSizes.pagePadding),
+                          child: SizedBox(
+                              height: _headerHeight,
+                              child: Row(children: [
+                                AvatarWithFrame(
+                                    accountId: home.profile?.uid,
+                                    name: home.profile?.name,
+                                    avatarUrl: avatarUrl,
+                                    frameId:
+                                        home.profile?.avatarFrame ?? 'plain',
+                                    size: 38),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                    child: ValueListenableBuilder<bool>(
+                                        valueListenable: _inHeader,
+                                        builder:
+                                            (context, pinned, _) =>
+                                                AnimatedSwitcher(
+                                                  layoutBuilder:
+                                                      (current, outgoing) =>
+                                                          Stack(
+                                                    alignment:
+                                                        AlignmentDirectional
+                                                            .centerStart,
+                                                    children: [
+                                                      if (pinned) ...outgoing,
+                                                      if (current != null)
+                                                        current,
+                                                    ],
+                                                  ),
+                                                  duration: const Duration(
+                                                      milliseconds: 180),
+                                                  transitionBuilder: (child,
+                                                          animation) =>
+                                                      FadeTransition(
+                                                          opacity: animation,
+                                                          child: SlideTransition(
+                                                              position: Tween(
+                                                                      begin: const Offset(
+                                                                          0,
+                                                                          0.18),
+                                                                      end: Offset
+                                                                          .zero)
+                                                                  .animate(
+                                                                      animation),
+                                                              child: child)),
+                                                  child: Align(
+                                                      key: ValueKey(pinned),
+                                                      alignment:
+                                                          AlignmentDirectional
+                                                              .centerStart,
+                                                      child: Text(
+                                                          pinned
+                                                              ? greeting
+                                                              : home.profile?.name ??
+                                                                  context
+                                                                      .l10n.you,
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style: pinned
+                                                              ? AppTextStyles
+                                                                  .bodySecondary(
+                                                                      context)
+                                                              : AppTextStyles.pageTitle(
+                                                                      context)
+                                                                  .copyWith(
+                                                                      fontSize:
+                                                                          22))),
+                                                ))),
+                                const SizedBox(width: 8),
+                                _TopActionButton(
+                                    scroll: _scroll,
+                                    icon: Icons.calendar_month_outlined,
+                                    onTap: () => Navigator.pushNamed(
+                                        context, RouteNames.calendar)),
+                              ]))),
                     ),
                   ),
                 ],
               ),
             ),
-    );
-  }
-}
-
-class _WelcomeCard extends StatelessWidget {
-  final String avatarUrl;
-  final String avatarFrame;
-  final String greetingIcon;
-  final String greetingText;
-  final String userName;
-  final Widget todaySummary;
-
-  const _WelcomeCard({
-    required this.avatarUrl,
-    required this.avatarFrame,
-    required this.greetingIcon,
-    required this.greetingText,
-    required this.userName,
-    required this.todaySummary,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final textLength = greetingText.length;
-    final double dynamicFontSize =
-        textLength > 36 ? 12.0 : (textLength > 24 ? 13.0 : 14.0);
-
-    return _SectionContainer(
-      padding: const EdgeInsets.all(AppSizes.cardPadding),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          AvatarWithFrame(
-            avatarUrl: avatarUrl,
-            frameId: avatarFrame,
-            size: 54,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 350),
-                  layoutBuilder: (currentChild, previousChildren) => Stack(
-                    alignment: Alignment.centerLeft,
-                    children: [
-                      ...previousChildren,
-                      if (currentChild != null) currentChild,
-                    ],
-                  ),
-                  transitionBuilder: (child, anim) =>
-                      FadeTransition(opacity: anim, child: child),
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: '$greetingIcon  ',
-                          style: TextStyle(
-                            fontSize: dynamicFontSize + 2,
-                            height: 1.1,
-                          ),
-                        ),
-                        TextSpan(
-                          text: greetingText,
-                          style: AppTextStyles.bodySecondary(context).copyWith(
-                            fontSize: dynamicFontSize,
-                            fontWeight: FontWeight.w700,
-                            height: 1.25,
-                          ),
-                        ),
-                      ],
-                    ),
-                    key: ValueKey('$greetingIcon-$greetingText'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  userName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.pageTitle(context).copyWith(
-                    fontSize: 22,
-                    height: 1.15,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                todaySummary,
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -850,10 +781,12 @@ class _SectionContainer extends StatelessWidget {
 }
 
 class _TopActionButton extends StatelessWidget {
+  final ScrollController scroll;
   final IconData icon;
   final VoidCallback onTap;
 
   const _TopActionButton({
+    required this.scroll,
     required this.icon,
     required this.onTap,
   });
@@ -866,29 +799,39 @@ class _TopActionButton extends StatelessWidget {
         onTap();
       },
       borderRadius: BorderRadius.circular(AppSizes.radiusMedium),
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppColors.card(context),
-          borderRadius: BorderRadius.circular(AppSizes.radiusMedium),
-          border: Border.all(
-            color: AppColors.border(context),
+      child: SizedBox.square(
+        dimension: 48,
+        child: AnimatedBuilder(
+          animation: scroll,
+          builder: (context, child) => Padding(
+            padding:
+                EdgeInsets.all(2 * HomeHeaderBackdrop.scrollProgress(scroll)),
+            child: child,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(
-                alpha: AppColors.isDark(context) ? 0.16 : 0.04,
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.card(context),
+              borderRadius: BorderRadius.circular(AppSizes.radiusMedium),
+              border: Border.all(
+                color: AppColors.border(context),
               ),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(
+                    alpha: AppColors.isDark(context) ? 0.16 : 0.04,
+                  ),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: Icon(
-          icon,
-          size: 22,
-          color: AppColors.textPrimary(context),
+            child: Icon(
+              icon,
+              size: 22,
+              color: AppColors.textPrimary(context),
+            ),
+          ),
         ),
       ),
     );
@@ -982,59 +925,6 @@ class _EmptyTransactionCard extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryChip extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final Color accentColor;
-
-  const _SummaryChip({
-    required this.icon,
-    required this.text,
-    required this.accentColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(9, 4.5, 10, 4.5),
-      decoration: BoxDecoration(
-        color: accentColor.withValues(
-            alpha: AppColors.isDark(context) ? 0.16 : 0.12),
-        borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-        border: Border.all(
-          color: accentColor.withValues(alpha: 0.16),
-          width: 0.8,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 13,
-            color: accentColor,
-          ),
-          const SizedBox(width: 4.5),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              softWrap: false,
-              style: TextStyle(
-                color: accentColor,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                height: 1,
               ),
             ),
           ),

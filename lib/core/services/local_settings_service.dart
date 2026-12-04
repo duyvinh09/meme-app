@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/models/user_model.dart';
 import '../utils/app_haptics.dart';
+import 'avatar_color_store.dart';
 
 class LocalSettingsService extends ChangeNotifier {
   late final SharedPreferences _prefs;
@@ -9,6 +10,7 @@ class LocalSettingsService extends ChangeNotifier {
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
+    AvatarColorStore.current = AvatarColorStore(_prefs);
     AppHaptics.isEnabled = hapticFeedbackEnabled;
   }
 

@@ -16,6 +16,7 @@ class NewPostFloatingBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isVisible = newPostsCount > 0;
+    final colors = Theme.of(context).colorScheme;
 
     return AnimatedSlide(
       duration: const Duration(milliseconds: 320),
@@ -36,7 +37,7 @@ class NewPostFloatingBanner extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFB800),
+                  color: colors.primaryContainer,
                   borderRadius: BorderRadius.circular(999),
                   boxShadow: [
                     BoxShadow(
@@ -49,18 +50,17 @@ class NewPostFloatingBanner extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Upward Arrow inside Black Circle Badge
                     Container(
                       width: 24,
                       height: 24,
-                      decoration: const BoxDecoration(
-                        color: Colors.black,
+                      decoration: BoxDecoration(
+                        color: colors.onPrimaryContainer,
                         shape: BoxShape.circle,
                       ),
-                      child: const Center(
+                      child: Center(
                         child: Icon(
                           Icons.arrow_upward_rounded,
-                          color: Color(0xFFFFB800),
+                          color: colors.primaryContainer,
                           size: 15,
                         ),
                       ),
@@ -72,8 +72,8 @@ class NewPostFloatingBanner extends StatelessWidget {
                       newPostsCount <= 1
                           ? context.l10n.oneNewPost
                           : context.l10n.newPostsCount(newPostsCount),
-                      style: const TextStyle(
-                        color: Colors.black,
+                      style: TextStyle(
+                        color: colors.onPrimaryContainer,
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.2,

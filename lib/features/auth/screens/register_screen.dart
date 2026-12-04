@@ -410,7 +410,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final auth = context.watch<AuthController>();
-    final errorText = localError ?? auth.error;
+    final errorText = localError ??
+        switch (auth.error) {
+          'username-taken' => l10n.usernameTaken,
+          'username-setup-pending' => l10n.usernameSetupPending,
+          'username-network-error' => l10n.usernameNetworkError,
+          'username-unavailable' => l10n.usernameSaveFailed,
+          'invalid-username' => l10n.invalidUsername,
+          final error => error,
+        };
     final authBusy = auth.isLoading || _primaryAuthBusy;
     final passwordStrength = _passwordStrength(
       context,
@@ -468,6 +476,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                         CustomTextField(
                           controller: usernameController,
+                          inputFormatters: [usernameLowercaseFormatter],
                           hintText: l10n.username,
                           textInputAction: TextInputAction.next,
                           prefixIcon: Icons.alternate_email_rounded,

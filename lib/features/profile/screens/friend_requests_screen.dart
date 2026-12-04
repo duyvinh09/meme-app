@@ -265,6 +265,8 @@ class _ReceivedRequestCardState extends State<_ReceivedRequestCard> {
                       clipBehavior: Clip.none,
                       children: [
                         AvatarWithFrame(
+                          accountId: fromUid,
+                          name: name,
                           avatarUrl: avatarUrl,
                           frameId: avatarFrame,
                           size: 56,
@@ -520,6 +522,8 @@ class _SentRequestTileState extends State<_SentRequestTile> {
                   clipBehavior: Clip.none,
                   children: [
                     AvatarWithFrame(
+                      accountId: toUid,
+                      name: name,
                       avatarUrl: avatarUrl,
                       frameId: avatarFrame,
                       size: 56,

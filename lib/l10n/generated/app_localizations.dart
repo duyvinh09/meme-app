@@ -194,6 +194,12 @@ abstract class AppLocalizations {
   /// **'Người dùng'**
   String get user;
 
+  /// No description provided for @dateJoinedLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày tham gia'**
+  String get dateJoinedLabel;
+
   /// No description provided for @joined.
   ///
   /// In vi, this message translates to:
@@ -458,6 +464,30 @@ abstract class AppLocalizations {
   /// **'Username'**
   String get username;
 
+  /// No description provided for @usernameTaken.
+  ///
+  /// In vi, this message translates to:
+  /// **'Username này đã được sử dụng. Vui lòng chọn tên khác.'**
+  String get usernameTaken;
+
+  /// No description provided for @usernameSaveFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thể lưu username. Vui lòng thử lại.'**
+  String get usernameSaveFailed;
+
+  /// No description provided for @usernameSetupPending.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng ký đang tạm dừng vì hệ thống username chưa được cấu hình xong.'**
+  String get usernameSetupPending;
+
+  /// No description provided for @usernameNetworkError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể kết nối dịch vụ đăng ký. Hãy kiểm tra mạng rồi thử lại.'**
+  String get usernameNetworkError;
+
   /// No description provided for @usernameHint.
   ///
   /// In vi, this message translates to:
@@ -593,13 +623,13 @@ abstract class AppLocalizations {
   /// No description provided for @deleteBudgetQuestion.
   ///
   /// In vi, this message translates to:
-  /// **'Xoá ngân sách?'**
+  /// **'Xóa ngân sách?'**
   String get deleteBudgetQuestion;
 
   /// No description provided for @deleteBudgetWarning.
   ///
   /// In vi, this message translates to:
-  /// **'Bạn có chắc muốn xoá chủ đề \"{name}\" không? Các giao dịch đã tạo trước đó vẫn giữ nguyên, chỉ xoá mục tiêu ngân sách này.'**
+  /// **'Xóa ngân sách «{name}»? Giao dịch vẫn được giữ.'**
   String deleteBudgetWarning(String name);
 
   /// No description provided for @delete.
@@ -2832,7 +2862,7 @@ abstract class AppLocalizations {
   /// No description provided for @builtinCategoriesHeading.
   ///
   /// In vi, this message translates to:
-  /// **'Danh mục mặc định (không chỉnh sửa)'**
+  /// **'Danh mục mặc định'**
   String get builtinCategoriesHeading;
 
   /// No description provided for @yourCategoriesHeading.
@@ -3434,6 +3464,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Bạn thân'**
   String get closeFriendBadge;
+
+  /// No description provided for @closeFriendUpdateFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thể cập nhật trạng thái Bạn thân. Vui lòng thử lại.'**
+  String get closeFriendUpdateFailed;
 
   /// No description provided for @viewSentRequests.
   ///
@@ -5109,6 +5145,12 @@ abstract class AppLocalizations {
   /// **'Chữ hiển thị trực tiếp đè lên ảnh khoảnh khắc (hỗ trợ @tag)'**
   String get photoCaptionSub;
 
+  /// No description provided for @aiAnalyzing.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang gợi ý…'**
+  String get aiAnalyzing;
+
   /// No description provided for @expenseNote.
   ///
   /// In vi, this message translates to:
@@ -5871,6 +5913,36 @@ abstract class AppLocalizations {
   /// **'Chưa lưu'**
   String get unsavedChangesLabel;
 
+  /// No description provided for @profileChangesSaved.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu thay đổi'**
+  String get profileChangesSaved;
+
+  /// No description provided for @discardProfileChangesTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ thay đổi chưa lưu?'**
+  String get discardProfileChangesTitle;
+
+  /// No description provided for @discardProfileChangesMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Những thay đổi chưa lưu sẽ bị mất.'**
+  String get discardProfileChangesMessage;
+
+  /// No description provided for @keepEditingProfile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếp tục chỉnh sửa'**
+  String get keepEditingProfile;
+
+  /// No description provided for @discardProfileChanges.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ thay đổi'**
+  String get discardProfileChanges;
+
   /// No description provided for @cropAvatarTitle.
   ///
   /// In vi, this message translates to:
@@ -5934,7 +6006,7 @@ abstract class AppLocalizations {
   /// No description provided for @changeEmailAction.
   ///
   /// In vi, this message translates to:
-  /// **'Đổi email'**
+  /// **'Sửa'**
   String get changeEmailAction;
 
   /// No description provided for @categoryPreviewTitle.
@@ -6278,6 +6350,120 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Không mở được liên kết. Bạn thử lại nhé.'**
   String get developerLinkError;
+
+  /// No description provided for @receiptPhotoMode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ảnh'**
+  String get receiptPhotoMode;
+
+  /// No description provided for @receiptBillMode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bill'**
+  String get receiptBillMode;
+
+  /// No description provided for @receiptVideoMode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Video'**
+  String get receiptVideoMode;
+
+  /// No description provided for @receiptBillHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt trọn một hóa đơn trong khung rồi chụp nhé.'**
+  String get receiptBillHint;
+
+  /// No description provided for @receiptReading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang quét hóa đơn…'**
+  String get receiptReading;
+
+  /// No description provided for @receiptReadText.
+  ///
+  /// In vi, this message translates to:
+  /// **'Văn bản đã đọc từ hóa đơn'**
+  String get receiptReadText;
+
+  /// No description provided for @receiptRestartRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tính năng quét chưa được nạp. Bạn dừng hẳn rồi chạy lại bản app mới nhé.'**
+  String get receiptRestartRequired;
+
+  /// No description provided for @receiptReviewHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn kiểm tra số tiền và danh mục trước khi đăng nhé.'**
+  String get receiptReviewHint;
+
+  /// No description provided for @receiptFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa đọc được hóa đơn. Bạn có thể nhập thông tin thủ công.'**
+  String get receiptFailed;
+
+  /// No description provided for @receiptNoText.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thấy chữ rõ trên hóa đơn. Bạn thử chụp rõ hơn hoặc nhập thủ công nhé.'**
+  String get receiptNoText;
+
+  /// No description provided for @receiptAmountUnknown.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa xác định rõ tổng tiền. Bạn nhập số tiền cần trả nhé.'**
+  String get receiptAmountUnknown;
+
+  /// No description provided for @receiptCategoryUnknown.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa chắc danh mục. Bạn chọn giúp nhé.'**
+  String get receiptCategoryUnknown;
+
+  /// No description provided for @receiptForeignCurrency.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự điền số tiền hiện hỗ trợ hóa đơn VND.'**
+  String get receiptForeignCurrency;
+
+  /// No description provided for @receiptCurrencyNotice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng trên hóa đơn là VND. Bạn kiểm tra quy đổi trước khi nhập bằng đơn vị khác nhé.'**
+  String get receiptCurrencyNotice;
+
+  /// No description provided for @receiptRetry.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đọc lại'**
+  String get receiptRetry;
+
+  /// No description provided for @receiptRetake.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chụp lại hóa đơn'**
+  String get receiptRetake;
+
+  /// No description provided for @receiptDetectedAmount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng trên hóa đơn: {amount}'**
+  String receiptDetectedAmount(String amount);
+
+  /// No description provided for @receiptDetectedCategory.
+  ///
+  /// In vi, this message translates to:
+  /// **'Danh mục gợi ý: {category}'**
+  String receiptDetectedCategory(String category);
+
+  /// No description provided for @receiptCameraError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa chụp được hóa đơn. Bạn thử lại nhé.'**
+  String get receiptCameraError;
 
   /// No description provided for @aboutMeme.
   ///

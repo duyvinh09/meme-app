@@ -35,6 +35,7 @@ import '../../profile/widgets/avatar_with_frame.dart';
 import '../../chat/controllers/chat_controller.dart';
 import '../widgets/reaction_flying_animator.dart';
 import '../widgets/feed_reaction_input_bar.dart';
+import '../widgets/feed_media_zoom.dart';
 import '../widgets/post_activity_bar.dart';
 import '../widgets/new_post_floating_banner.dart';
 import '../controllers/feed_controller.dart';
@@ -769,14 +770,17 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                                                 : 220),
                                         curve: Curves.easeOutCubic,
                                         bottom: currentBarBottom,
-                                        left: 16,
-                                        right: 16,
+                                        left: AppSizes.pagePadding,
+                                        right: AppSizes.pagePadding,
                                         child: SafeArea(
                                           top: false,
                                           child: Center(
-                                            child: ConstrainedBox(
-                                              constraints: const BoxConstraints(
-                                                  maxWidth: 480),
+                                            child: _FeedActions(
+                                              palette: palette,
+                                              onShare: isCurrentPostOwner
+                                                  ? () => _sharePost(context,
+                                                      currentTransaction)
+                                                  : null,
                                               child: isCurrentPostOwner
                                                   ? (currentTransaction
                                                               .privacy !=
@@ -836,6 +840,9 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                                                                   context),
                                                           authorName:
                                                               authorName,
+                                                          authorId:
+                                                              currentTransaction
+                                                                  .userId,
                                                           authorAvatar:
                                                               authorAvatar,
                                                           authorFrame:
@@ -1326,7 +1333,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                                               palette: palette,
                                             );
                                           },
-                                          onCaptureTap: () {
+                                          onMessagesTap: () {
                                             if (_isFilterMenuOpen) {
                                               setState(() {
                                                 _isFilterMenuOpen = false;
@@ -1334,7 +1341,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                                             }
                                             Navigator.pushNamed(
                                               context,
-                                              RouteNames.addTransaction,
+                                              RouteNames.chatList,
                                             );
                                           },
                                           onSelected: _changeFilter,
@@ -1500,6 +1507,16 @@ class _FilteredEmptyFeedState extends State<_FilteredEmptyFeed> {
           ),
         ),
 
+        Positioned(
+          left: AppSizes.pagePadding,
+          right: AppSizes.pagePadding,
+          bottom: MediaQuery.sizeOf(context).height < 740 ? 104 : 106,
+          child: SafeArea(
+            top: false,
+            child: Center(child: _FeedActions(palette: widget.palette)),
+          ),
+        ),
+
         // Blurred Backdrop Barrier when dropdown is open in empty state
         if (_isMenuOpen)
           Positioned.fill(
@@ -1552,10 +1569,10 @@ class _FilteredEmptyFeedState extends State<_FilteredEmptyFeed> {
                 });
               },
               onOpenGallery: () {},
-              onCaptureTap: () {
+              onMessagesTap: () {
                 Navigator.pushNamed(
                   context,
-                  RouteNames.addTransaction,
+                  RouteNames.chatList,
                 );
               },
               onSelected: widget.onSelected,
@@ -1803,14 +1820,17 @@ class _FeedPostPage extends StatelessWidget {
               width: double.infinity,
               height: double.infinity,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    palette.topGradient,
-                    palette.bottomGradient,
-                  ],
-                ),
+                color: AppColors.isDark(context) ? palette.background : null,
+                gradient: AppColors.isDark(context)
+                    ? null
+                    : LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          palette.topGradient,
+                          palette.bottomGradient,
+                        ],
+                      ),
               ),
               child: Padding(
                 padding: EdgeInsets.only(bottom: bottomPadding),
@@ -1941,7 +1961,7 @@ class _FeedHeader extends StatefulWidget {
   final bool isMenuOpen;
   final ValueChanged<bool> onMenuOpenChanged;
   final VoidCallback onOpenGallery;
-  final VoidCallback onCaptureTap;
+  final VoidCallback onMessagesTap;
   final ValueChanged<String> onSelected;
   final _FeedPalette palette;
 
@@ -1955,7 +1975,7 @@ class _FeedHeader extends StatefulWidget {
     required this.isMenuOpen,
     required this.onMenuOpenChanged,
     required this.onOpenGallery,
-    required this.onCaptureTap,
+    required this.onMessagesTap,
     required this.onSelected,
     required this.palette,
   });
@@ -2133,7 +2153,9 @@ class _FeedHeaderState extends State<_FeedHeader> {
             ? CachedNetworkImageProvider(selectedFriend.avatarUrl)
             : null,
         child: selectedFriend.avatarUrl.isEmpty
-            ? const Icon(Icons.person, size: 12)
+            ? AvatarInitials(selectedFriend.name,
+                accountId: selectedFriend.uid,
+                style: const TextStyle(fontSize: 10))
             : null,
       ),
     ];
@@ -2337,7 +2359,9 @@ class _FeedHeaderState extends State<_FeedHeader> {
                                           friend.avatarUrl)
                                       : null,
                                   child: friend.avatarUrl.isEmpty
-                                      ? const Icon(Icons.person, size: 11)
+                                      ? AvatarInitials(friend.name,
+                                          accountId: friend.uid,
+                                          style: const TextStyle(fontSize: 10))
                                       : null,
                                 ),
                                 if (isCloseFriend)
@@ -2465,9 +2489,10 @@ class _FeedHeaderState extends State<_FeedHeader> {
               ),
               const Spacer(),
               _HeaderCircleButton(
-                icon: Icons.add_a_photo_rounded,
+                icon: Icons.chat_bubble_outline_rounded,
+                tooltip: context.l10n.sendMessageAction,
                 palette: widget.palette,
-                onTap: widget.onCaptureTap,
+                onTap: widget.onMessagesTap,
               ),
             ],
           ),
@@ -2501,12 +2526,72 @@ class _FeedHeaderState extends State<_FeedHeader> {
   }
 }
 
+class _FeedActions extends StatelessWidget {
+  const _FeedActions({required this.palette, this.child, this.onShare});
+
+  static const cameraSize = 52.0;
+  static const gap = 6.0;
+  final VoidCallback? onShare;
+  final _FeedPalette palette;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment:
+          onShare != null ? CrossAxisAlignment.center : CrossAxisAlignment.end,
+      children: [
+        IconButton(
+          constraints: const BoxConstraints.tightFor(
+              width: cameraSize, height: cameraSize),
+          style: IconButton.styleFrom(
+            backgroundColor: palette.glassButton,
+            foregroundColor: palette.textPrimary,
+            side: BorderSide(color: palette.glassBorder),
+            shape: const CircleBorder(),
+          ),
+          icon: Icon(Icons.add_a_photo_rounded,
+              size: 24,
+              semanticLabel:
+                  Localizations.localeOf(context).languageCode == 'vi'
+                      ? 'Chụp ảnh'
+                      : 'Take photo'),
+          onPressed: () {
+            HapticFeedback.lightImpact();
+            Navigator.pushNamed(context, RouteNames.addTransaction);
+          },
+        ),
+        if (child != null) ...[
+          const SizedBox(width: gap),
+          Expanded(child: child!),
+        ],
+        if (onShare != null) ...[
+          const SizedBox(width: gap),
+          IconButton(
+            constraints: const BoxConstraints.tightFor(
+                width: cameraSize, height: cameraSize),
+            style: IconButton.styleFrom(
+                backgroundColor: palette.glassButton,
+                foregroundColor: palette.textPrimary,
+                side: BorderSide(color: palette.glassBorder),
+                shape: const CircleBorder()),
+            icon: Icon(Icons.share_rounded, semanticLabel: context.l10n.share),
+            onPressed: onShare,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _HeaderCircleButton extends StatelessWidget {
+  final String? tooltip;
   final IconData icon;
   final VoidCallback? onTap;
   final _FeedPalette palette;
 
   const _HeaderCircleButton({
+    this.tooltip,
     required this.icon,
     required this.palette,
     this.onTap,
@@ -2516,7 +2601,7 @@ class _HeaderCircleButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final disabled = onTap == null;
 
-    return InkWell(
+    final button = InkWell(
       onTap: onTap == null
           ? null
           : () {
@@ -2545,6 +2630,7 @@ class _HeaderCircleButton extends StatelessWidget {
         ),
       ),
     );
+    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
   }
 }
 
@@ -2570,37 +2656,49 @@ class _MainSquarePost extends StatelessWidget {
     final groupName = (transaction.groupName?.trim().isNotEmpty == true)
         ? transaction.groupName!.trim()
         : (isGroupPost ? (context.l10n.groupBadge) : null);
+    final imageUrl = transaction.displayImageUrl;
+    final videoUrl = transaction.playableVideoUrl;
+    final hasVideo = transaction.isVideo && videoUrl.isNotEmpty;
+    final canZoom = isActive &&
+        (hasVideo || (!transaction.isVideo && imageUrl.trim().isNotEmpty));
+    final radius = BorderRadius.circular(56);
+    final Widget media = hasVideo
+        ? _FeedMutedVideoPlayer(
+            videoUrl: videoUrl,
+            thumbnailUrl: imageUrl,
+            category: transaction.category,
+            categoryIconCodePoint: transaction.categoryIconCodePoint,
+            categoryColorHex: transaction.categoryColorHex,
+            isFrontCamera: transaction.isFrontCamera,
+            isActive: isActive,
+          )
+        : TransactionMomentImage(
+            imageUrl: imageUrl,
+            category: transaction.category,
+            categoryIconCodePoint: transaction.categoryIconCodePoint,
+            categoryColorHex: transaction.categoryColorHex,
+            fit: BoxFit.cover,
+            borderRadius: canZoom ? BorderRadius.zero : radius,
+          );
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(56),
+      borderRadius: radius,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (transaction.isVideo && transaction.playableVideoUrl.isNotEmpty)
-            _FeedMutedVideoPlayer(
-              videoUrl: transaction.playableVideoUrl,
-              thumbnailUrl: transaction.displayImageUrl,
-              category: transaction.category,
-              categoryIconCodePoint: transaction.categoryIconCodePoint,
-              categoryColorHex: transaction.categoryColorHex,
-              isFrontCamera: transaction.isFrontCamera,
-              isActive: isActive,
+          if (canZoom || hasVideo)
+            FeedMediaZoom(
+              key: ValueKey(transaction.id),
+              enabled: canZoom,
+              borderRadius: radius,
+              child: media,
             )
           else
-            TransactionMomentImage(
-              imageUrl: transaction.displayImageUrl,
-              category: transaction.category,
-              categoryIconCodePoint: transaction.categoryIconCodePoint,
-              categoryColorHex: transaction.categoryColorHex,
-              caption: null,
-              fit: BoxFit.cover,
-              borderRadius: BorderRadius.circular(56),
-              // isVideo: transaction.isVideo,
-              // showVideoBadge: false,
-            ),
+            media,
 
           Positioned.fill(
-            child: DecoratedBox(
+            child: IgnorePointer(
+                child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
@@ -2613,7 +2711,7 @@ class _MainSquarePost extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
+            )),
           ),
 
           // Badge Nhóm / Bạn thân / Riêng tư nằm trên ảnh ở góc trên tay trái
@@ -2983,7 +3081,7 @@ class _MainSquarePost extends StatelessWidget {
 
     final result = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: isDark ? const Color(0xFF1E212B) : Colors.white,
+      backgroundColor: AppColors.card(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -3081,7 +3179,7 @@ class _MainSquarePost extends StatelessWidget {
     } else if (result == 'edit') {
       await EditTransactionSheet.show(context, transaction: transaction);
     } else if (result == 'share') {
-      _sharePost(context);
+      _sharePost(context, transaction);
     } else if (result == 'save') {
       _savePostMedia(context);
     } else if (result == 'delete') {
@@ -3213,76 +3311,77 @@ class _MainSquarePost extends StatelessWidget {
       );
     }
   }
+}
 
-  Future<void> _sharePost(BuildContext context) async {
-    final l10n = context.l10n;
-    final currency = context.read<ProfileController>().currency;
-    final isContribution = transaction.isGroupContribution ||
-        (transaction.privacy == 'group' &&
-            (transaction.category == 'Quỹ nhóm' ||
-                transaction.category == 'Group Fund'));
-    final amountText = AppCurrencyFormatter.formatFromVnd(
-      amountVnd: transaction.amount.abs(),
-      currency: currency,
-    );
+Future<void> _sharePost(
+    BuildContext context, TransactionModel transaction) async {
+  final l10n = context.l10n;
+  final currency = context.read<ProfileController>().currency;
+  final isContribution = transaction.isGroupContribution ||
+      (transaction.privacy == 'group' &&
+          (transaction.category == 'Quỹ nhóm' ||
+              transaction.category == 'Group Fund'));
+  final amountText = AppCurrencyFormatter.formatFromVnd(
+    amountVnd: transaction.amount.abs(),
+    currency: currency,
+  );
 
-    final privacyText = transaction.privacy == 'private'
-        ? l10n.private
-        : (transaction.privacy == 'close_friends'
-            ? l10n.closeFriends
-            : (transaction.privacy == 'group'
-                ? (transaction.groupName ?? l10n.groupBadge)
-                : l10n.everyone));
+  final privacyText = transaction.privacy == 'private'
+      ? l10n.private
+      : (transaction.privacy == 'close_friends'
+          ? l10n.closeFriends
+          : (transaction.privacy == 'group'
+              ? (transaction.groupName ?? l10n.groupBadge)
+              : l10n.everyone));
 
-    final shareText = StringBuffer()
-      ..writeln('Meme')
-      ..writeln()
-      ..writeln(l10n.shareType(isContribution
-          ? l10n.groupFundDeposit
-          : (transaction.type == 'expense' ? l10n.expense : l10n.income)))
-      ..writeln(l10n.shareCategory(
-          BudgetNameLocalizer.display(context, transaction.category)));
+  final shareText = StringBuffer()
+    ..writeln('Meme')
+    ..writeln()
+    ..writeln(l10n.shareType(isContribution
+        ? l10n.groupFundDeposit
+        : (transaction.type == 'expense' ? l10n.expense : l10n.income)))
+    ..writeln(l10n.shareCategory(
+        BudgetNameLocalizer.display(context, transaction.category)));
 
-    if (transaction.amount != 0) {
-      shareText.writeln(l10n.shareAmount(
-          '${(isContribution ? '+' : (transaction.type == 'expense' ? '-' : '+'))}$amountText'));
+  if (transaction.amount != 0) {
+    shareText.writeln(l10n.shareAmount(
+        '${(isContribution ? '+' : (transaction.type == 'expense' ? '-' : '+'))}$amountText'));
+  }
+
+  final details = transaction.caption.trim().isNotEmpty
+      ? transaction.caption.trim()
+      : transaction.note.trim();
+  if (details.isNotEmpty) {
+    shareText.writeln(l10n.shareDetails(details));
+  }
+
+  shareText.writeln(l10n.sharePrivacy(privacyText));
+
+  final text = shareText.toString().trim();
+  final url = transaction.isVideo
+      ? transaction.playableVideoUrl
+      : transaction.displayImageUrl;
+
+  try {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      final file = await DefaultCacheManager().getSingleFile(url);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          text: text,
+        ),
+      );
+    } else {
+      await SharePlus.instance.share(
+        ShareParams(text: text),
+      );
     }
-
-    final details = transaction.caption.trim().isNotEmpty
-        ? transaction.caption.trim()
-        : transaction.note.trim();
-    if (details.isNotEmpty) {
-      shareText.writeln(l10n.shareDetails(details));
-    }
-
-    shareText.writeln(l10n.sharePrivacy(privacyText));
-
-    final text = shareText.toString().trim();
-    final url = transaction.isVideo
-        ? transaction.playableVideoUrl
-        : transaction.displayImageUrl;
-
+  } catch (_) {
     try {
-      if (url.startsWith('http://') || url.startsWith('https://')) {
-        final file = await DefaultCacheManager().getSingleFile(url);
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [XFile(file.path)],
-            text: text,
-          ),
-        );
-      } else {
-        await SharePlus.instance.share(
-          ShareParams(text: text),
-        );
-      }
-    } catch (_) {
-      try {
-        await SharePlus.instance.share(
-          ShareParams(text: text),
-        );
-      } catch (_) {}
-    }
+      await SharePlus.instance.share(
+        ShareParams(text: text),
+      );
+    } catch (_) {}
   }
 }
 
@@ -3451,7 +3550,7 @@ class _MentionedUserProfileSheetState
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E212B) : Colors.white,
+          color: AppColors.card(context),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
           border: Border.all(
             color: isDark
@@ -3477,7 +3576,9 @@ class _MentionedUserProfileSheetState
 
             // Avatar with Frame
             AvatarWithFrame(
+              accountId: user.uid,
               avatarUrl: user.avatarUrl,
+              name: user.name,
               frameId: user.avatarFrame,
               size: 76,
             ),
@@ -3864,7 +3965,9 @@ class _UploaderInfo extends StatelessWidget {
       children: [
         if (!isOwner) ...[
           AvatarWithFrame(
+            accountId: user?.uid,
             avatarUrl: avatarUrl,
+            name: user?.name,
             frameId: user?.avatarFrame,
             size: 36,
           ),

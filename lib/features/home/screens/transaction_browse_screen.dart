@@ -1167,129 +1167,141 @@ class _TransactionBrowseScreenState extends State<TransactionBrowseScreen> {
                           // Filter Row 1: Time selector + Type Segment (Tất cả / Chi tiêu / Thu nhập)
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  // Time Filter Pill Button
-                                  GestureDetector(
-                                    key: _timeFilterKey,
-                                    onTap: _showTimeFilterMenu,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 12, vertical: 7.5),
-                                      decoration: BoxDecoration(
-                                        color:
-                                            _timeFilter != TimeFilterOption.all
-                                                ? AppColors.primaryBlue
-                                                    .withValues(alpha: 0.12)
-                                                : AppColors.surface(context),
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(
-                                          color: _timeFilter !=
-                                                  TimeFilterOption.all
-                                              ? AppColors.primaryBlue
-                                              : AppColors.border(context),
-                                          width: _timeFilter !=
-                                                  TimeFilterOption.all
-                                              ? 1.2
-                                              : 0.8,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            timeLabel,
-                                            style: TextStyle(
-                                              color: _timeFilter !=
-                                                      TimeFilterOption.all
-                                                  ? AppColors.primaryBlue
-                                                  : AppColors.textPrimary(
-                                                      context),
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Icon(
-                                            Icons.keyboard_arrow_down_rounded,
+                            child: LayoutBuilder(
+                              builder: (context, constraints) => FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                      minWidth: constraints.maxWidth),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      // Time Filter Pill Button
+                                      GestureDetector(
+                                        key: _timeFilterKey,
+                                        onTap: _showTimeFilterMenu,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 7.5),
+                                          decoration: BoxDecoration(
                                             color: _timeFilter !=
                                                     TimeFilterOption.all
                                                 ? AppColors.primaryBlue
-                                                : AppColors.textSecondary(
-                                                    context),
-                                            size: 17,
+                                                    .withValues(alpha: 0.12)
+                                                : AppColors.surface(context),
+                                            borderRadius:
+                                                BorderRadius.circular(20),
+                                            border: Border.all(
+                                              color: _timeFilter !=
+                                                      TimeFilterOption.all
+                                                  ? AppColors.primaryBlue
+                                                  : AppColors.border(context),
+                                              width: _timeFilter !=
+                                                      TimeFilterOption.all
+                                                  ? 1.2
+                                                  : 0.8,
+                                            ),
                                           ),
-                                        ],
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                timeLabel,
+                                                style: TextStyle(
+                                                  color: _timeFilter !=
+                                                          TimeFilterOption.all
+                                                      ? AppColors.primaryBlue
+                                                      : AppColors.textPrimary(
+                                                          context),
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Icon(
+                                                Icons
+                                                    .keyboard_arrow_down_rounded,
+                                                color: _timeFilter !=
+                                                        TimeFilterOption.all
+                                                    ? AppColors.primaryBlue
+                                                    : AppColors.textSecondary(
+                                                        context),
+                                                size: 17,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  ),
 
-                                  const SizedBox(width: 10),
+                                      const SizedBox(width: 10),
 
-                                  // Segmented Type Selector
-                                  Container(
-                                    padding: const EdgeInsets.all(3),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.surface(context),
-                                      borderRadius: BorderRadius.circular(24),
-                                      border: Border.all(
-                                        color: AppColors.border(context),
-                                        width: 0.8,
+                                      // Segmented Type Selector
+                                      Container(
+                                        padding: const EdgeInsets.all(3),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.surface(context),
+                                          borderRadius:
+                                              BorderRadius.circular(24),
+                                          border: Border.all(
+                                            color: AppColors.border(context),
+                                            width: 0.8,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            _buildTypeSegmentItem(
+                                              label: l10n.typeFilterAll,
+                                              isSelected: _typeFilter ==
+                                                  TypeFilterOption.all,
+                                              activeColor:
+                                                  AppColors.primaryBlue,
+                                              onTap: () {
+                                                if (_typeFilter !=
+                                                    TypeFilterOption.all) {
+                                                  AppHaptics.lightImpact();
+                                                  setState(() => _typeFilter =
+                                                      TypeFilterOption.all);
+                                                }
+                                              },
+                                            ),
+                                            _buildTypeSegmentItem(
+                                              label: l10n.typeFilterExpense,
+                                              isSelected: _typeFilter ==
+                                                  TypeFilterOption.expense,
+                                              activeColor: AppColors.expense,
+                                              onTap: () {
+                                                if (_typeFilter !=
+                                                    TypeFilterOption.expense) {
+                                                  AppHaptics.lightImpact();
+                                                  setState(() => _typeFilter =
+                                                      TypeFilterOption.expense);
+                                                }
+                                              },
+                                            ),
+                                            _buildTypeSegmentItem(
+                                              label: l10n.typeFilterIncome,
+                                              isSelected: _typeFilter ==
+                                                  TypeFilterOption.income,
+                                              activeColor: AppColors.income,
+                                              onTap: () {
+                                                if (_typeFilter !=
+                                                    TypeFilterOption.income) {
+                                                  AppHaptics.lightImpact();
+                                                  setState(() => _typeFilter =
+                                                      TypeFilterOption.income);
+                                                }
+                                              },
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        _buildTypeSegmentItem(
-                                          label: l10n.typeFilterAll,
-                                          isSelected: _typeFilter ==
-                                              TypeFilterOption.all,
-                                          activeColor: AppColors.primaryBlue,
-                                          onTap: () {
-                                            if (_typeFilter !=
-                                                TypeFilterOption.all) {
-                                              AppHaptics.lightImpact();
-                                              setState(() => _typeFilter =
-                                                  TypeFilterOption.all);
-                                            }
-                                          },
-                                        ),
-                                        _buildTypeSegmentItem(
-                                          label: l10n.typeFilterExpense,
-                                          isSelected: _typeFilter ==
-                                              TypeFilterOption.expense,
-                                          activeColor: AppColors.expense,
-                                          onTap: () {
-                                            if (_typeFilter !=
-                                                TypeFilterOption.expense) {
-                                              AppHaptics.lightImpact();
-                                              setState(() => _typeFilter =
-                                                  TypeFilterOption.expense);
-                                            }
-                                          },
-                                        ),
-                                        _buildTypeSegmentItem(
-                                          label: l10n.typeFilterIncome,
-                                          isSelected: _typeFilter ==
-                                              TypeFilterOption.income,
-                                          activeColor: AppColors.income,
-                                          onTap: () {
-                                            if (_typeFilter !=
-                                                TypeFilterOption.income) {
-                                              AppHaptics.lightImpact();
-                                              setState(() => _typeFilter =
-                                                  TypeFilterOption.income);
-                                            }
-                                          },
-                                        ),
-                                      ],
-                                    ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ),

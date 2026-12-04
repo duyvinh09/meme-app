@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../constants/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../constants/app_sizes.dart';
 import '../constants/app_text_styles.dart';
 import '../extensions/localization_extension.dart';
@@ -23,6 +24,7 @@ import '../../features/capture/screens/camera_screen.dart';
 import '../../features/capture/widgets/quick_voice_expense_sheet.dart';
 import '../../features/feed/controllers/feed_controller.dart';
 import '../../features/feed/screens/feed_screen.dart';
+import '../../features/feed/widgets/feed_media_zoom.dart';
 import '../../features/home/controllers/home_controller.dart';
 import '../../features/home/screens/calendar_screen.dart';
 import '../../features/home/screens/day_detail_screen.dart';
@@ -111,7 +113,12 @@ class AppRoutes {
 
       case RouteNames.addTransaction:
         return MaterialPageRoute(
-          builder: (_) => const CameraScreen(),
+          builder: (context) => AppTheme.photoTheme(
+              context,
+              CameraScreen(
+                  warmup: settings.arguments is CameraWarmup
+                      ? settings.arguments as CameraWarmup
+                      : null)),
         );
 
       case RouteNames.settings:
@@ -192,7 +199,8 @@ class AppRoutes {
 
       case RouteNames.cameraTheme:
         return MaterialPageRoute(
-          builder: (_) => const CameraThemePickerScreen(),
+          builder: (context) =>
+              AppTheme.photoTheme(context, const CameraThemePickerScreen()),
         );
 
       case RouteNames.homeWidgets:
@@ -421,7 +429,20 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => MainShellState();
 }
 
-class MainShellState extends State<MainShell> with WidgetsBindingObserver {
+class MainShellState extends State<MainShell>
+    with WidgetsBindingObserver, RouteAware {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute) AppRoutes.routeObserver.subscribe(this, route);
+  }
+
+  @override
+  void didPushNext() {
+    if (isFabMenuOpen) setState(() => isFabMenuOpen = false);
+  }
+
   late int index;
   bool isRefreshingFeed = false;
 
@@ -454,7 +475,23 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool isNavbarCollapsed = false;
 
   bool showCaptureFab = true;
-  bool isFabMenuOpen = false;
+  CameraWarmup? _warmup;
+  bool _menuOpen = false;
+  bool get isFabMenuOpen => _menuOpen;
+  set isFabMenuOpen(bool open) {
+    if (_menuOpen == open) return;
+    _menuOpen = open;
+    if (open) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _menuOpen && _warmup == null) {
+          _warmup = CameraWarmup();
+        }
+      });
+    } else {
+      unawaited(_warmup?.release());
+      _warmup = null;
+    }
+  }
 
   Timer? _captureFabTimer;
   Timer? _presenceHeartbeatTimer;
@@ -510,11 +547,6 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (index == 0) {
         _showCaptureFabNow();
       }
-
-      // Pre-warm camera in the background so opening camera is instant without grey delay
-      Future.delayed(const Duration(milliseconds: 300), () {
-        CameraScreen.warmUp();
-      });
     });
   }
 
@@ -524,15 +556,16 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _updatePresence(true);
       _startPresenceHeartbeat();
       NotificationService.instance.checkAndShowInAppRewindNotification();
-      CameraScreen.warmUp();
       unawaited(AppWidgetService.instance.updateWidgets());
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
+      if (isFabMenuOpen && state != AppLifecycleState.inactive) {
+        setState(() => isFabMenuOpen = false);
+      }
       _stopPresenceHeartbeat();
       _updatePresence(false);
-      CameraScreen.disposeSharedCamera();
     }
   }
 
@@ -562,16 +595,17 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final uid = context.read<AuthController>().user?.uid;
     if (uid == null || isRefreshingFeed) return;
 
-    context.read<FeedController>().triggerScrollToTop();
+    final feed = context.read<FeedController>();
 
     setState(() {
       isRefreshingFeed = true;
     });
+    feed.triggerScrollToTop();
 
     final stopwatch = Stopwatch()..start();
 
     try {
-      await context.read<FeedController>().load(uid);
+      await feed.refresh();
     } finally {
       final remaining = 900 - stopwatch.elapsedMilliseconds;
 
@@ -587,7 +621,7 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _onNavTap(BuildContext context, int value) async {
+  void _onNavTap(BuildContext context, int value) {
     // Chặn bấm nhầm vào các tab khi navbar đang trong hiệu ứng mở rộng từ thu gọn
     if (DateTime.now().difference(_lastExpandedAt).inMilliseconds < 300) {
       return;
@@ -606,7 +640,7 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
     // Nếu bấm lại tab Bạn bè thì refresh feed.
     if (value == 2) {
       if (index == 2) {
-        await _reloadFeed(context);
+        unawaited(_reloadFeed(context));
         return;
       }
 
@@ -659,6 +693,8 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    isFabMenuOpen = false;
+    AppRoutes.routeObserver.unsubscribe(this);
     WidgetsBinding.instance.removeObserver(this);
     _stopPresenceHeartbeat();
     _updatePresence(false);
@@ -672,7 +708,7 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
-    return Scaffold(
+    final scaffold = Scaffold(
       extendBody: true,
       resizeToAvoidBottomInset: false,
       body: Stack(
@@ -686,6 +722,7 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 }
 
                 final metrics = notification.metrics;
+                if (metrics.axis != Axis.vertical) return false;
                 final isAtTop = metrics.pixels <= metrics.minScrollExtent ||
                     metrics.extentBefore <= 0;
 
@@ -711,15 +748,27 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     }
                   }
                 }
+                if (isNavbarCollapsed &&
+                    notification is ScrollUpdateNotification) {
+                  // The banner travels 80 logical pixels between its two docks.
+                  PostPublishingService.instance.bannerDockProgress.value =
+                      (metrics.extentBefore / 80).clamp(0.0, 1.0);
+                }
                 return false;
               },
               child: IndexedStack(
                 index: index,
                 children: [
-                  HomeScreen(isActive: index == 0),
-                  const StatsScreen(),
-                  FeedScreen(isActive: index == 2),
-                  const BudgetScreen(),
+                  index == 0
+                      ? const HomeScreen(isActive: true)
+                      : const HomeScreen(isActive: false),
+                  StatsScreen(isActive: index == 1),
+                  index == 2
+                      ? const FeedScreen(isActive: true)
+                      : const FeedScreen(isActive: false),
+                  index == 3
+                      ? const BudgetScreen(isActive: true)
+                      : const BudgetScreen(isActive: false),
                   const ProfileScreen(),
                 ],
               ),
@@ -792,19 +841,28 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     isCollapsed: isNavbarCollapsed,
                     onToggle: () {
                       HapticFeedback.selectionClick();
-                      CameraScreen.warmUp();
                       setState(() {
                         isFabMenuOpen = !isFabMenuOpen;
                       });
                     },
-                    onVoiceTap: () {
+                    onVoiceTap: () async {
+                      final warmup = _warmup;
+                      _warmup = null;
                       setState(() => isFabMenuOpen = false);
+                      await warmup?.release();
+                      if (!context.mounted ||
+                          isFabMenuOpen ||
+                          ModalRoute.of(context)?.isCurrent != true) {
+                        return;
+                      }
                       QuickVoiceExpenseSheet.show(context);
                     },
                     onCameraTap: () {
+                      final warmup = _warmup;
+                      _warmup = null;
                       setState(() => isFabMenuOpen = false);
-                      CameraScreen.warmUp();
-                      Navigator.pushNamed(context, RouteNames.addTransaction);
+                      Navigator.pushNamed(context, RouteNames.addTransaction,
+                          arguments: warmup);
                     },
                     onChatTap: () {
                       if (isFabMenuOpen) {
@@ -819,6 +877,18 @@ class MainShellState extends State<MainShell> with WidgetsBindingObserver {
         ],
       ),
     );
+
+    final zoomAwareScaffold = FeedZoomBackground(child: scaffold);
+    return isDark
+        ? AnnotatedRegion<SystemUiOverlayStyle>(
+            value: const SystemUiOverlayStyle(
+              systemNavigationBarColor: AppColors.darkBackground,
+              systemNavigationBarIconBrightness: Brightness.light,
+              systemNavigationBarContrastEnforced: false,
+            ),
+            child: zoomAwareScaffold,
+          )
+        : zoomAwareScaffold;
   }
 }
 
@@ -943,6 +1013,39 @@ class _GenZExpandableFabState extends State<_GenZExpandableFab>
   }) {
     return AnimatedBuilder(
       animation: animation,
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Container(
+          width: subFabSize,
+          height: subFabSize,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.primaryBlue,
+            border: Border.all(
+              color: Colors.white.withValues(
+                alpha: isDark ? 0.35 : 0.90,
+              ),
+              width: borderWidth,
+            ),
+            boxShadow: [
+              if (!isDark)
+                BoxShadow(
+                  color: AppColors.primaryBlue.withValues(alpha: 0.35),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+            ],
+          ),
+          child: Icon(
+            icon,
+            color: Colors.white,
+            size: 23,
+          ),
+        ),
+      ),
       builder: (context, child) {
         final progress = animation.value;
         if (progress <= 0.001) {
@@ -963,38 +1066,7 @@ class _GenZExpandableFabState extends State<_GenZExpandableFab>
             alignment: Alignment.center,
             child: Opacity(
               opacity: opacity,
-              child: GestureDetector(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onTap();
-                },
-                child: Container(
-                  width: subFabSize,
-                  height: subFabSize,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.primaryBlue,
-                    border: Border.all(
-                      color: Colors.white.withValues(
-                        alpha: isDark ? 0.35 : 0.90,
-                      ),
-                      width: borderWidth,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primaryBlue.withValues(alpha: 0.35),
-                        blurRadius: 12,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    icon,
-                    color: Colors.white,
-                    size: 23,
-                  ),
-                ),
-              ),
+              child: child,
             ),
           ),
         );
@@ -1202,13 +1274,14 @@ class _GenZExpandableFabState extends State<_GenZExpandableFab>
                   width: borderWidth + 0.3,
                 ),
                 boxShadow: [
-                  BoxShadow(
-                    color:
-                        (widget.isOpen ? Colors.black : AppColors.primaryBlue)
-                            .withValues(alpha: 0.35),
-                    blurRadius: 14,
-                    offset: const Offset(0, 3),
-                  ),
+                  if (!isDark)
+                    BoxShadow(
+                      color:
+                          (widget.isOpen ? Colors.black : AppColors.primaryBlue)
+                              .withValues(alpha: 0.35),
+                      blurRadius: 14,
+                      offset: const Offset(0, 3),
+                    ),
                 ],
               ),
               child: AnimatedBuilder(
@@ -1307,9 +1380,13 @@ class _FloatingGlassNavbar extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-            color: AppColors.glassBackground(context),
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : AppColors.glassBackground(context),
             border: Border.all(
-              color: AppColors.glassBorder(context),
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.14)
+                  : AppColors.glassBorder(context),
               width: 1.5,
             ),
             boxShadow: [

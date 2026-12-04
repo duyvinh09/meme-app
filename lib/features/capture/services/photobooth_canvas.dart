@@ -45,6 +45,54 @@ class PhotoboothScene {
   int get hashCode => Object.hash(frame, artwork, Object.hashAll(shots));
 }
 
+/// Small contact sheet for classification only. Never draws frame artwork,
+/// masks or decorative text, and does not wait for the full JPEG export.
+Future<Uint8List> createPhotoboothCategoryImage(PhotoboothScene scene) async {
+  if (scene.shots.isEmpty) throw StateError('Photobooth has no photos');
+  const size = 224.0;
+  final columns = scene.shots.length == 1 ? 1 : 2;
+  final rows = (scene.shots.length / columns).ceil();
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  final paint = ui.Paint()..filterQuality = ui.FilterQuality.low;
+  for (var i = 0; i < scene.shots.length; i++) {
+    final shot = scene.shots[i];
+    final rowStart = (i ~/ columns) * columns;
+    final rowColumns = scene.shots.length - rowStart < columns
+        ? scene.shots.length - rowStart
+        : columns;
+    final target = ui.Rect.fromLTWH((i % columns) * size / rowColumns,
+        (i ~/ columns) * size / rows, size / rowColumns, size / rows);
+    final side = shot.image.width < shot.image.height
+        ? shot.image.width.toDouble()
+        : shot.image.height.toDouble();
+    final source = ui.Rect.fromCenter(
+        center: ui.Offset(shot.image.width / 2, shot.image.height / 2),
+        width: side,
+        height: side);
+    canvas.save();
+    if (shot.mirrored) {
+      canvas.translate(target.left + target.right, 0);
+      canvas.scale(-1, 1);
+    }
+    canvas.drawImageRect(shot.image, source, target, paint);
+    canvas.restore();
+  }
+  final picture = recorder.endRecording();
+  try {
+    final image = await picture.toImage(size.toInt(), size.toInt());
+    try {
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null) throw StateError('Could not prepare category image');
+      return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    picture.dispose();
+  }
+}
+
 class PhotoboothCanvasPainter extends CustomPainter {
   PhotoboothCanvasPainter(this.scene);
   final PhotoboothScene scene;
@@ -150,15 +198,27 @@ Future<Uint8List> exportPhotoboothJpeg(PhotoboothScene scene) async {
 }
 
 Uint8List _encodePhotoboothJpeg(Uint8List png) {
+  const maxBytes = 400000;
   final image = img.decodePng(png);
   if (image == null) throw StateError('Could not decode photobooth export');
   // JPEG has no alpha: flatten transparent parts onto white explicitly.
   final flattened = img.Image(width: image.width, height: image.height);
   img.fill(flattened, color: img.ColorRgb8(255, 255, 255));
   img.compositeImage(flattened, image);
-  for (final quality in [92, 85, 75, 60]) {
+  for (final quality in [90, 82, 74]) {
     final bytes = img.encodeJpg(flattened, quality: quality);
-    if (bytes.length < 6000000) return bytes;
+    if (bytes.length <= maxBytes) return bytes;
   }
-  throw StateError('Photobooth JPEG exceeds the 6 MB upload limit');
+
+  for (final side in [864, 720, 540, 360]) {
+    final resized = img.copyResize(
+      flattened,
+      width: side,
+      height: side,
+      interpolation: img.Interpolation.average,
+    );
+    final bytes = img.encodeJpg(resized, quality: 80);
+    if (bytes.length <= maxBytes) return bytes;
+  }
+  throw StateError('Photobooth JPEG exceeds the 400 KB export limit');
 }

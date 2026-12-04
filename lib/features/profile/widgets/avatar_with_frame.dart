@@ -3,10 +3,23 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/avatar_frames.dart';
+import '../../../core/services/avatar_color_store.dart';
+import '../../../core/widgets/app_avatar.dart';
 import 'avatar_frame_painter.dart';
 
 class AvatarWithFrame extends StatelessWidget {
   final String avatarUrl;
+  final String? name;
+  final String? accountId;
+
+  static String initials(String? name) {
+    final words = (name ?? '').trim().split(RegExp(r'\s+'));
+    if (words.first.isEmpty) return '';
+    final first = words.first.characters.first;
+    final last = words.length > 1 ? words.last.characters.first : '';
+    return '$first$last'.toUpperCase().characters.take(2).toString();
+  }
+
   final String? frameId;
 
   /// Original avatar diameter; ornaments may extend slightly beyond the rim.
@@ -18,6 +31,8 @@ class AvatarWithFrame extends StatelessWidget {
   const AvatarWithFrame({
     super.key,
     required this.avatarUrl,
+    this.name,
+    this.accountId,
     this.frameId,
     this.size = 54.0,
     this.onTap,
@@ -28,6 +43,7 @@ class AvatarWithFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final frame = AvatarFrames.getById(frameId);
+    final url = avatarUrl.trim();
     final isHighTier = frame.requiredStreak >= 100;
     final isUltraTier = frame.requiredStreak >= 400;
     final borderWidth =
@@ -61,14 +77,18 @@ class AvatarWithFrame extends StatelessWidget {
           padding: const EdgeInsets.all(2.0),
           child: CircleAvatar(
             backgroundColor: AppColors.primaryBlue.withValues(alpha: 0.12),
-            backgroundImage: avatarUrl.trim().isNotEmpty
-                ? CachedNetworkImageProvider(avatarUrl.trim())
-                : null,
-            child: avatarUrl.trim().isEmpty
-                ? Icon(
-                    placeholderIcon,
-                    color: AppColors.primaryBlue,
-                    size: size * 0.48,
+            backgroundImage:
+                url.isNotEmpty ? CachedNetworkImageProvider(url) : null,
+            child: url.isEmpty
+                ? AvatarInitials(
+                    name,
+                    accountId: accountId,
+                    placeholderIcon: placeholderIcon,
+                    style: TextStyle(
+                      color: AppColors.primaryBlue,
+                      fontWeight: FontWeight.w800,
+                      fontSize: size * 0.42,
+                    ),
                   )
                 : null,
           ),
@@ -88,5 +108,47 @@ class AvatarWithFrame extends StatelessWidget {
         child: avatarCore,
       ),
     );
+  }
+}
+
+class AvatarInitials extends StatelessWidget {
+  const AvatarInitials(
+    this.name, {
+    super.key,
+    required this.style,
+    this.accountId,
+    this.placeholderIcon = Icons.person_rounded,
+  });
+
+  final String? name;
+  final String? accountId;
+  final TextStyle style;
+  final IconData placeholderIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final letters = AvatarWithFrame.initials(name);
+    final id = accountId;
+    final background =
+        id == null || id.isEmpty ? null : AvatarColorStore.background(id);
+    final color = background == null
+        ? style.color
+        : AvatarColorStore.foreground(background);
+    final child = letters.isNotEmpty
+        ? AvatarInitialLabel(
+            letters,
+            style: style.copyWith(
+              color: color,
+              fontSize: (style.fontSize ?? 14) * 1.15,
+            ),
+          )
+        : Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Icon(placeholderIcon, size: style.fontSize, color: color),
+            ),
+          );
+    if (background == null) return child;
+    return ClipOval(child: ColoredBox(color: background, child: child));
   }
 }

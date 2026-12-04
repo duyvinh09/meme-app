@@ -8,6 +8,22 @@
             name="description"
             content="Meme là ứng dụng ghi chép chi tiêu kết hợp lưu giữ khoảnh khắc và kết nối bạn bè."
         />
+        <meta name="application-name" content="Meme" />
+        <meta name="apple-mobile-web-app-title" content="Meme" />
+        <link rel="icon" type="image/png" sizes="512x512" href="./assets/icons/memeapp_favicon.png" />
+        <link rel="shortcut icon" type="image/png" href="./assets/icons/memeapp_favicon.png" />
+        <link rel="apple-touch-icon" href="./assets/icons/memeapp_favicon.png" />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="Meme — Quản lý chi tiêu theo cách của bạn" />
+        <meta property="og:url" content="https://heymeme.app/" />
+        <meta property="og:image" content="https://heymeme.app/assets/icons/memeapp_icon2.png" />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:width" content="1254" />
+        <meta property="og:image:height" content="1254" />
+        <meta property="og:image:alt" content="Biểu tượng ứng dụng Meme" />
+        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:image" content="https://heymeme.app/assets/icons/memeapp_icon2.png" />
+        <meta name="twitter:image:alt" content="Biểu tượng ứng dụng Meme" />
         <title>Meme — Quản lý chi tiêu theo cách của bạn</title>
         <style>
             @font-face {
@@ -81,9 +97,18 @@
             .brand-mark {
                 width: 44px;
                 height: 44px;
-                border-radius: 14px;
-                object-fit: cover;
+                border-radius: 12px;
+                overflow: hidden;
+                flex-shrink: 0;
                 box-shadow: 0 8px 18px rgba(8, 127, 206, 0.24);
+            }
+
+            .brand-mark img {
+                width: 100%;
+                height: 100%;
+                display: block;
+                object-fit: cover;
+                transform: scale(1.26);
             }
 
             .brand-name { font-size: 1.15rem; }
@@ -395,7 +420,9 @@
         <div class="page">
             <header class="topbar">
                 <a class="brand" href="#" aria-label="Meme">
-                    <img class="brand-mark" src="./assets/icons/memeapp_icon2.png" alt="" />
+                    <span class="brand-mark">
+                        <img src="./assets/icons/memeapp_icon2.png" alt="" />
+                    </span>
                     <span class="brand-name">Meme</span>
                 </a>
                 <div class="language-switcher" role="group" aria-label="Language">
@@ -462,13 +489,13 @@
 
                 <section class="section" aria-labelledby="ai-title">
                     <div class="ai-roadmap">
-                        <h2 id="ai-title" data-i18n="aiTitle">Meme sẽ còn hiểu bạn hơn nữa ✨</h2>
+                        <h2 id="ai-title" data-i18n="aiTitle">Meme sẽ còn hiểu bạn hơn nữa</h2>
                         <p data-i18n="aiIntro">AI là roadmap tiếp theo của Meme — giúp biến việc nhập chi tiêu thành một thao tác nhanh, vui và thông minh hơn.</p>
                         <div class="ai-list">
-                            <div class="ai-item"><strong data-i18n="aiOneTitle">🤖 Tự phân loại ảnh</strong><span data-i18n="aiOneText">Nhận diện bữa ăn, mua sắm, di chuyển và gợi ý danh mục.</span></div>
-                            <div class="ai-item"><strong data-i18n="aiTwoTitle">🧾 Quét hóa đơn</strong><span data-i18n="aiTwoText">Đọc tổng tiền, cửa hàng và mặt hàng chỉ với một lần chụp.</span></div>
-                            <div class="ai-item"><strong data-i18n="aiThreeTitle">✨ Caption thông minh</strong><span data-i18n="aiThreeText">Gợi ý caption vui đúng mood và câu chuyện của bạn.</span></div>
-                            <div class="ai-item"><strong data-i18n="aiFourTitle">🧠 Trợ lý tài chính</strong><span data-i18n="aiFourText">Hỏi đáp về chi tiêu, ngân sách và nhận lời khuyên cá nhân.</span></div>
+                            <div class="ai-item"><strong data-i18n="aiOneTitle">Tự phân loại ảnh</strong><span data-i18n="aiOneText">Nhận diện bữa ăn, mua sắm, di chuyển và gợi ý danh mục.</span></div>
+                            <div class="ai-item"><strong data-i18n="aiTwoTitle">Quét hóa đơn</strong><span data-i18n="aiTwoText">Đọc tổng tiền, cửa hàng và mặt hàng chỉ với một lần chụp.</span></div>
+                            <div class="ai-item"><strong data-i18n="aiThreeTitle">Caption thông minh</strong><span data-i18n="aiThreeText">Gợi ý caption vui đúng mood và câu chuyện của bạn.</span></div>
+                            <div class="ai-item"><strong data-i18n="aiFourTitle">Trợ lý tài chính</strong><span data-i18n="aiFourText">Hỏi đáp về chi tiêu, ngân sách và nhận lời khuyên cá nhân.</span></div>
                         </div>
                     </div>
                 </section>
@@ -517,15 +544,15 @@
                     stepTwoText: "Nếu Android hỏi, cấp quyền cài ứng dụng từ nguồn này trong phần cài đặt bảo mật.",
                     stepThreeTitle: "Mở Meme",
                     stepThreeText: "Mở ứng dụng, đăng nhập hoặc tạo tài khoản rồi bắt đầu ghi lại giao dịch đầu tiên.",
-                    aiTitle: "Meme sẽ còn hiểu bạn hơn nữa ✨",
+                    aiTitle: "Meme sẽ còn hiểu bạn hơn nữa",
                     aiIntro: "AI là roadmap tiếp theo của Meme — giúp biến việc nhập chi tiêu thành một thao tác nhanh, vui và thông minh hơn.",
-                    aiOneTitle: "🤖 Tự phân loại ảnh",
+                    aiOneTitle: "Tự phân loại ảnh",
                     aiOneText: "Nhận diện bữa ăn, mua sắm, di chuyển và gợi ý danh mục.",
-                    aiTwoTitle: "🧾 Quét hóa đơn",
+                    aiTwoTitle: "Quét hóa đơn",
                     aiTwoText: "Đọc tổng tiền, cửa hàng và mặt hàng chỉ với một lần chụp.",
-                    aiThreeTitle: "✨ Caption thông minh",
+                    aiThreeTitle: "Caption thông minh",
                     aiThreeText: "Gợi ý caption vui đúng mood và câu chuyện của bạn.",
-                    aiFourTitle: "🧠 Trợ lý tài chính",
+                    aiFourTitle: "Trợ lý tài chính",
                     aiFourText: "Hỏi đáp về chi tiêu, ngân sách và nhận lời khuyên cá nhân.",
                     footer: "Meme — Every expense tells a story.",
                     source: "Mã nguồn trên GitHub"
@@ -565,15 +592,15 @@
                     stepTwoText: "If Android asks, allow installs from this source in your security settings.",
                     stepThreeTitle: "Open Meme",
                     stepThreeText: "Open the app, sign in or create an account, then record your first transaction.",
-                    aiTitle: "Meme will understand you even better ✨",
+                    aiTitle: "Meme will understand you even better",
                     aiIntro: "AI is next on Meme's roadmap — making expense input faster, more playful, and more helpful.",
-                    aiOneTitle: "🤖 Automatic photo categories",
+                    aiOneTitle: "Automatic photo categories",
                     aiOneText: "Recognize food, shopping, transport, and suggest a category.",
-                    aiTwoTitle: "🧾 Receipt scanning",
+                    aiTwoTitle: "Receipt scanning",
                     aiTwoText: "Read totals, shops, and line items from a single photo.",
-                    aiThreeTitle: "✨ Smart captions",
+                    aiThreeTitle: "Smart captions",
                     aiThreeText: "Suggest a fun caption that matches your mood and story.",
-                    aiFourTitle: "🧠 Financial assistant",
+                    aiFourTitle: "Financial assistant",
                     aiFourText: "Ask about spending, budgets, and get personal guidance.",
                     footer: "Meme — Every expense tells a story.",
                     source: "View source on GitHub"
