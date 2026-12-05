@@ -183,20 +183,15 @@ class BudgetController extends ChangeNotifier {
   /// 1. Specific budget matching [category].
   /// 2. Total budget ('total') with total name as fallback.
   BudgetModel? findApplicableBudgetForExpense({required String category}) {
+    BudgetModel? overallBudget;
     for (final budget in budgets) {
-      if (BudgetCycleHelper.matchesCategory(budget, category)) {
+      if (BudgetCycleHelper.isOverallBudget(budget)) {
+        overallBudget ??= budget;
+      } else if (BudgetCycleHelper.matchesCategory(budget, category)) {
         return budget;
       }
     }
-
-    for (final budget in budgets) {
-      if (budget.budgetType == 'total' &&
-          BudgetCycleHelper.isTotalBudgetName(budget.name)) {
-        return budget;
-      }
-    }
-
-    return null;
+    return overallBudget;
   }
 
   @override

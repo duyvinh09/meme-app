@@ -4,5 +4,5 @@ enum CameraCaptureMode {
   video;
 
   bool get allowsPhotobooth => this == CameraCaptureMode.photo;
-  bool get allowsGallery => this != CameraCaptureMode.bill;
+  bool get allowsGallery => this == CameraCaptureMode.photo;
 }

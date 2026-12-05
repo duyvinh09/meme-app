@@ -1031,6 +1031,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                                           myUid: myUid,
                                           groupName: groupName,
                                           groupColorHex: groupColorHex,
+                                          isSystemMessage: data['lastType'] == 'system',
                                           participants: participants,
                                           lastMessage: lastMessage,
                                           lastSenderId: lastSenderId,
@@ -1514,6 +1515,7 @@ class _ConversationItemTile extends StatelessWidget {
 }
 
 class _GroupConversationItemTile extends StatelessWidget {
+  final bool isSystemMessage;
   final String groupId;
   final String myUid;
   final String groupName;
@@ -1534,6 +1536,7 @@ class _GroupConversationItemTile extends StatelessWidget {
 
   const _GroupConversationItemTile({
     super.key,
+    required this.isSystemMessage,
     required this.groupId,
     required this.myUid,
     required this.groupName,
@@ -1569,7 +1572,9 @@ class _GroupConversationItemTile extends StatelessWidget {
 
     final localizedLastMessage =
         GroupChatConversationScreen.localizeGroupSystemText(
-            context, lastMessage);
+            context, lastMessage,
+            currency: isSystemMessage ? context.watch<LocalSettingsService>().currency : null,
+          );
 
     if (searchQuery.isNotEmpty) {
       final query = searchQuery.toLowerCase();

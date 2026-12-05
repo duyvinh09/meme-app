@@ -896,11 +896,77 @@ abstract class AppLocalizations {
   /// **'Số kỳ'**
   String get periodCount;
 
+  /// No description provided for @budgetCashFlowChartTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Biến động thu chi'**
+  String get budgetCashFlowChartTitle;
+
+  /// No description provided for @budgetInactiveInPeriod.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngân sách chưa hoạt động trong kỳ này.'**
+  String get budgetInactiveInPeriod;
+
   /// No description provided for @compareOverPeriods.
   ///
   /// In vi, this message translates to:
   /// **'So sánh qua từng kỳ'**
   String get compareOverPeriods;
+
+  /// No description provided for @cycleEndsToday.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết thúc hôm nay'**
+  String get cycleEndsToday;
+
+  /// No description provided for @cycleEndsTomorrow.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết thúc ngày mai'**
+  String get cycleEndsTomorrow;
+
+  /// No description provided for @cycleDaysLeft.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn {days} ngày'**
+  String cycleDaysLeft(int days);
+
+  /// No description provided for @cycleMonthsLeft.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn {months} tháng'**
+  String cycleMonthsLeft(int months);
+
+  /// No description provided for @cycleMonthsDaysLeft.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn {months} tháng {days} ngày'**
+  String cycleMonthsDaysLeft(int months, int days);
+
+  /// No description provided for @cycleEndsOn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết thúc {date}'**
+  String cycleEndsOn(String date);
+
+  /// No description provided for @cycleEndedOn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã kết thúc {date}'**
+  String cycleEndedOn(String date);
+
+  /// No description provided for @cycleStartsOn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bắt đầu {date}'**
+  String cycleStartsOn(String date);
+
+  /// No description provided for @budgetChartLimit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hạn mức'**
+  String get budgetChartLimit;
 
   /// No description provided for @budgetLimitLegend.
   ///
@@ -917,7 +983,7 @@ abstract class AppLocalizations {
   /// No description provided for @overBudgetLegend.
   ///
   /// In vi, this message translates to:
-  /// **'Vượt ngân sách!'**
+  /// **'Vượt ngân sách'**
   String get overBudgetLegend;
 
   /// No description provided for @periodDetail.
@@ -947,7 +1013,7 @@ abstract class AppLocalizations {
   /// No description provided for @overBudgetWarning.
   ///
   /// In vi, this message translates to:
-  /// **'Vượt ngân sách!'**
+  /// **'Vượt ngân sách'**
   String get overBudgetWarning;
 
   /// No description provided for @budgetNamePreview.
@@ -2072,6 +2138,18 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Thêm chi tiết'**
   String get addDetails;
+
+  /// No description provided for @budgetExcessAmount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số tiền vượt'**
+  String get budgetExcessAmount;
+
+  /// No description provided for @confirmSaveOverBudget.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn vẫn muốn lưu giao dịch này chứ?'**
+  String get confirmSaveOverBudget;
 
   /// No description provided for @overBudgetLimitTitle.
   ///

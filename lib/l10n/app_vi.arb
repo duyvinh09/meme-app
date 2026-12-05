@@ -240,10 +240,66 @@
   "bestPeriod": "Kỳ tốt nhất",
   "worstPeriod": "Kỳ tệ nhất",
   "periodCount": "Số kỳ",
+  "budgetCashFlowChartTitle": "Biến động thu chi",
+  "budgetInactiveInPeriod": "Ngân sách chưa hoạt động trong kỳ này.",
   "compareOverPeriods": "So sánh qua từng kỳ",
+  "cycleEndsToday": "Kết thúc hôm nay",
+  "cycleEndsTomorrow": "Kết thúc ngày mai",
+  "cycleDaysLeft": "Còn {days} ngày",
+  "@cycleDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleMonthsLeft": "Còn {months} tháng",
+  "@cycleMonthsLeft": {
+    "placeholders": {
+      "months": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleMonthsDaysLeft": "Còn {months} tháng {days} ngày",
+  "@cycleMonthsDaysLeft": {
+    "placeholders": {
+      "months": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleEndsOn": "Kết thúc {date}",
+  "@cycleEndsOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cycleEndedOn": "Đã kết thúc {date}",
+  "@cycleEndedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cycleStartsOn": "Bắt đầu {date}",
+  "@cycleStartsOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetChartLimit": "Hạn mức",
   "budgetLimitLegend": "Giới hạn ngân sách",
   "withinBudgetLegend": "Trong ngân sách",
-  "overBudgetLegend": "Vượt ngân sách!",
+  "overBudgetLegend": "Vượt ngân sách",
   "periodDetail": "Chi tiết từng kỳ",
   "currentPeriod": "Hiện tại",
   "remainingLabel": "Còn lại: {amount}",
@@ -262,7 +318,7 @@
       }
     }
   },
-  "overBudgetWarning": "Vượt ngân sách!",
+  "overBudgetWarning": "Vượt ngân sách",
   "budgetNamePreview": "Tên ngân sách",
   "forgotPasswordTitle": "Quên mật khẩu",
   "forgotPasswordInstruction": "Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu.",
@@ -627,6 +683,8 @@
   "everyone": "Mọi người",
   "maxAmountDigits": "Tối đa 12 chữ số (trăm tỷ)",
   "addDetails": "Thêm chi tiết",
+  "budgetExcessAmount": "Số tiền vượt",
+  "confirmSaveOverBudget": "Bạn vẫn muốn lưu giao dịch này chứ?",
   "overBudgetLimitTitle": "Vượt mục tiêu ngân sách",
   "overBudgetLimitWarning": "Giao dịch này sẽ khiến chủ đề \"{name}\" vượt mục tiêu {limit} khoảng {over}. Bạn vẫn muốn lưu chứ?",
   "@overBudgetLimitWarning": {

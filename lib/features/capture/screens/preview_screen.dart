@@ -40,6 +40,7 @@ import '../models/receipt_autofill_policy.dart';
 import '../models/receipt_scan_result.dart';
 import '../models/image_category_policy.dart';
 import '../widgets/receipt_scan_feedback.dart';
+import '../widgets/budget_limit_dialog.dart';
 import '../models/photobooth_preview_capture.dart';
 import '../services/photobooth_canvas.dart';
 import '../widgets/amount_calculator_keypad_sheet.dart';
@@ -1117,8 +1118,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
     final budgetCtrl = context.read<BudgetController>();
     final budget =
-        budgetCtrl.findApplicableBudgetForExpense(category: category) ??
-            budgetCtrl.findBudgetByName(category);
+        budgetCtrl.findApplicableBudgetForExpense(category: category);
 
     if (budget == null) return true;
     if (budget.limitAmount <= 0) return true;
@@ -1133,24 +1133,12 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) {
-        return AlertDialog(
-          title: Text(context.l10n.overBudgetLimitTitle),
-          content: Text(
-            context.l10n.overBudgetLimitWarning(category, limitText, overText),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(context.l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(context.l10n.saveAnyway),
-            ),
-          ],
-        );
-      },
+      builder: (_) => BudgetLimitDialog(
+        budgetName: BudgetNameLocalizer.display(context, budget.name,
+            budgetNameEn: budget.nameEn),
+        limit: limitText,
+        over: overText,
+      ),
     );
 
     return ok == true;

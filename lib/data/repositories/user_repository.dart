@@ -1704,6 +1704,7 @@ class UserRepository {
           groupId: groupId,
           systemText: systemText,
           actorUid: actorUid,
+          transactionAmount: amount,
         );
       } catch (_) {}
     }
