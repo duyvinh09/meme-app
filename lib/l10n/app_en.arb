@@ -240,10 +240,66 @@
   "bestPeriod": "Best period",
   "worstPeriod": "Worst period",
   "periodCount": "Period count",
+  "budgetCashFlowChartTitle": "Income and spending trends",
+  "budgetInactiveInPeriod": "The budget was not active in this period.",
   "compareOverPeriods": "Compare over periods",
+  "cycleEndsToday": "Ends today",
+  "cycleEndsTomorrow": "Ends tomorrow",
+  "cycleDaysLeft": "{days, plural, =1{1 day} other{{days} days}} left",
+  "@cycleDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleMonthsLeft": "{months, plural, =1{1 month} other{{months} months}} left",
+  "@cycleMonthsLeft": {
+    "placeholders": {
+      "months": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleMonthsDaysLeft": "{months, plural, =1{1 month} other{{months} months}} {days, plural, =1{1 day} other{{days} days}} left",
+  "@cycleMonthsDaysLeft": {
+    "placeholders": {
+      "months": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleEndsOn": "Ends {date}",
+  "@cycleEndsOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cycleEndedOn": "Ended {date}",
+  "@cycleEndedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cycleStartsOn": "Starts {date}",
+  "@cycleStartsOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetChartLimit": "Limit",
   "budgetLimitLegend": "Budget limit",
   "withinBudgetLegend": "Within budget",
-  "overBudgetLegend": "Over budget!",
+  "overBudgetLegend": "Over budget",
   "periodDetail": "Period detail",
   "currentPeriod": "Current",
   "remainingLabel": "Remaining: {amount}",
@@ -262,7 +318,7 @@
       }
     }
   },
-  "overBudgetWarning": "Over budget!",
+  "overBudgetWarning": "Over budget",
   "budgetNamePreview": "Budget Name",
   "forgotPasswordTitle": "Forgot Password",
   "forgotPasswordInstruction": "Enter your registered email to receive a password reset link.",
@@ -628,6 +684,8 @@
   "everyone": "Everyone",
   "maxAmountDigits": "Maximum 12 digits",
   "addDetails": "Add details",
+  "budgetExcessAmount": "Amount over budget",
+  "confirmSaveOverBudget": "Do you still want to save this transaction?",
   "overBudgetLimitTitle": "Over budget target",
   "overBudgetLimitWarning": "This transaction will cause the theme \"{name}\" to exceed the target of {limit} by about {over}. Do you still want to save?",
   "@overBudgetLimitWarning": {

@@ -451,7 +451,52 @@ class AppLocalizationsVi extends AppLocalizations {
   String get periodCount => 'Số kỳ';
 
   @override
+  String get budgetCashFlowChartTitle => 'Biến động thu chi';
+
+  @override
+  String get budgetInactiveInPeriod => 'Ngân sách chưa hoạt động trong kỳ này.';
+
+  @override
   String get compareOverPeriods => 'So sánh qua từng kỳ';
+
+  @override
+  String get cycleEndsToday => 'Kết thúc hôm nay';
+
+  @override
+  String get cycleEndsTomorrow => 'Kết thúc ngày mai';
+
+  @override
+  String cycleDaysLeft(int days) {
+    return 'Còn $days ngày';
+  }
+
+  @override
+  String cycleMonthsLeft(int months) {
+    return 'Còn $months tháng';
+  }
+
+  @override
+  String cycleMonthsDaysLeft(int months, int days) {
+    return 'Còn $months tháng $days ngày';
+  }
+
+  @override
+  String cycleEndsOn(String date) {
+    return 'Kết thúc $date';
+  }
+
+  @override
+  String cycleEndedOn(String date) {
+    return 'Đã kết thúc $date';
+  }
+
+  @override
+  String cycleStartsOn(String date) {
+    return 'Bắt đầu $date';
+  }
+
+  @override
+  String get budgetChartLimit => 'Hạn mức';
 
   @override
   String get budgetLimitLegend => 'Giới hạn ngân sách';
@@ -460,7 +505,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get withinBudgetLegend => 'Trong ngân sách';
 
   @override
-  String get overBudgetLegend => 'Vượt ngân sách!';
+  String get overBudgetLegend => 'Vượt ngân sách';
 
   @override
   String get periodDetail => 'Chi tiết từng kỳ';
@@ -479,7 +524,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get overBudgetWarning => 'Vượt ngân sách!';
+  String get overBudgetWarning => 'Vượt ngân sách';
 
   @override
   String get budgetNamePreview => 'Tên ngân sách';
@@ -1110,6 +1155,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get addDetails => 'Thêm chi tiết';
+
+  @override
+  String get budgetExcessAmount => 'Số tiền vượt';
+
+  @override
+  String get confirmSaveOverBudget => 'Bạn vẫn muốn lưu giao dịch này chứ?';
 
   @override
   String get overBudgetLimitTitle => 'Vượt mục tiêu ngân sách';

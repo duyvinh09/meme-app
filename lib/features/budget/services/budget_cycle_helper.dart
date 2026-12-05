@@ -92,10 +92,13 @@ class BudgetCycleHelper {
         s == 'all spending';
   }
 
+  static bool isOverallBudget(BudgetModel budget) =>
+      budget.budgetType == 'total' && isTotalBudgetName(budget.name);
+
   /// Checks if a transaction's category matches the budget criteria.
   static bool matchesCategory(BudgetModel budget, String txCategory) {
     // Only genuine overall total spending budgets match all transactions
-    if (budget.budgetType == 'total' && isTotalBudgetName(budget.name)) {
+    if (isOverallBudget(budget)) {
       return true;
     }
 
@@ -346,7 +349,7 @@ class BudgetCycleHelper {
             final label = '${_pad(dayDate.day)}/${_pad(dayDate.month)}';
             items.add(BudgetCycleHistoryItem(
               label: label,
-              shortLabel: _pad(dayDate.day),
+              shortLabel: label,
               startDate: start,
               endDate: end,
               spentAmount: spent,

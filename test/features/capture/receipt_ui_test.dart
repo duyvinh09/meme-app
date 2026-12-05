@@ -101,7 +101,9 @@ void main() {
       CameraCaptureMode.bill,
       CameraCaptureMode.video
     ]);
+    expect(CameraCaptureMode.photo.allowsGallery, isTrue);
     expect(CameraCaptureMode.bill.allowsGallery, isFalse);
+    expect(CameraCaptureMode.video.allowsGallery, isFalse);
     expect(CameraCaptureMode.bill.allowsPhotobooth, isFalse);
     expect(CameraCaptureMode.photo.allowsPhotobooth, isTrue);
     expect(CameraCaptureMode.video.allowsPhotobooth, isFalse);

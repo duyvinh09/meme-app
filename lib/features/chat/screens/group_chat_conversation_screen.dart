@@ -15,6 +15,7 @@ import '../../../core/services/local_settings_service.dart';
 import '../../../core/services/sound_effect_service.dart';
 import '../../../core/utils/app_toast.dart';
 import '../../../core/utils/budget_name_localizer.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../../../data/models/chat_bubble_theme.dart';
 import '../../../data/models/chat_message_model.dart';
 import '../../../data/models/transaction_model.dart';
@@ -110,7 +111,34 @@ class GroupChatConversationScreen extends StatefulWidget {
     this.initialPostAuthor,
   });
 
-  static String localizeGroupSystemText(BuildContext context, String rawText) {
+  // Older group events only store the formatted VND amount inside the sentence.
+  static final _eventAmount = RegExp(
+    r'((?:đã thêm chi tiêu|đã chi tiêu|thêm chi tiêu|đã đóng góp|đã nạp|nạp|'
+    r'added (?:an )?expense of|shared spending of|deposited|contributed)\s+)'
+    r'(\d{1,3}(?:[., \u00a0\u202f]\d{3})+|\d+)[\s\u00a0\u202f]*(?:₫|đ|VND)(?=\s|$)',
+    caseSensitive: false,
+  );
+
+  static String localizeGroupSystemText(
+    BuildContext context,
+    String rawText, {
+    String? currency,
+    double? amountVnd,
+  }) {
+    final text = _translateGroupSystemText(context, rawText);
+    if (AppCurrencyFormatter.normalizeCurrency(currency) != 'USD') return text;
+    final match = _eventAmount.firstMatch(text);
+    if (match == null) return text;
+    final number = match.group(2)!;
+    final value = amountVnd ??
+        double.tryParse(number.replaceAll(RegExp(r'\D'), ''));
+    if (value == null) return text;
+    final start = match.start + match.group(1)!.length;
+    return text.replaceRange(start, match.end,
+        AppCurrencyFormatter.formatFromVnd(amountVnd: value, currency: currency));
+  }
+
+  static String _translateGroupSystemText(BuildContext context, String rawText) {
     final isEn = Localizations.localeOf(context).languageCode == 'en';
     var cleanText = rawText.trim();
     if (cleanText.isEmpty) return rawText;
@@ -3049,7 +3077,11 @@ class _GroupChatConversationScreenState
     final isEn = Localizations.localeOf(context).languageCode == 'en';
     final timeStr = DateFormat('HH:mm').format(msg.createdAt);
     final text =
-        GroupChatConversationScreen.localizeGroupSystemText(context, msg.text);
+        GroupChatConversationScreen.localizeGroupSystemText(
+          context, msg.text,
+          currency: context.watch<LocalSettingsService>().currency,
+          amountVnd: msg.transactionAmount,
+        );
     final rawTextLower = msg.text.toLowerCase();
 
     Color badgeColor;

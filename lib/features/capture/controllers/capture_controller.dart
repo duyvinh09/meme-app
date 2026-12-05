@@ -385,7 +385,7 @@ class CaptureController extends ChangeNotifier {
             postCaption: savedTx.caption.isNotEmpty ? savedTx.caption : null,
             postCreatedAt: savedTx.createdAt,
             transactionCategory: effectiveGroupExpense ? category : null,
-            transactionAmount: effectiveGroupExpense ? amount : null,
+            transactionAmount: amount,
           );
         } catch (_) {}
       }

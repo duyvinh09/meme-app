@@ -452,7 +452,77 @@ class AppLocalizationsEn extends AppLocalizations {
   String get periodCount => 'Period count';
 
   @override
+  String get budgetCashFlowChartTitle => 'Income and spending trends';
+
+  @override
+  String get budgetInactiveInPeriod =>
+      'The budget was not active in this period.';
+
+  @override
   String get compareOverPeriods => 'Compare over periods';
+
+  @override
+  String get cycleEndsToday => 'Ends today';
+
+  @override
+  String get cycleEndsTomorrow => 'Ends tomorrow';
+
+  @override
+  String cycleDaysLeft(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$_temp0 left';
+  }
+
+  @override
+  String cycleMonthsLeft(int months) {
+    String _temp0 = intl.Intl.pluralLogic(
+      months,
+      locale: localeName,
+      other: '$months months',
+      one: '1 month',
+    );
+    return '$_temp0 left';
+  }
+
+  @override
+  String cycleMonthsDaysLeft(int months, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      months,
+      locale: localeName,
+      other: '$months months',
+      one: '1 month',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$_temp0 $_temp1 left';
+  }
+
+  @override
+  String cycleEndsOn(String date) {
+    return 'Ends $date';
+  }
+
+  @override
+  String cycleEndedOn(String date) {
+    return 'Ended $date';
+  }
+
+  @override
+  String cycleStartsOn(String date) {
+    return 'Starts $date';
+  }
+
+  @override
+  String get budgetChartLimit => 'Limit';
 
   @override
   String get budgetLimitLegend => 'Budget limit';
@@ -461,7 +531,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get withinBudgetLegend => 'Within budget';
 
   @override
-  String get overBudgetLegend => 'Over budget!';
+  String get overBudgetLegend => 'Over budget';
 
   @override
   String get periodDetail => 'Period detail';
@@ -480,7 +550,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get overBudgetWarning => 'Over budget!';
+  String get overBudgetWarning => 'Over budget';
 
   @override
   String get budgetNamePreview => 'Budget Name';
@@ -1112,6 +1182,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addDetails => 'Add details';
+
+  @override
+  String get budgetExcessAmount => 'Amount over budget';
+
+  @override
+  String get confirmSaveOverBudget =>
+      'Do you still want to save this transaction?';
 
   @override
   String get overBudgetLimitTitle => 'Over budget target';
