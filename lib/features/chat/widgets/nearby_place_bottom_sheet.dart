@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -10,6 +13,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/location_service.dart';
 import '../../../core/services/nearby_place_service.dart';
+import '../../../core/services/nearby_place_budget_ranker.dart';
+import '../../../core/services/place_phone_service.dart';
+import '../../auth/controllers/auth_controller.dart';
 import '../../../data/models/nearby_place_model.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -26,14 +32,50 @@ const double _kApiScanRadiusKm = 5.0;
 Future<void> showNearbyPlaceBottomSheet(
   BuildContext context, {
   required String spendingCategory,
+  String? groupId,
 }) {
+  final uid = groupId == null ? null : context.read<AuthController>().user?.uid;
+  final fundStream = groupId == null || uid == null
+      ? null
+      : FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .collection('groups')
+          .doc(groupId)
+          .snapshots();
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     enableDrag: true,
-    builder: (_) => NearbyPlaceBottomSheet(
-      spendingCategory: spendingCategory,
+    builder: (_) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: fundStream,
+      builder: (context, snapshot) {
+        final data = snapshot.hasError ? null : snapshot.data?.data();
+        final current = data?['currentAmount'];
+        final spent = data?['spentAmount'] ?? 0;
+        final remaining = current is num &&
+                spent is num &&
+                current.toDouble().isFinite &&
+                spent.toDouble().isFinite
+            ? current.toDouble() - spent.toDouble()
+            : null;
+        final members = data?['memberIds'];
+        final memberCount = data?['memberCount'];
+        final count = members is List && members.isNotEmpty
+            ? members
+                .whereType<String>()
+                .where((id) => id.trim().isNotEmpty)
+                .toSet()
+                .length
+            : memberCount is num && memberCount.isFinite && memberCount > 0
+                ? memberCount.toInt()
+                : 0;
+        return NearbyPlaceBottomSheet(
+            spendingCategory: spendingCategory,
+            remainingBudgetVnd: remaining,
+            groupSize: count);
+      },
     ),
   );
 }
@@ -44,10 +86,14 @@ Future<void> showNearbyPlaceBottomSheet(
 
 class NearbyPlaceBottomSheet extends StatefulWidget {
   final String spendingCategory;
+  final double? remainingBudgetVnd;
+  final int groupSize;
 
   const NearbyPlaceBottomSheet({
     super.key,
     required this.spendingCategory,
+    this.remainingBudgetVnd,
+    this.groupSize = 0,
   });
 
   @override
@@ -121,14 +167,16 @@ class _NearbyPlaceBottomSheetState extends State<NearbyPlaceBottomSheet>
   /// - Tab 3 km: 3.0 - 4.9 km (3000 m <= d < 5000 m)
   /// - Tab 5 km: 5.0 km+ (d >= 5000 m)
   List<NearbyPlace> get _currentFilteredPlaces {
+    final ranked = rankPlacesForBudget(_allPlaces,
+        remainingVnd: widget.remainingBudgetVnd, groupSize: widget.groupSize);
     if (_selectedRadiusTab == 1.0) {
-      return _allPlaces.where((p) => p.distanceMeters < 3000).toList();
+      return ranked.where((p) => p.distanceMeters < 3000).toList();
     } else if (_selectedRadiusTab == 3.0) {
-      return _allPlaces
+      return ranked
           .where((p) => p.distanceMeters >= 3000 && p.distanceMeters < 5000)
           .toList();
     } else {
-      return _allPlaces.where((p) => p.distanceMeters >= 5000).toList();
+      return ranked.where((p) => p.distanceMeters >= 5000).toList();
     }
   }
 
@@ -280,9 +328,11 @@ class _NearbyPlaceBottomSheetState extends State<NearbyPlaceBottomSheet>
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
+            const Icon(Icons.check_circle_rounded,
+                color: Colors.white, size: 18),
             const SizedBox(width: 8),
-            Text(isEn ? 'Address copied to clipboard!' : 'Đã sao chép địa chỉ!'),
+            Text(
+                isEn ? 'Address copied to clipboard!' : 'Đã sao chép địa chỉ!'),
           ],
         ),
         duration: const Duration(seconds: 2),
@@ -293,12 +343,23 @@ class _NearbyPlaceBottomSheetState extends State<NearbyPlaceBottomSheet>
     );
   }
 
-  Future<void> _callPlace(String phone) async {
-    final cleaned = phone.replaceAll(RegExp(r'[^\d+]'), '');
-    final uri = Uri(scheme: 'tel', path: cleaned);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
+  void _callPlace(String phone) {
+    unawaited(_openPlacePhone(phone));
+  }
+
+  Future<void> _openPlacePhone(String phone) async {
+    try {
+      if (await openPlaceDialer(phone)) return;
+    } catch (error) {
+      debugPrint('Could not open place dialer (${error.runtimeType})');
     }
+    if (!mounted) return;
+    final isEn = _isEnglish(context);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(isEn
+          ? 'Could not open the phone app. Please dial $phone manually.'
+          : 'Không mở được ứng dụng gọi điện. Bạn gọi số $phone thủ công nhé.'),
+    ));
   }
 
   // ── Build ───────────────────────────────────────────────────────────────────
@@ -409,6 +470,18 @@ class _NearbyPlaceBottomSheetState extends State<NearbyPlaceBottomSheet>
                   ),
                 ),
                 const SizedBox(height: 2),
+                if (widget.remainingBudgetVnd != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      isEn
+                          ? 'Fund left: ${NumberFormat.decimalPattern('vi_VN').format(widget.remainingBudgetVnd)} VND${widget.groupSize > 0 ? ' · Estimates for ${widget.groupSize} members' : ''}'
+                          : 'Quỹ còn: ${NumberFormat.decimalPattern('vi_VN').format(widget.remainingBudgetVnd)}đ${widget.groupSize > 0 ? ' · Ước tính cho ${widget.groupSize} thành viên' : ''}',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary(context)),
+                    ),
+                  ),
                 Row(
                   children: [
                     Container(
@@ -577,7 +650,8 @@ class _NearbyPlaceBottomSheetState extends State<NearbyPlaceBottomSheet>
               onTap: () => _onCategorySelected(cat),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
                 decoration: BoxDecoration(
                   color: isSelected
                       ? (isOriginal
@@ -685,7 +759,7 @@ class _NearbyPlaceBottomSheetState extends State<NearbyPlaceBottomSheet>
           onNavigate: () => _openDirections(place),
           onShare: () => _sharePlace(place, isEn),
           onCopyAddress: (addr) => _copyAddress(addr, isEn),
-          onCall: (phone) => _callPlace(phone),
+          onCall: _callPlace,
         );
       },
     );
@@ -711,7 +785,8 @@ class _NearbyPlaceBottomSheetState extends State<NearbyPlaceBottomSheet>
   }
 
   Widget _buildSkeletonCard(bool isDark, double shimmerValue) {
-    final baseColor = isDark ? const Color(0xFF1B202E) : const Color(0xFFEDEFF5);
+    final baseColor =
+        isDark ? const Color(0xFF1B202E) : const Color(0xFFEDEFF5);
     final highlightColor =
         isDark ? const Color(0xFF262D42) : const Color(0xFFF9FAFD);
 
@@ -730,7 +805,8 @@ class _NearbyPlaceBottomSheetState extends State<NearbyPlaceBottomSheet>
             width: 52,
             height: 52,
             decoration: BoxDecoration(
-              color: Color.lerp(baseColor, highlightColor, (shimmerValue * 2 - 1).abs()),
+              color: Color.lerp(
+                  baseColor, highlightColor, (shimmerValue * 2 - 1).abs()),
               borderRadius: BorderRadius.circular(16),
             ),
           ),
@@ -753,7 +829,8 @@ class _NearbyPlaceBottomSheetState extends State<NearbyPlaceBottomSheet>
                   width: 140,
                   height: 13,
                   decoration: BoxDecoration(
-                    color: Color.lerp(baseColor, highlightColor, (shimmerValue + 0.2) % 1.0),
+                    color: Color.lerp(
+                        baseColor, highlightColor, (shimmerValue + 0.2) % 1.0),
                     borderRadius: BorderRadius.circular(6),
                   ),
                 ),
@@ -762,7 +839,8 @@ class _NearbyPlaceBottomSheetState extends State<NearbyPlaceBottomSheet>
                   width: 90,
                   height: 11,
                   decoration: BoxDecoration(
-                    color: Color.lerp(baseColor, highlightColor, (shimmerValue + 0.4) % 1.0),
+                    color: Color.lerp(
+                        baseColor, highlightColor, (shimmerValue + 0.4) % 1.0),
                     borderRadius: BorderRadius.circular(6),
                   ),
                 ),
@@ -789,7 +867,9 @@ class _NearbyPlaceBottomSheetState extends State<NearbyPlaceBottomSheet>
       subtitle: isEn
           ? 'We found ${_allPlaces.length} places in other distances. Try tab ${alternateTab.toInt()} km!'
           : 'Có ${_allPlaces.length} địa điểm ở khoảng cách khác. Thử xem tab ${alternateTab.toInt()} km nhé!',
-      primaryButtonLabel: isEn ? 'Switch to ${alternateTab.toInt()} km' : 'Chuyển sang ${alternateTab.toInt()} km',
+      primaryButtonLabel: isEn
+          ? 'Switch to ${alternateTab.toInt()} km'
+          : 'Chuyển sang ${alternateTab.toInt()} km',
       onPrimaryButton: () => _onRadiusTabSelected(alternateTab),
     );
   }
@@ -807,7 +887,8 @@ class _NearbyPlaceBottomSheetState extends State<NearbyPlaceBottomSheet>
           ? 'Try picking another category from the list above.'
           : 'Thử chọn một danh mục khác ở danh sách bên trên nhé!',
       primaryButtonLabel: isEn ? 'Refresh' : 'Thử lại',
-      onPrimaryButton: () => _fetchPlaces(_selectedCategory, forceRefresh: true),
+      onPrimaryButton: () =>
+          _fetchPlaces(_selectedCategory, forceRefresh: true),
     );
   }
 
@@ -815,9 +896,7 @@ class _NearbyPlaceBottomSheetState extends State<NearbyPlaceBottomSheet>
     return _buildStateContainer(
       isDark: isDark,
       emoji: '📍',
-      title: isEn
-          ? 'Location permission needed'
-          : 'MeMe cần quyền vị trí',
+      title: isEn ? 'Location permission needed' : 'MeMe cần quyền vị trí',
       subtitle: isEn
           ? 'To discover amazing places around you, please grant location access.'
           : 'Để khám phá địa điểm thú vị gần bạn, vui lòng cấp quyền vị trí cho ứng dụng.',
@@ -1110,8 +1189,8 @@ class _PlaceCard extends StatelessWidget {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.warning
-                                      .withValues(alpha: 0.15),
+                                  color:
+                                      AppColors.warning.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(7),
                                 ),
                                 child: Row(
@@ -1210,7 +1289,8 @@ class _PlaceCard extends StatelessWidget {
               ),
 
               // Address Row (if available)
-              if (place.address != null && place.address!.trim().isNotEmpty) ...[
+              if (place.address != null &&
+                  place.address!.trim().isNotEmpty) ...[
                 const SizedBox(height: 9),
                 GestureDetector(
                   onTap: () => onCopyAddress(place.address!),
@@ -1248,7 +1328,8 @@ class _PlaceCard extends StatelessWidget {
                         Icon(
                           Icons.copy_rounded,
                           size: 12,
-                          color: AppColors.textSecondary(context).withValues(alpha: 0.6),
+                          color: AppColors.textSecondary(context)
+                              .withValues(alpha: 0.6),
                         ),
                       ],
                     ),
@@ -1317,8 +1398,8 @@ class _PlaceCard extends StatelessWidget {
                               .withValues(alpha: isDark ? 0.2 : 0.12),
                           borderRadius: BorderRadius.circular(13),
                           border: Border.all(
-                            color: const Color(0xFF10B981)
-                                .withValues(alpha: 0.35),
+                            color:
+                                const Color(0xFF10B981).withValues(alpha: 0.35),
                           ),
                         ),
                         child: Row(
@@ -1400,9 +1481,8 @@ class _PlaceCard extends StatelessWidget {
           width: 50,
           height: 50,
           decoration: BoxDecoration(
-            color: isDark
-                ? AppColors.darkInnerBorder
-                : AppColors.lightInnerBorder,
+            color:
+                isDark ? AppColors.darkInnerBorder : AppColors.lightInnerBorder,
             borderRadius: BorderRadius.circular(15),
             border: Border.all(color: AppColors.border(context)),
           ),
@@ -1431,7 +1511,8 @@ class _PlaceCard extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
-            color: AppColors.primaryBlueDark.withValues(alpha: isDark ? 0.22 : 0.1),
+            color: AppColors.primaryBlueDark
+                .withValues(alpha: isDark ? 0.22 : 0.1),
             borderRadius: BorderRadius.circular(7),
           ),
           child: Row(
@@ -1440,7 +1521,8 @@ class _PlaceCard extends StatelessWidget {
               Icon(
                 Icons.near_me_rounded,
                 size: 10,
-                color: isDark ? AppColors.primaryBlue : AppColors.primaryBlueDark,
+                color:
+                    isDark ? AppColors.primaryBlue : AppColors.primaryBlueDark,
               ),
               const SizedBox(width: 2),
               Text(
@@ -1448,7 +1530,9 @@ class _PlaceCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
-                  color: isDark ? AppColors.primaryBlue : AppColors.primaryBlueDark,
+                  color: isDark
+                      ? AppColors.primaryBlue
+                      : AppColors.primaryBlueDark,
                 ),
               ),
             ],

@@ -3458,7 +3458,8 @@ class _GroupChatConversationScreenState
       width: 250,
       child: FilledButton.icon(
         onPressed: () {
-          showNearbyPlaceBottomSheet(context, spendingCategory: category);
+          showNearbyPlaceBottomSheet(context,
+              spendingCategory: category, groupId: widget.groupId);
         },
         style: FilledButton.styleFrom(
           backgroundColor: colors.primaryContainer,
