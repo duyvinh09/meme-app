@@ -5,6 +5,8 @@ import '../../core/services/budget_translation_service.dart';
 import '../datasources/remote/transaction_remote_datasource.dart';
 import '../models/budget_model.dart';
 
+enum BudgetSaveError implements Exception { emptyName, invalidAmount, duplicateName, notFound }
+
 class BudgetRepository {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   final Uuid _uuid = const Uuid();
@@ -61,11 +63,11 @@ class BudgetRepository {
     final safeName = (name ?? category ?? '').trim();
 
     if (safeName.isEmpty) {
-      throw Exception('Tên chủ đề không được để trống');
+      throw BudgetSaveError.emptyName;
     }
 
     if (limitAmount <= 0) {
-      throw Exception('Số tiền mục tiêu phải lớn hơn 0');
+      throw BudgetSaveError.invalidAmount;
     }
 
     late final String canonicalName;
@@ -90,7 +92,7 @@ class BudgetRepository {
         .get();
 
     if (existed.docs.isNotEmpty) {
-      throw Exception('Chủ đề này đã tồn tại');
+      throw BudgetSaveError.duplicateName;
     }
 
     final budget = BudgetModel(
@@ -250,11 +252,11 @@ class BudgetRepository {
     final safeName = name.trim();
 
     if (safeName.isEmpty) {
-      throw Exception('Tên chủ đề không được để trống');
+      throw BudgetSaveError.emptyName;
     }
 
     if (limitAmount <= 0) {
-      throw Exception('Số tiền mục tiêu phải lớn hơn 0');
+      throw BudgetSaveError.invalidAmount;
     }
 
     late final String canonicalName;
@@ -280,13 +282,13 @@ class BudgetRepository {
 
     final hasDuplicate = existed.docs.any((doc) => doc.id != budgetId);
     if (hasDuplicate) {
-      throw Exception('Chủ đề này đã tồn tại');
+      throw BudgetSaveError.duplicateName;
     }
 
     final budgetRef = _collection(uid).doc(budgetId);
     final existingSnap = await budgetRef.get();
     if (!existingSnap.exists) {
-      throw Exception('Không tìm thấy ngân sách');
+      throw BudgetSaveError.notFound;
     }
     final prevName = (existingSnap.data()?['name'] ?? '').toString().trim();
 

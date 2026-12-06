@@ -440,10 +440,7 @@ class _HistoryHeader extends StatelessWidget {
         Text(
           title,
           textAlign: TextAlign.center,
-          style: AppTextStyles.pageTitle(context).copyWith(
-            fontSize: 19,
-            fontWeight: FontWeight.w900,
-          ),
+          style: AppTextStyles.sectionTitle(context).copyWith(fontSize: 16),
         ),
       ],
     );
@@ -614,10 +611,7 @@ class _SummaryMetric extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
-          style: AppTextStyles.cardTitle(context).copyWith(
-            fontSize: 15.5,
-            fontWeight: FontWeight.w900,
-          ),
+          style: AppTextStyles.sectionTitle(context).copyWith(fontSize: 16),
         ),
         const SizedBox(height: 2),
         Text(
@@ -644,71 +638,56 @@ class _PeriodCountSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const values = [3, 6, 9];
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: AppColors.border(context),
+    const pill = StadiumBorder();
+    return Padding(
+      padding: const EdgeInsets.only(left: 14),
+      child: Row(children: [
+        Expanded(
+          child: Text(context.l10n.periodCount,
+              style: AppTextStyles.bodySecondary(context)
+                  .copyWith(fontSize: 14, fontWeight: FontWeight.w700)),
         ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              context.l10n.periodCount,
-              style: AppTextStyles.bodySecondary(context).copyWith(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          Row(
-            children: values.map((value) {
-              final active = value == selected;
-
-              return Padding(
-                padding: const EdgeInsets.only(left: 6),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(999),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    onChanged(value);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    width: 44,
-                    height: 32,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? AppColors.primaryBlue
-                          : AppColors.surface(context),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: active
-                            ? AppColors.primaryBlue
-                            : AppColors.innerBorder(context),
-                      ),
-                    ),
-                    child: Text(
-                      '$value',
-                      style: TextStyle(
-                        color: active ? Colors.white : AppColors.primaryBlue,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
+        DecoratedBox(
+          decoration: ShapeDecoration(
+              shape: StadiumBorder(
+                  side: BorderSide(color: AppColors.border(context)))),
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              for (final value in const [3, 6, 9])
+                Semantics(
+                  button: true,
+                  selected: value == selected,
+                  child: Material(
+                    shape: pill,
+                    color: value == selected
+                        ? AppColors.primaryBlue
+                        : Colors.transparent,
+                    child: InkWell(
+                      customBorder: pill,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        onChanged(value);
+                      },
+                      child: ConstrainedBox(
+                        constraints:
+                            const BoxConstraints(minWidth: 46, minHeight: 36),
+                        child: Center(
+                            child: Text('$value',
+                                style: TextStyle(
+                                    color: value == selected
+                                        ? Colors.white
+                                        : AppColors.textSecondary(context),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800))),
                       ),
                     ),
                   ),
                 ),
-              );
-            }).toList(),
+            ]),
           ),
-        ],
-      ),
+        ),
+      ]),
     );
   }
 }
@@ -820,10 +799,8 @@ class _BudgetChartCardState extends State<_BudgetChartCard>
             children: [
               Text(
                 l10n.compareOverPeriods,
-                style: AppTextStyles.sectionTitle(context).copyWith(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                ),
+                style:
+                    AppTextStyles.sectionTitle(context).copyWith(fontSize: 16),
               ),
               if (headerYear)
                 DecoratedBox(
@@ -1147,37 +1124,30 @@ class _PeriodDetailCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.border(context),
+        decoration: BoxDecoration(
+          color: AppColors.card(context),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.border(context)),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.l10n.periodDetail,
-            style: AppTextStyles.sectionTitle(context).copyWith(
-              fontSize: 16,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 12),
-          ...periods.map((item) {
-            return _PeriodDetailItem(
-              item: item,
-              limitAmount: limitAmount,
-              money: money,
-              monthLabel: monthLabel,
-              onTap: () => onPeriodTap(item),
-            );
-          }),
-        ],
-      ),
-    );
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(context.l10n.periodDetail,
+                style:
+                    AppTextStyles.sectionTitle(context).copyWith(fontSize: 16)),
+            for (final item in periods) ...[
+              const SizedBox(height: 10),
+              _PeriodDetailItem(
+                item: item,
+                limitAmount: limitAmount,
+                money: money,
+                monthLabel: monthLabel,
+                onTap: () => onPeriodTap(item),
+              ),
+            ],
+          ],
+        ));
   }
 }
 
@@ -1199,225 +1169,108 @@ class _PeriodDetailItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final color = item.isOverLimit ? AppColors.expense : AppColors.primaryBlue;
+    final accent = AppColors.isDark(context)
+        ? AppColors.primaryBlue
+        : AppColors.primaryBlueDark;
+    final surface = AppColors.card(context);
+    final textColor = item.isCurrent
+        ? AppColors.textPrimary(context)
+        : AppColors.textSecondary(context);
+    final progressColor = item.isOverLimit
+        ? AppColors.expense
+        : item.isCurrent
+            ? accent
+            : textColor.withValues(alpha: 0.8);
     final remaining = limitAmount - item.total;
     final percentText = limitAmount <= 0
         ? '0%'
         : '${((item.total / limitAmount) * 100).toStringAsFixed(0)}%';
 
-    const radius = Radius.circular(16);
+    final heading = AppTextStyles.sectionTitle(context)
+        .copyWith(fontSize: 16, color: textColor);
+    final caption = AppTextStyles.caption(context).copyWith(color: textColor);
 
     return Material(
-      color: Colors.transparent,
-      borderRadius: const BorderRadius.all(radius),
+      color: item.isCurrent
+          ? Color.alphaBlend(
+              AppColors.primaryBlue.withValues(alpha: 0.20), surface)
+          : surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: item.isCurrent
+              ? Color.alphaBlend(accent.withValues(alpha: 0.42), surface)
+              : AppColors.border(context),
+          width: item.isCurrent ? 1.4 : 1,
+        ),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: const BorderRadius.all(radius),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          decoration: BoxDecoration(
-            color: item.isCurrent
-                ? AppColors.primaryBlue.withValues(alpha: 0.10)
-                : AppColors.surface(context).withValues(
-                    alpha: AppColors.isDark(context) ? 0.72 : 0.92,
-                  ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: item.isCurrent
-                  ? AppColors.primaryBlue.withValues(alpha: 0.42)
-                  : item.isOverLimit
-                      ? AppColors.expense.withValues(alpha: 0.35)
-                      : AppColors.innerBorder(context),
-              width: item.isCurrent ? 1.2 : 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: AppColors.isDark(context) ? 0.10 : 0.03,
-                ),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  width: 4,
-                  decoration: BoxDecoration(
-                    color: item.isOverLimit
-                        ? AppColors.expense
-                        : item.isCurrent
-                            ? AppColors.primaryBlue
-                            : AppColors.income,
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(16),
-                      bottomLeft: Radius.circular(16),
-                    ),
-                  ),
-                ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            if (item.isCurrent) ...[
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryBlue,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  l10n.currentPeriod,
-                                  maxLines: 1,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w900,
-                                    height: 1,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                            ],
-                            Text(
-                              item.label ?? monthLabel(item.date),
-                              maxLines: 1,
-                              softWrap: false,
-                              style: AppTextStyles.cardTitle(context).copyWith(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
-                                height: 1,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    money(item.total),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.right,
-                                    style: TextStyle(
-                                      color: item.isOverLimit
-                                          ? AppColors.expense
-                                          : AppColors.textPrimary(context),
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w900,
-                                      height: 1.05,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    percentText,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.right,
-                                    style:
-                                        AppTextStyles.caption(context).copyWith(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      height: 1,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              color: AppColors.textSecondary(context),
-                              size: 18,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: LinearProgressIndicator(
-                            value: item.percent,
-                            minHeight: 6,
-                            backgroundColor: AppColors.card(context),
-                            valueColor: AlwaysStoppedAnimation<Color>(color),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  if (item.isOverLimit) ...[
-                                    const Icon(
-                                      Icons.warning_amber_rounded,
-                                      color: AppColors.expense,
-                                      size: 15,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        l10n.overBudgetWarning,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: AppColors.expense,
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ),
-                                  ] else ...[
-                                    Expanded(
-                                      child: Text(
-                                        l10n.remainingLabel(money(
-                                            remaining < 0 ? 0 : remaining)),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style:
-                                            AppTextStyles.bodySecondary(context)
-                                                .copyWith(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                l10n.budgetLimitLabel(money(limitAmount)),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.right,
-                                style: AppTextStyles.bodySecondary(context)
-                                    .copyWith(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                    child: OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  overflowAlignment: OverflowBarAlignment.start,
+                  spacing: 12,
+                  overflowSpacing: 4,
+                  children: [
+                    Text(item.label ?? monthLabel(item.date), style: heading),
+                    Text(money(item.total),
+                        style: item.isOverLimit
+                            ? heading.copyWith(color: AppColors.expense)
+                            : heading),
+                  ],
+                )),
+                const SizedBox(width: 4),
+                Icon(Icons.chevron_right_rounded, size: 18, color: textColor),
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                if (item.isCurrent) ...[
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
+                        color: const Color(0xFF1F5086),
+                        shape: const StadiumBorder()),
+                    child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        child: Text(l10n.currentPeriod,
+                            style: caption.copyWith(color: Colors.white))),
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                    child: LinearProgressIndicator(
+                  value: item.percent,
+                  minHeight: 5,
+                  borderRadius: BorderRadius.circular(4),
+                  backgroundColor: item.isCurrent
+                      ? accent.withValues(alpha: 0.30)
+                      : AppColors.innerBorder(context),
+                  valueColor: AlwaysStoppedAnimation<Color>(progressColor),
+                )),
+                const SizedBox(width: 8),
+                Text(percentText, style: caption),
+              ]),
+              const SizedBox(height: 8),
+              Wrap(spacing: 16, runSpacing: 3, children: [
+                if (item.isOverLimit)
+                  Text(l10n.overBudgetWarning,
+                      style: caption.copyWith(color: AppColors.expense))
+                else
+                  Text(
+                      l10n.remainingLabel(money(remaining < 0 ? 0 : remaining)),
+                      style: caption),
+                Text(l10n.budgetLimitLabel(money(limitAmount)), style: caption),
+              ]),
+            ],
           ),
         ),
       ),

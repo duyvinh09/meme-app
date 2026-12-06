@@ -198,24 +198,12 @@
   "pleaseEnterBudgetName": "Please enter budget name",
   "pleaseEnterBudgetAmount": "Please enter budget amount",
   "budgetAmountPositive": "Budget amount must be greater than 0",
-  "cannotCreateBudget": "Could not create budget: {error}",
-  "@cannotCreateBudget": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "cannotCreateBudget": "Could not create the budget. Please try again.",
+  "budgetNameAlreadyExists": "A budget with this name already exists.",
+  "budgetNotFound": "Budget not found.",
   "budgetUpdated": "Budget updated",
   "budgetUnchanged": "No changes to update",
-  "cannotUpdateBudget": "Could not update budget: {error}",
-  "@cannotUpdateBudget": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "cannotUpdateBudget": "Could not update the budget. Please try again.",
   "cannotDeleteBudget": "Could not delete budget: {error}",
   "@cannotDeleteBudget": {
     "placeholders": {
@@ -563,6 +551,7 @@
   "groupNotFound": "Group not found",
   "group": "Group",
   "groupDetails": "Group Details",
+  "groupOwnerShort": "Owner",
   "groupOwner": "Group Owner",
   "groupColor": "Group Color",
   "ofAmount": "of {amount}",

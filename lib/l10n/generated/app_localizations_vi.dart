@@ -401,9 +401,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get budgetAmountPositive => 'Số tiền ngân sách phải lớn hơn 0';
 
   @override
-  String cannotCreateBudget(String error) {
-    return 'Không thể tạo ngân sách: $error';
-  }
+  String get cannotCreateBudget => 'Không thể tạo ngân sách. Vui lòng thử lại.';
+
+  @override
+  String get budgetNameAlreadyExists => 'Đã có ngân sách mang tên này.';
+
+  @override
+  String get budgetNotFound => 'Không tìm thấy ngân sách.';
 
   @override
   String get budgetUpdated => 'Đã cập nhật ngân sách';
@@ -412,9 +416,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get budgetUnchanged => 'Không có thay đổi để cập nhật';
 
   @override
-  String cannotUpdateBudget(String error) {
-    return 'Không thể cập nhật ngân sách: $error';
-  }
+  String get cannotUpdateBudget =>
+      'Không thể cập nhật ngân sách. Vui lòng thử lại.';
 
   @override
   String cannotDeleteBudget(String error) {
@@ -961,6 +964,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get groupDetails => 'Chi tiết nhóm';
+
+  @override
+  String get groupOwnerShort => 'Chủ nhóm';
 
   @override
   String get groupOwner => 'Chủ nhóm';

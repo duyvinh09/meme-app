@@ -22,6 +22,7 @@ import '../../home/widgets/home_header_backdrop.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../controllers/budget_controller.dart';
 import '../services/budget_cycle_helper.dart';
+import '../services/budget_save_error_message.dart';
 import '../widgets/budget_progress_row.dart';
 import 'budget_history_screen.dart';
 
@@ -669,7 +670,8 @@ class _BudgetScreenState extends State<BudgetScreen>
       _showSnack(l10n.budgetUpdated);
     } catch (e) {
       if (!mounted) return;
-      _showSnack(context.l10n.cannotUpdateBudget(e.toString()));
+      final messages = context.l10n;
+      _showSnack(messages.budgetSaveErrorMessage(e, fallback: messages.cannotUpdateBudget));
     }
   }
 

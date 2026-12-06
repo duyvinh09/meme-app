@@ -815,8 +815,20 @@ abstract class AppLocalizations {
   /// No description provided for @cannotCreateBudget.
   ///
   /// In vi, this message translates to:
-  /// **'Không thể tạo ngân sách: {error}'**
-  String cannotCreateBudget(String error);
+  /// **'Không thể tạo ngân sách. Vui lòng thử lại.'**
+  String get cannotCreateBudget;
+
+  /// No description provided for @budgetNameAlreadyExists.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã có ngân sách mang tên này.'**
+  String get budgetNameAlreadyExists;
+
+  /// No description provided for @budgetNotFound.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tìm thấy ngân sách.'**
+  String get budgetNotFound;
 
   /// No description provided for @budgetUpdated.
   ///
@@ -833,8 +845,8 @@ abstract class AppLocalizations {
   /// No description provided for @cannotUpdateBudget.
   ///
   /// In vi, this message translates to:
-  /// **'Không thể cập nhật ngân sách: {error}'**
-  String cannotUpdateBudget(String error);
+  /// **'Không thể cập nhật ngân sách. Vui lòng thử lại.'**
+  String get cannotUpdateBudget;
 
   /// No description provided for @cannotDeleteBudget.
   ///
@@ -1796,6 +1808,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chi tiết nhóm'**
   String get groupDetails;
+
+  /// No description provided for @groupOwnerShort.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chủ nhóm'**
+  String get groupOwnerShort;
 
   /// No description provided for @groupOwner.
   ///

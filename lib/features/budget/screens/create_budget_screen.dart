@@ -17,6 +17,7 @@ import '../../profile/controllers/profile_controller.dart';
 import '../../profile/controllers/user_category_controller.dart';
 import '../controllers/budget_controller.dart';
 import '../services/budget_cycle_helper.dart';
+import '../services/budget_save_error_message.dart';
 
 class CreateBudgetScreen extends StatefulWidget {
   const CreateBudgetScreen({super.key});
@@ -371,8 +372,8 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
       setState(() {
         _isCreating = false;
       });
-      final msg = e.toString().replaceAll('Exception: ', '');
-      _showSnack(context.l10n.cannotCreateBudget(msg));
+      final l10n = context.l10n;
+      _showSnack(l10n.budgetSaveErrorMessage(e, fallback: l10n.cannotCreateBudget));
     }
   }
 

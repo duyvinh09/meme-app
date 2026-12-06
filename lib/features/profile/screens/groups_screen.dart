@@ -15,6 +15,7 @@ import '../../../core/widgets/custom_button.dart';
 import '../../../data/repositories/user_repository.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../profile/controllers/profile_controller.dart';
+import '../widgets/group_avatar.dart';
 import 'group_detail_screen.dart';
 
 class GroupsScreen extends StatefulWidget {
@@ -213,6 +214,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
                                 final groupColor = _parseHexColor(colorHex);
 
                                 return _GroupTile(
+                                  isOwner: uid == item['ownerUid'],
                                   groupName: groupName,
                                   groupColor: groupColor,
                                   memberCount: memberCount,
@@ -287,6 +289,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
 }
 
 class _GroupTile extends StatelessWidget {
+  final bool isOwner;
   final String groupName;
   final Color groupColor;
   final int memberCount;
@@ -301,6 +304,7 @@ class _GroupTile extends StatelessWidget {
   final VoidCallback onTap;
 
   const _GroupTile({
+    required this.isOwner,
     required this.groupName,
     required this.groupColor,
     required this.memberCount,
@@ -351,30 +355,7 @@ class _GroupTile extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
                 child: Row(
                   children: [
-                    Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            groupColor.withValues(alpha: 0.24),
-                            groupColor.withValues(alpha: 0.10),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: groupColor.withValues(alpha: 0.35),
-                          width: 1.2,
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.groups_2_rounded,
-                        color: groupColor,
-                        size: 26,
-                      ),
-                    ),
+                    GroupAvatar.listTile(color: groupColor, isOwner: isOwner),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -913,27 +894,31 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                         children: [
                           Row(
                             children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
+                              GroupAvatar(
                                   color: selectedColor,
-                                  borderRadius: BorderRadius.circular(18),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color:
-                                          selectedColor.withValues(alpha: 0.4),
-                                      blurRadius: 12,
-                                      offset: const Offset(0, 4),
+                                  isOwner: true,
+                                  size: 56,
+                                  child: Container(
+                                    width: 56,
+                                    height: 56,
+                                    decoration: BoxDecoration(
+                                      color: selectedColor,
+                                      borderRadius: BorderRadius.circular(18),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: selectedColor.withValues(
+                                              alpha: 0.4),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                                child: const Icon(
-                                  Icons.groups_2_rounded,
-                                  color: Colors.white,
-                                  size: 30,
-                                ),
-                              ),
+                                    child: const Icon(
+                                      Icons.groups_2_rounded,
+                                      color: Colors.white,
+                                      size: 30,
+                                    ),
+                                  )),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
