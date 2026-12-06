@@ -402,9 +402,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get budgetAmountPositive => 'Budget amount must be greater than 0';
 
   @override
-  String cannotCreateBudget(String error) {
-    return 'Could not create budget: $error';
-  }
+  String get cannotCreateBudget =>
+      'Could not create the budget. Please try again.';
+
+  @override
+  String get budgetNameAlreadyExists =>
+      'A budget with this name already exists.';
+
+  @override
+  String get budgetNotFound => 'Budget not found.';
 
   @override
   String get budgetUpdated => 'Budget updated';
@@ -413,9 +419,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get budgetUnchanged => 'No changes to update';
 
   @override
-  String cannotUpdateBudget(String error) {
-    return 'Could not update budget: $error';
-  }
+  String get cannotUpdateBudget =>
+      'Could not update the budget. Please try again.';
 
   @override
   String cannotDeleteBudget(String error) {
@@ -987,6 +992,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get groupDetails => 'Group Details';
+
+  @override
+  String get groupOwnerShort => 'Owner';
 
   @override
   String get groupOwner => 'Group Owner';

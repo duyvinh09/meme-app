@@ -198,24 +198,12 @@
   "pleaseEnterBudgetName": "Vui lòng nhập tên ngân sách",
   "pleaseEnterBudgetAmount": "Vui lòng nhập số tiền ngân sách",
   "budgetAmountPositive": "Số tiền ngân sách phải lớn hơn 0",
-  "cannotCreateBudget": "Không thể tạo ngân sách: {error}",
-  "@cannotCreateBudget": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "cannotCreateBudget": "Không thể tạo ngân sách. Vui lòng thử lại.",
+  "budgetNameAlreadyExists": "Đã có ngân sách mang tên này.",
+  "budgetNotFound": "Không tìm thấy ngân sách.",
   "budgetUpdated": "Đã cập nhật ngân sách",
   "budgetUnchanged": "Không có thay đổi để cập nhật",
-  "cannotUpdateBudget": "Không thể cập nhật ngân sách: {error}",
-  "@cannotUpdateBudget": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "cannotUpdateBudget": "Không thể cập nhật ngân sách. Vui lòng thử lại.",
   "cannotDeleteBudget": "Không thể xoá ngân sách: {error}",
   "@cannotDeleteBudget": {
     "placeholders": {
@@ -563,6 +551,7 @@
   "groupNotFound": "Không tìm thấy nhóm",
   "group": "Nhóm",
   "groupDetails": "Chi tiết nhóm",
+  "groupOwnerShort": "Chủ nhóm",
   "groupOwner": "Chủ nhóm",
   "groupColor": "Màu nhóm",
   "ofAmount": "trên {amount}",

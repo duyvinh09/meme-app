@@ -22,7 +22,9 @@ import 'group_chat_conversation_screen.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../feed/widgets/reaction_flying_animator.dart';
 import '../../profile/controllers/profile_controller.dart';
+import '../../../core/theme/group_colors.dart';
 import '../../profile/widgets/avatar_with_frame.dart';
+import '../widgets/group_chat_avatar.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -1031,7 +1033,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                                           myUid: myUid,
                                           groupName: groupName,
                                           groupColorHex: groupColorHex,
-                                          isSystemMessage: data['lastType'] == 'system',
+                                          isSystemMessage:
+                                              data['lastType'] == 'system',
                                           participants: participants,
                                           lastMessage: lastMessage,
                                           lastSenderId: lastSenderId,
@@ -1572,9 +1575,12 @@ class _GroupConversationItemTile extends StatelessWidget {
 
     final localizedLastMessage =
         GroupChatConversationScreen.localizeGroupSystemText(
-            context, lastMessage,
-            currency: isSystemMessage ? context.watch<LocalSettingsService>().currency : null,
-          );
+      context,
+      lastMessage,
+      currency: isSystemMessage
+          ? context.watch<LocalSettingsService>().currency
+          : null,
+    );
 
     if (searchQuery.isNotEmpty) {
       final query = searchQuery.toLowerCase();
@@ -1590,6 +1596,7 @@ class _GroupConversationItemTile extends StatelessWidget {
     final textPrimary = AppColors.textPrimary(context);
     final textSecondary = AppColors.textSecondary(context);
     final groupColor = _parseHexColor(groupColorHex);
+    final colors = GroupColors(context, groupColor);
 
     Widget buildTileContent(int unreadCount, UserModel? typingUser) {
       String displaySnippet;
@@ -1656,7 +1663,7 @@ class _GroupConversationItemTile extends StatelessWidget {
               else
                 const SizedBox(width: 2),
 
-              // Group Circle Avatar with Online Indicator
+              // Group avatar with online indicator
               StreamBuilder<List<Map<String, dynamic>>>(
                 stream: userRepo.streamActiveFriendsRealtime(myUid),
                 initialData: userRepo.getLatestActiveFriends(myUid),
@@ -1681,25 +1688,7 @@ class _GroupConversationItemTile extends StatelessWidget {
                   return Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      Container(
-                        width: 54,
-                        height: 54,
-                        decoration: BoxDecoration(
-                          color: groupColor.withValues(alpha: 0.18),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: groupColor.withValues(alpha: 0.45),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Center(
-                          child: Icon(
-                            Icons.groups_2_rounded,
-                            color: groupColor,
-                            size: 26,
-                          ),
-                        ),
-                      ),
+                      GroupChatAvatar(color: groupColor),
                       if (hasActiveMember)
                         Positioned(
                           bottom: 1,
@@ -1753,7 +1742,7 @@ class _GroupConversationItemTile extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: groupColor.withValues(alpha: 0.18),
+                            color: colors.strongTint,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -1761,7 +1750,7 @@ class _GroupConversationItemTile extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
-                              color: groupColor,
+                              color: colors.accent,
                             ),
                           ),
                         ),

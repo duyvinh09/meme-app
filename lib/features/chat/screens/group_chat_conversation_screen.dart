@@ -11,6 +11,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/extensions/localization_extension.dart';
 import '../../../core/routes/app_routes.dart';
 import '../../../core/routes/route_names.dart';
+import '../../../core/theme/group_colors.dart';
 import '../../../core/services/local_settings_service.dart';
 import '../../../core/services/sound_effect_service.dart';
 import '../../../core/utils/app_toast.dart';
@@ -27,6 +28,7 @@ import '../../auth/controllers/auth_controller.dart';
 import '../../home/screens/moment_viewer_screen.dart';
 import '../../profile/screens/group_detail_screen.dart';
 import '../../profile/widgets/avatar_with_frame.dart';
+import '../widgets/group_chat_avatar.dart';
 import '../controllers/chat_controller.dart';
 import '../widgets/chat_bubble_widget.dart';
 import '../widgets/create_poll_sheet.dart';
@@ -130,15 +132,19 @@ class GroupChatConversationScreen extends StatefulWidget {
     final match = _eventAmount.firstMatch(text);
     if (match == null) return text;
     final number = match.group(2)!;
-    final value = amountVnd ??
-        double.tryParse(number.replaceAll(RegExp(r'\D'), ''));
+    final value =
+        amountVnd ?? double.tryParse(number.replaceAll(RegExp(r'\D'), ''));
     if (value == null) return text;
     final start = match.start + match.group(1)!.length;
-    return text.replaceRange(start, match.end,
-        AppCurrencyFormatter.formatFromVnd(amountVnd: value, currency: currency));
+    return text.replaceRange(
+        start,
+        match.end,
+        AppCurrencyFormatter.formatFromVnd(
+            amountVnd: value, currency: currency));
   }
 
-  static String _translateGroupSystemText(BuildContext context, String rawText) {
+  static String _translateGroupSystemText(
+      BuildContext context, String rawText) {
     final isEn = Localizations.localeOf(context).languageCode == 'en';
     var cleanText = rawText.trim();
     if (cleanText.isEmpty) return rawText;
@@ -377,11 +383,11 @@ class _MentionPopupState {
 }
 
 class MentionTextEditingController extends TextEditingController {
-  final Color mentionColor;
+  final Color? mentionColor;
 
   MentionTextEditingController({
     super.text,
-    this.mentionColor = const Color(0xFF3B82F6),
+    this.mentionColor,
   });
 
   @override
@@ -391,7 +397,8 @@ class MentionTextEditingController extends TextEditingController {
     required bool withComposing,
   }) {
     if (!value.isComposingRangeValid || !withComposing) {
-      return _buildMentionSpans(text, style);
+      return _buildMentionSpans(
+          text, style, mentionColor ?? Theme.of(context).colorScheme.primary);
     }
 
     final TextStyle composingStyle =
@@ -411,7 +418,7 @@ class MentionTextEditingController extends TextEditingController {
     );
   }
 
-  TextSpan _buildMentionSpans(String textVal, TextStyle? style) {
+  TextSpan _buildMentionSpans(String textVal, TextStyle? style, Color color) {
     if (!textVal.contains('@')) {
       return TextSpan(text: textVal, style: style);
     }
@@ -431,7 +438,7 @@ class MentionTextEditingController extends TextEditingController {
       spans.add(TextSpan(
         text: mention,
         style: (style ?? const TextStyle()).copyWith(
-          color: mentionColor,
+          color: color,
           fontWeight: FontWeight.w700,
         ),
       ));
@@ -1449,6 +1456,11 @@ class _GroupChatConversationScreenState
               .toList() ??
           [];
 
+      final colorHex = data['groupColor'] as String?;
+      if (_liveColorHex != colorHex) {
+        setState(() => _liveColorHex = colorHex);
+      }
+
       // Only mark as kicked when participants list is non-empty and does not include us
       final wasKicked =
           participants.isNotEmpty && !participants.contains(myUid);
@@ -1463,11 +1475,16 @@ class _GroupChatConversationScreenState
     });
   }
 
+  String? _liveColorHex;
+  Color get _groupColor => _parseHexColor(_liveColorHex ?? widget.groupColor);
+  GroupColors get _groupColors => GroupColors(context, _groupColor);
+
   Color _parseHexColor(String? hex) {
     if (hex == null || hex.isEmpty) return const Color(0xFF79AFFF);
     final cleaned = hex.replaceAll('#', '');
     if (cleaned.length == 6) {
-      return Color(int.parse('FF$cleaned', radix: 16));
+      return Color(int.tryParse('FF$cleaned', radix: 16) ??
+          AppColors.primaryBlue.toARGB32());
     }
     return const Color(0xFF79AFFF);
   }
@@ -2043,11 +2060,11 @@ class _GroupChatConversationScreenState
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final myUid = context.read<AuthController>().user?.uid ?? '';
-    final parsedGroupColor = _parseHexColor(widget.groupColor);
+    final groupColor = _groupColor;
 
     return Scaffold(
       backgroundColor: AppColors.background(context),
-      appBar: _buildAppBar(context, isDark, parsedGroupColor),
+      appBar: _buildAppBar(context, isDark, groupColor),
       body: SafeArea(
         child: Column(
           children: [
@@ -2138,7 +2155,7 @@ class _GroupChatConversationScreenState
                             }
 
                             if (messages.isEmpty && !isSomeoneTyping) {
-                              return _buildEmptyState(context, isDark);
+                              return _buildEmptyState(context);
                             }
 
                             // Compute latest read message for each member (Messenger Group Seen Avatars)
@@ -2695,6 +2712,7 @@ class _GroupChatConversationScreenState
     Color groupColor,
   ) {
     final myUid = context.read<AuthController>().user?.uid ?? '';
+    final colors = GroupColors(context, groupColor);
     return AppBar(
       backgroundColor: AppColors.card(context),
       elevation: 0.5,
@@ -2764,25 +2782,7 @@ class _GroupChatConversationScreenState
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: groupColor.withValues(alpha: 0.2),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: groupColor.withValues(alpha: 0.6),
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Center(
-                              child: Icon(
-                                Icons.groups_2_rounded,
-                                color: groupColor,
-                                size: 20,
-                              ),
-                            ),
-                          ),
+                          GroupChatAvatar(color: groupColor, size: 38),
                           if (hasActiveMember)
                             Positioned(
                               bottom: 0,
@@ -2829,7 +2829,7 @@ class _GroupChatConversationScreenState
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: groupColor.withValues(alpha: 0.18),
+                                    color: colors.strongTint,
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
@@ -2837,7 +2837,7 @@ class _GroupChatConversationScreenState
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
-                                      color: groupColor,
+                                      color: colors.accent,
                                     ),
                                   ),
                                 ),
@@ -2910,18 +2910,18 @@ class _GroupChatConversationScreenState
                                           typingText,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w600,
-                                            color: AppColors.primaryBlue,
+                                            color: colors.accent,
                                           ),
                                         ),
                                       ),
                                       const SizedBox(width: 4),
-                                      const TypingDotsIndicator(
+                                      TypingDotsIndicator(
                                         dotSize: 3.5,
                                         spacing: 2,
-                                        color: AppColors.primaryBlue,
+                                        color: colors.accent,
                                       ),
                                     ],
                                   );
@@ -2986,9 +2986,7 @@ class _GroupChatConversationScreenState
                 isMuted
                     ? Icons.notifications_off_rounded
                     : Icons.notifications_outlined,
-                color: isMuted
-                    ? const Color(0xFFFF5252)
-                    : AppColors.textPrimary(btnCtx),
+                color: isMuted ? const Color(0xFFFF5252) : colors.accent,
                 size: 22,
               ),
               onPressed: () {
@@ -3006,7 +3004,7 @@ class _GroupChatConversationScreenState
         IconButton(
           icon: Icon(
             Icons.info_outline_rounded,
-            color: AppColors.textPrimary(context),
+            color: colors.accent,
             size: 22,
           ),
           onPressed: _openGroupDetails,
@@ -3016,24 +3014,12 @@ class _GroupChatConversationScreenState
     );
   }
 
-  Widget _buildEmptyState(BuildContext context, bool isDark) {
+  Widget _buildEmptyState(BuildContext context) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            width: 70,
-            height: 70,
-            decoration: BoxDecoration(
-              color: AppColors.primaryBlue.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.forum_outlined,
-              size: 34,
-              color: AppColors.primaryBlue,
-            ),
-          ),
+          GroupChatAvatar(color: _groupColor, size: 68),
           const SizedBox(height: 14),
           Text(
             widget.groupName,
@@ -3076,12 +3062,12 @@ class _GroupChatConversationScreenState
   Widget _buildSystemMessagePill(ChatMessageModel msg, bool isDark) {
     final isEn = Localizations.localeOf(context).languageCode == 'en';
     final timeStr = DateFormat('HH:mm').format(msg.createdAt);
-    final text =
-        GroupChatConversationScreen.localizeGroupSystemText(
-          context, msg.text,
-          currency: context.watch<LocalSettingsService>().currency,
-          amountVnd: msg.transactionAmount,
-        );
+    final text = GroupChatConversationScreen.localizeGroupSystemText(
+      context,
+      msg.text,
+      currency: context.watch<LocalSettingsService>().currency,
+      amountVnd: msg.transactionAmount,
+    );
     final rawTextLower = msg.text.toLowerCase();
 
     Color badgeColor;
@@ -3112,18 +3098,18 @@ class _GroupChatConversationScreenState
         rawTextLower.contains('created group');
 
     if (isFund) {
-      badgeColor = const Color(0xFF10B981);
-      iconColor = const Color(0xFF10B981);
+      badgeColor = AppColors.income;
+      iconColor = AppColors.income;
       iconData = Icons.savings_rounded;
       categoryLabel = isEn ? 'Group Fund' : 'Quỹ nhóm';
     } else if (isExpense) {
-      badgeColor = const Color(0xFFF59E0B);
-      iconColor = const Color(0xFFF59E0B);
+      badgeColor = AppColors.expense;
+      iconColor = AppColors.expense;
       iconData = Icons.receipt_long_rounded;
       categoryLabel = isEn ? 'Expense' : 'Chi tiêu';
     } else if (isMemberAdd) {
-      badgeColor = const Color(0xFF3B82F6);
-      iconColor = const Color(0xFF3B82F6);
+      badgeColor = _groupColors.accent;
+      iconColor = _groupColors.accent;
       iconData = Icons.person_add_rounded;
       categoryLabel = isEn ? 'Member' : 'Thành viên';
     } else if (isMemberRemove) {
@@ -3132,8 +3118,8 @@ class _GroupChatConversationScreenState
       iconData = Icons.person_remove_rounded;
       categoryLabel = isEn ? 'Member' : 'Thành viên';
     } else if (isCreated) {
-      badgeColor = const Color(0xFF8B5CF6);
-      iconColor = const Color(0xFF8B5CF6);
+      badgeColor = _groupColors.accent;
+      iconColor = _groupColors.accent;
       iconData = Icons.celebration_rounded;
       categoryLabel = isEn ? 'Created' : 'Khởi tạo';
     } else {
@@ -3231,8 +3217,9 @@ class _GroupChatConversationScreenState
       );
     }
 
-    final cardAccentColor =
-        isFund ? const Color(0xFF10B981) : const Color(0xFFF59E0B);
+    final cardAccentColor = isFund ? AppColors.income : AppColors.expense;
+    final cardLinkColor = Color.lerp(
+        cardAccentColor, AppColors.textPrimary(context), isDark ? .18 : .40)!;
     final cardBadgeIcon =
         isFund ? Icons.savings_rounded : Icons.receipt_long_rounded;
     final cardBadgeText = isFund
@@ -3381,11 +3368,9 @@ class _GroupChatConversationScreenState
                           vertical: 9,
                         ),
                         decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0xFF181D26)
-                              : (isFund
-                                  ? const Color(0xFFECFDF5)
-                                  : const Color(0xFFFFFBEB)),
+                          color: Color.alphaBlend(
+                              cardAccentColor.withValues(alpha: .10),
+                              AppColors.card(context)),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3395,13 +3380,7 @@ class _GroupChatConversationScreenState
                                 Icon(
                                   Icons.visibility_rounded,
                                   size: 14,
-                                  color: isDark
-                                      ? (isFund
-                                          ? const Color(0xFF34D399)
-                                          : const Color(0xFFFBBF24))
-                                      : (isFund
-                                          ? const Color(0xFF059669)
-                                          : const Color(0xFFD97706)),
+                                  color: cardLinkColor,
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
@@ -3409,13 +3388,7 @@ class _GroupChatConversationScreenState
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: isDark
-                                        ? (isFund
-                                            ? const Color(0xFF34D399)
-                                            : const Color(0xFFFBBF24))
-                                        : (isFund
-                                            ? const Color(0xFF059669)
-                                            : const Color(0xFFD97706)),
+                                    color: cardLinkColor,
                                   ),
                                 ),
                               ],
@@ -3423,13 +3396,7 @@ class _GroupChatConversationScreenState
                             Icon(
                               Icons.arrow_forward_ios_rounded,
                               size: 11,
-                              color: isDark
-                                  ? (isFund
-                                      ? const Color(0xFF34D399)
-                                      : const Color(0xFFFBBF24))
-                                  : (isFund
-                                      ? const Color(0xFF059669)
-                                      : const Color(0xFFD97706)),
+                              color: cardLinkColor,
                             ),
                           ],
                         ),
@@ -3452,7 +3419,7 @@ class _GroupChatConversationScreenState
   Widget _buildExploreButton(ChatMessageModel msg, bool isEn) {
     final category = msg.transactionCategory;
     if (category == null || category.isEmpty) return const SizedBox.shrink();
-    final colors = Theme.of(context).colorScheme;
+    final colors = _groupColors;
 
     return SizedBox(
       width: 250,
@@ -3462,8 +3429,8 @@ class _GroupChatConversationScreenState
               spendingCategory: category, groupId: widget.groupId);
         },
         style: FilledButton.styleFrom(
-          backgroundColor: colors.primaryContainer,
-          foregroundColor: colors.onPrimaryContainer,
+          backgroundColor: colors.tint,
+          foregroundColor: colors.accent,
           minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           tapTargetSize: MaterialTapTargetSize.padded,
@@ -3495,7 +3462,7 @@ class _GroupChatConversationScreenState
             width: 3,
             height: 32,
             decoration: BoxDecoration(
-              color: AppColors.primaryBlue,
+              color: _groupColors.accent,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -3509,10 +3476,10 @@ class _GroupChatConversationScreenState
                   Localizations.localeOf(context).languageCode == 'en'
                       ? 'Replying to ${replyMsg.senderName ?? 'Member'}'
                       : 'Đang trả lời ${replyMsg.senderName ?? 'Thành viên'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.primaryBlue,
+                    color: _groupColors.accent,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -3554,12 +3521,10 @@ class _GroupChatConversationScreenState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : const Color(0xFFEFF6FF),
+        color: _groupColors.tint,
         border: Border(
           top: BorderSide(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.10)
-                : const Color(0xFFBFDBFE),
+            color: _groupColors.outline,
           ),
         ),
       ),
@@ -3584,18 +3549,18 @@ class _GroupChatConversationScreenState
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.reply_rounded,
                       size: 15,
-                      color: Color(0xFF0084FF),
+                      color: _groupColors.accent,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       Localizations.localeOf(context).languageCode == 'en'
                           ? 'Replying to post'
                           : 'Đang trả lời bài viết',
-                      style: const TextStyle(
-                        color: Color(0xFF0084FF),
+                      style: TextStyle(
+                        color: _groupColors.accent,
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                       ),
@@ -3775,9 +3740,9 @@ class _GroupChatConversationScreenState
                                 : '@all • Thông báo đến tất cả thành viên',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: AppColors.primaryBlue,
+                              color: _groupColors.accent,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -3833,9 +3798,9 @@ class _GroupChatConversationScreenState
                             displayHandle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: AppColors.primaryBlue,
+                              color: _groupColors.accent,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -3911,7 +3876,7 @@ class _GroupChatConversationScreenState
                   ? Icons.keyboard_rounded
                   : Icons.sentiment_satisfied_alt_rounded,
               color: _showEmojiGrid
-                  ? AppColors.primaryBlue
+                  ? _groupColors.accent
                   : AppColors.textSecondary(context),
               size: 22,
             ),
@@ -3956,7 +3921,7 @@ class _GroupChatConversationScreenState
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
                       color: isFocused
-                          ? AppColors.primaryBlue
+                          ? _groupColors.accent
                           : (isDark
                               ? Colors.white.withValues(alpha: 0.10)
                               : Colors.black.withValues(alpha: 0.08)),
@@ -3968,6 +3933,9 @@ class _GroupChatConversationScreenState
               },
               child: Theme(
                 data: Theme.of(context).copyWith(
+                  colorScheme: Theme.of(context)
+                      .colorScheme
+                      .copyWith(primary: _groupColors.accent),
                   inputDecorationTheme: const InputDecorationTheme(
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
@@ -3980,6 +3948,7 @@ class _GroupChatConversationScreenState
                   ),
                 ),
                 child: TextField(
+                  cursorColor: _groupColors.accent,
                   controller: _textController,
                   focusNode: _textFocusNode,
                   autofocus: true,
@@ -4031,7 +4000,7 @@ class _GroupChatConversationScreenState
                   icon: Icon(
                     IconsaxPlusBold.send_2,
                     color: hasText
-                        ? AppColors.primaryBlue
+                        ? _groupColors.accent
                         : AppColors.textSecondary(context)
                             .withValues(alpha: 0.35),
                     size: 32,

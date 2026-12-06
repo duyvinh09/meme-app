@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -10,6 +11,7 @@ import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_text_styles.dart';
 import '../../../core/extensions/localization_extension.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/group_colors.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/budget_name_localizer.dart';
 import '../../../data/models/transaction_model.dart';
@@ -23,6 +25,7 @@ import '../../chat/widgets/mute_chat_sheet.dart';
 import '../../home/screens/moment_viewer_screen.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../../capture/screens/camera_screen.dart';
+import '../widgets/group_avatar.dart';
 import 'edit_group_screen.dart';
 
 class GroupDetailScreen extends StatefulWidget {
@@ -208,7 +211,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 final members = membersSnapshot.data ?? [];
 
                 return RefreshIndicator(
-                  color: groupColor,
+                  color: GroupColors(context, groupColor).accent,
                   onRefresh: () async {
                     if (mounted) {
                       setState(() {
@@ -419,9 +422,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         padding: const EdgeInsets.fromLTRB(
                             AppSizes.pagePadding, 10, AppSizes.pagePadding, 28),
                         sliver: SliverList.list(children: [
-                          _GroupHeroCard(
+                          GroupHeroCard(
                             groupName: groupName,
                             memberCount: memberCount,
+                            isOwner: isOwner,
                             groupColor: groupColor,
                             onOpenChat: () => Navigator.pushNamed(
                               context,
@@ -513,13 +517,16 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   }
 }
 
-class _GroupHeroCard extends StatelessWidget {
+class GroupHeroCard extends StatelessWidget {
+  final bool isOwner;
   final String groupName;
   final int memberCount;
   final Color groupColor;
   final VoidCallback? onOpenChat;
 
-  const _GroupHeroCard({
+  const GroupHeroCard({
+    super.key,
+    required this.isOwner,
     required this.groupName,
     required this.memberCount,
     required this.groupColor,
@@ -528,80 +535,117 @@ class _GroupHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = GroupColors(context, groupColor);
+
     return _SectionCard(
-      padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       child: Column(
         children: [
-          Container(
-            width: 94,
-            height: 94,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              color: groupColor.withValues(alpha: 0.18),
-            ),
-            child: Icon(
-              Icons.groups_2_rounded,
+          GroupAvatar(
               color: groupColor,
-              size: 46,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            groupName,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.sectionTitle(context).copyWith(
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            context.l10n.membersCount(memberCount),
-            style: AppTextStyles.bodySecondary(context).copyWith(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-            ),
+              isOwner: isOwner,
+              size: 94,
+              child: Container(
+                width: 94,
+                height: 94,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  color: groupColor.withValues(alpha: 0.18),
+                ),
+                child: Icon(
+                  Icons.groups_2_rounded,
+                  color: groupColor,
+                  size: 46,
+                ),
+              )),
+          const SizedBox(height: 10),
+          Text(groupName,
+              textAlign: TextAlign.center,
+              style:
+                  AppTextStyles.sectionTitle(context).copyWith(fontSize: 20)),
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _GroupMetaBadge(
+                icon: IconsaxPlusLinear.profile_2user,
+                label: l10n.membersCount(memberCount),
+                foreground: AppColors.textSecondary(context),
+                background: AppColors.surface(context),
+              ),
+              if (isOwner)
+                _GroupMetaBadge(
+                  icon: IconsaxPlusLinear.crown,
+                  label: l10n.groupOwnerShort,
+                  foreground: groupColor,
+                  background: colors.tint,
+                  border: colors.outline,
+                ),
+            ],
           ),
           if (onOpenChat != null) ...[
-            const SizedBox(height: 16),
-            InkWell(
-              onTap: onOpenChat,
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                decoration: BoxDecoration(
-                  color: groupColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: groupColor.withValues(alpha: 0.4),
-                    width: 1.2,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.chat_bubble_rounded,
-                      color: groupColor,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      context.l10n.groupChatOpen,
-                      style: TextStyle(
-                        color: groupColor,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+            const SizedBox(height: 10),
+            SizedBox(
+              width: 236,
+              child: OutlinedButton.icon(
+                onPressed: onOpenChat,
+                icon: const Icon(IconsaxPlusLinear.message_text, size: 18),
+                label: Text(l10n.groupChatOpen, textAlign: TextAlign.center),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: colors.accent,
+                  backgroundColor: colors.tint,
+                  side: BorderSide(color: colors.outline),
+                  shape: const StadiumBorder(),
+                  textStyle: AppTextStyles.body(context)
+                      .copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
             ),
           ],
         ],
       ),
+    );
+  }
+}
+
+class _GroupMetaBadge extends StatelessWidget {
+  const _GroupMetaBadge({
+    required this.icon,
+    required this.label,
+    required this.foreground,
+    required this.background,
+    this.border,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color foreground;
+  final Color background;
+  final Color? border;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: ShapeDecoration(
+        color: background,
+        shape: StadiumBorder(
+            side:
+                border == null ? BorderSide.none : BorderSide(color: border!)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 16, color: foreground),
+        const SizedBox(width: 6),
+        Flexible(
+            child: Text(label,
+                style: AppTextStyles.caption(context).copyWith(
+                    fontSize: 13,
+                    color: foreground,
+                    fontWeight: FontWeight.w600))),
+      ]),
     );
   }
 }
@@ -633,6 +677,7 @@ class _GoalProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = GroupColors(context, groupColor);
     final isSurplus = remainingBalance >= 0;
     final balanceStatusColor = isSurplus ? AppColors.income : AppColors.expense;
 
@@ -648,11 +693,11 @@ class _GoalProgressCard extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: groupColor.withValues(alpha: 0.16),
+                  color: colors.tint,
                 ),
                 child: Icon(
                   Icons.account_balance_wallet_rounded,
-                  color: groupColor,
+                  color: colors.accent,
                   size: 22,
                 ),
               ),
@@ -850,7 +895,7 @@ class _GoalProgressCard extends StatelessWidget {
                           Icon(
                             Icons.flag_outlined,
                             size: 14,
-                            color: groupColor,
+                            color: colors.accent,
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -868,7 +913,7 @@ class _GoalProgressCard extends StatelessWidget {
                         child: Text(
                           goalAmountText,
                           style: TextStyle(
-                            color: groupColor,
+                            color: colors.accent,
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
                           ),
@@ -896,7 +941,7 @@ class _GoalProgressCard extends StatelessWidget {
                 style: AppTextStyles.caption(context).copyWith(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
-                  color: groupColor,
+                  color: colors.accent,
                 ),
               ),
             ],
@@ -912,7 +957,7 @@ class _GoalProgressCard extends StatelessWidget {
                 value: value,
                 minHeight: 8,
                 backgroundColor: AppColors.innerBorder(context),
-                valueColor: AlwaysStoppedAnimation<Color>(groupColor),
+                valueColor: AlwaysStoppedAnimation<Color>(colors.accent),
               ),
             ),
           ),
@@ -924,8 +969,9 @@ class _GoalProgressCard extends StatelessWidget {
               icon: const Icon(Icons.add_card_rounded, size: 18),
               label: Text(context.l10n.addContribution),
               style: FilledButton.styleFrom(
-                backgroundColor: groupColor,
-                foregroundColor: Colors.white,
+                backgroundColor: colors.tint,
+                foregroundColor: colors.accent,
+                side: BorderSide(color: colors.outline),
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppSizes.radiusPill),
@@ -1024,6 +1070,7 @@ class _GroupFundStatisticsCardState extends State<_GroupFundStatisticsCard>
 
   @override
   Widget build(BuildContext context) {
+    final colors = GroupColors(context, widget.groupColor);
     final txRepo = context.read<TransactionRepository>();
 
     return StreamBuilder<List<TransactionModel>>(
@@ -1098,11 +1145,11 @@ class _GroupFundStatisticsCardState extends State<_GroupFundStatisticsCard>
                       height: 38,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: widget.groupColor.withValues(alpha: 0.14),
+                        color: colors.tint,
                       ),
                       child: Icon(
                         Icons.analytics_rounded,
-                        color: widget.groupColor,
+                        color: colors.accent,
                         size: 20,
                       ),
                     ),
@@ -1140,12 +1187,10 @@ class _GroupFundStatisticsCardState extends State<_GroupFundStatisticsCard>
                         padding: const EdgeInsets.symmetric(
                             vertical: 14, horizontal: 12),
                         decoration: BoxDecoration(
-                          color:
-                              const Color(0xFF10B981).withValues(alpha: 0.09),
+                          color: AppColors.income.withValues(alpha: 0.09),
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color:
-                                const Color(0xFF10B981).withValues(alpha: 0.22),
+                            color: AppColors.income.withValues(alpha: 0.22),
                           ),
                         ),
                         child: Column(
@@ -1156,7 +1201,7 @@ class _GroupFundStatisticsCardState extends State<_GroupFundStatisticsCard>
                                 Container(
                                   padding: const EdgeInsets.all(4),
                                   decoration: const BoxDecoration(
-                                    color: Color(0xFF10B981),
+                                    color: AppColors.income,
                                     shape: BoxShape.circle,
                                   ),
                                   child: const Icon(
@@ -1175,7 +1220,7 @@ class _GroupFundStatisticsCardState extends State<_GroupFundStatisticsCard>
                                         AppTextStyles.caption(context).copyWith(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 12,
-                                      color: const Color(0xFF10B981),
+                                      color: AppColors.income,
                                     ),
                                   ),
                                 ),
@@ -1190,7 +1235,7 @@ class _GroupFundStatisticsCardState extends State<_GroupFundStatisticsCard>
                                 style: const TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w900,
-                                  color: Color(0xFF10B981),
+                                  color: AppColors.income,
                                   letterSpacing: -0.3,
                                 ),
                               ),
@@ -1318,7 +1363,7 @@ class _GroupFundStatisticsCardState extends State<_GroupFundStatisticsCard>
                                 fontSize: 12,
                                 fontWeight: FontWeight.w800,
                                 color: isSurplus
-                                    ? const Color(0xFF10B981)
+                                    ? AppColors.income
                                     : AppColors.expense,
                               ),
                             ),
@@ -1359,7 +1404,7 @@ class _GroupFundStatisticsCardState extends State<_GroupFundStatisticsCard>
                                             .toInt()
                                             .clamp(0, 1000),
                                         child: Container(
-                                          color: const Color(0xFF10B981),
+                                          color: AppColors.income,
                                         ),
                                       ),
                                     if (currentEmpty > 0.001)
@@ -1405,7 +1450,7 @@ class _GroupFundStatisticsCardState extends State<_GroupFundStatisticsCard>
                                   width: 8,
                                   height: 8,
                                   decoration: const BoxDecoration(
-                                    color: Color(0xFF10B981),
+                                    color: AppColors.income,
                                     shape: BoxShape.circle,
                                   ),
                                   child: null,
@@ -1584,6 +1629,7 @@ class _GroupTransactionActivitySectionState
 
   @override
   Widget build(BuildContext context) {
+    final colors = GroupColors(context, widget.groupColor);
     return _SectionCard(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
       child: Column(
@@ -1596,11 +1642,11 @@ class _GroupTransactionActivitySectionState
                 height: 36,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: widget.groupColor.withValues(alpha: 0.14),
+                  color: colors.tint,
                 ),
                 child: Icon(
                   Icons.receipt_long_rounded,
-                  color: widget.groupColor,
+                  color: colors.accent,
                   size: 19,
                 ),
               ),
@@ -1667,7 +1713,7 @@ class _GroupTransactionActivitySectionState
                               validTransactions.length),
                           isSelected: _activeFilter == 0,
                           onTap: () => _selectFilter(0),
-                          activeColor: widget.groupColor,
+                          activeColor: colors.accent,
                         ),
                         const SizedBox(width: 8),
                         _buildFilterChip(
@@ -1675,7 +1721,7 @@ class _GroupTransactionActivitySectionState
                               contributions.length),
                           isSelected: _activeFilter == 1,
                           onTap: () => _selectFilter(1),
-                          activeColor: const Color(0xFF10B981),
+                          activeColor: AppColors.income,
                         ),
                         const SizedBox(width: 8),
                         _buildFilterChip(
@@ -1777,7 +1823,7 @@ class _GroupTransactionActivitySectionState
                             : (tx.note.trim().isNotEmpty ? tx.note.trim() : '');
 
                         final actionColor = isContribution
-                            ? const Color(0xFF10B981)
+                            ? AppColors.income
                             : AppColors.expense;
 
                         return Container(
@@ -2205,7 +2251,7 @@ class _MembersContributionCard extends StatelessWidget {
                           minHeight: 5,
                           backgroundColor: AppColors.innerBorder(context),
                           valueColor: AlwaysStoppedAnimation<Color>(
-                            groupColor,
+                            GroupColors(context, groupColor).accent,
                           ),
                         ),
                       ),
@@ -2220,14 +2266,13 @@ class _MembersContributionCard extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF10B981)
-                                  .withValues(alpha: 0.12),
+                              color: AppColors.income.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
                               '${context.l10n.groupTotalContributed}: ${money(paidAmount)}',
                               style: const TextStyle(
-                                color: Color(0xFF10B981),
+                                color: AppColors.income,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -2261,7 +2306,7 @@ class _MembersContributionCard extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: (paidAmount >= spentAmount
-                                        ? const Color(0xFF10B981)
+                                        ? AppColors.income
                                         : Colors.amber.shade700)
                                     .withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(8),
@@ -2274,7 +2319,7 @@ class _MembersContributionCard extends StatelessWidget {
                                         money(spentAmount - paidAmount)),
                                 style: TextStyle(
                                   color: paidAmount >= spentAmount
-                                      ? const Color(0xFF10B981)
+                                      ? AppColors.income
                                       : Colors.amber.shade800,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
@@ -2314,7 +2359,7 @@ class _GroupActionsMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEn = Localizations.localeOf(context).languageCode == 'en';
-    final width = (146 + MediaQuery.textScalerOf(context).scale(18)).clamp(
+    final width = (104 + MediaQuery.textScalerOf(context).scale(116)).clamp(
       0.0,
       MediaQuery.sizeOf(context).width - 32,
     );
@@ -2388,11 +2433,22 @@ class _GroupActionsMenu extends StatelessWidget {
                         }
                       }
                     },
-              trailingIcon: IgnorePointer(
-                  child: Switch(
-                      value: !muted,
-                      onChanged: snapshot.hasData ? (_) {} : null)),
-              child: Text(isEn ? 'Notifications' : 'Thông báo'),
+              child: SizedBox(
+                // Account for the menu inset (3) and button padding (10) on each side.
+                width: (width - 26).clamp(0.0, double.infinity),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(isEn ? 'Notifications' : 'Thông báo')),
+                    const SizedBox(width: 8),
+                    IgnorePointer(
+                      child: Switch(
+                        value: !muted,
+                        onChanged: snapshot.hasData ? (_) {} : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             );
           },
         ),
@@ -2544,8 +2600,8 @@ class _GroupInfoSheet extends StatelessWidget {
                               .toString()),
                       subtitle: member['uid'] == ownerUid
                           ? Text(l10n.groupOwner,
-                              style: AppTextStyles.caption(context)
-                                  .copyWith(color: AppColors.primaryBlue))
+                              style: AppTextStyles.caption(context).copyWith(
+                                  color: GroupColors(context, color).accent))
                           : null,
                     ),
               ],

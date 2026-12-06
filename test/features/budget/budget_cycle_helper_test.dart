@@ -52,6 +52,7 @@ void main() {
     BudgetModel current, {
     List<TransactionModel> transactions = const [],
     String currency = 'USD',
+    ThemeData? theme,
     Locale locale = const Locale('en'),
   }) =>
       MultiProvider(
@@ -63,7 +64,7 @@ void main() {
               value: _Profile(currency)),
         ],
         child: MaterialApp(
-          theme: AppTheme.lightTheme,
+          theme: theme ?? AppTheme.lightTheme,
           locale: locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -105,6 +106,35 @@ void main() {
       left = tester.getTopRight(label).dx;
     }
     expect(left, lessThanOrEqualTo(plot.right + 0.1));
+  });
+
+  testWidgets(
+      'Period detail distinguishes current and past periods in light and dark themes',
+      (tester) async {
+    final now = DateTime.now();
+    final previous = DateTime(now.year, now.month - 1);
+    final sample = budget.copyWith(createdAt: previous, colorHex: '#FF00AA');
+    await tester.binding.setSurfaceSize(const Size(360, 2000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+      await tester.pumpWidget(historyApp(sample, theme: theme));
+      await tester.pumpAndSettle();
+      final current = tester.widget<Material>(find
+          .ancestor(of: find.text('Current'), matching: find.byType(Material))
+          .first);
+      final past = tester.widget<Material>(find
+          .ancestor(
+              of: find.text('Month ${previous.month}/${previous.year}'),
+              matching: find.byType(Material))
+          .first);
+      expect(current.color!.b, greaterThan(current.color!.r));
+      expect(current.color, isNot(past.color));
+      expect(past.color, theme.colorScheme.surface);
+      expect((current.shape! as RoundedRectangleBorder).side.color,
+          isNot((past.shape! as RoundedRectangleBorder).side.color));
+      expect(
+          tester.widget<Text>(find.text('Current')).style!.color, Colors.white);
+    }
   });
 
   testWidgets('Month columns show their year and details start at creation',
