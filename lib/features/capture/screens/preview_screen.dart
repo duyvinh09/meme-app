@@ -924,8 +924,12 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   String _suggestCaption() => _setCaption(
-        GenZCaptionService.instance.getDefaultCaption(
-            _captionCategory, _captionLanguage, captionController.text),
+        GenZCaptionService.instance.fallbackCaption(
+          category: _captionCategory,
+          language: _captionLanguage,
+          draft: _captionDraft,
+          displayed: captionController.text,
+        ),
         fromRules: true,
       );
 
@@ -974,7 +978,12 @@ class _PreviewScreenState extends State<PreviewScreen> {
         return;
       }
       final suggestion = result.poolUnavailable
-          ? service.getDefaultCaption(category, language, displayed)
+          ? service.fallbackCaption(
+              category: category,
+              language: language,
+              draft: draft,
+              displayed: displayed,
+            )
           : result.caption;
       if (suggestion == null || suggestion.trim().isEmpty) {
         _showCaptionSuggestionFailure();

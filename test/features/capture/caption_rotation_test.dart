@@ -35,6 +35,43 @@ void main() {
     expect(GenZCaptionService.limitCaptionWords('  '), isEmpty);
   });
 
+  test('A draft controls the prompt independently of the app locale', () {
+    final service = GenZCaptionService.instance;
+    String prompt(String draft, String locale) => service.buildCaptionPrompt(
+          category: 'Food',
+          language: locale,
+          draft: draft,
+        );
+
+    for (final draft in ['Ăn trưa với bạn', 'mua ao moi']) {
+      expect(prompt(draft, 'en'), prompt(draft, 'vi'));
+      expect(prompt(draft, 'en'), contains('chính ngôn ngữ của bản nháp'));
+    }
+    for (final draft in ['Coffee with Đạt', 'Studio 54 🎧']) {
+      expect(prompt(draft, 'vi'), prompt(draft, 'en'));
+      expect(
+          prompt(draft, 'vi'), contains('in the same language as the draft'));
+    }
+    expect(prompt('  ', 'vi'), contains('Gen Z tiếng Việt'));
+    expect(prompt('  ', 'en'), contains('English Gen Z caption'));
+  });
+
+  test('Offline fallback keeps the original draft language and meaning', () {
+    final service = GenZCaptionService.instance;
+    String fallback(String draft, String locale) => service.fallbackCaption(
+          category: 'Food',
+          language: locale,
+          draft: draft,
+          displayed: 'Previous generated caption',
+        );
+
+    expect(fallback('Cà phê sáng', 'en'), contains('Làm ly Cà phê sáng'));
+    expect(fallback('an trua', 'en'), contains('An trua ngon hết nước chấm'));
+    expect(fallback('Coffee with Đạt', 'vi'), contains('some Coffee with Đạt'));
+    expect(fallback('Studio 54 🎧', 'vi'), 'Studio 54 🎧');
+    expect(fallback('Studio 54 🎧', 'en'), 'Studio 54 🎧');
+  });
+
   test('Missing image uses the existing rule path without a network call',
       () async {
     final result = await GenZCaptionService.instance.suggest(

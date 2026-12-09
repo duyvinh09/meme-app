@@ -3431,6 +3431,8 @@ class _GroupChatConversationScreenState
         style: FilledButton.styleFrom(
           backgroundColor: colors.tint,
           foregroundColor: colors.accent,
+          side: BorderSide(
+              color: colors.accent.withValues(alpha: .72), width: 1.25),
           minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           tapTargetSize: MaterialTapTargetSize.padded,

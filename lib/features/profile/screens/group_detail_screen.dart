@@ -26,6 +26,7 @@ import '../../home/screens/moment_viewer_screen.dart';
 import '../../profile/controllers/profile_controller.dart';
 import '../../capture/screens/camera_screen.dart';
 import '../widgets/group_avatar.dart';
+import '../widgets/group_expense_map_section.dart';
 import 'edit_group_screen.dart';
 
 class GroupDetailScreen extends StatefulWidget {
@@ -475,6 +476,13 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                             money: money,
                             goalAmount: goalAmount,
                           ),
+                          const SizedBox(height: 12),
+                          if (groupId.isNotEmpty)
+                            GroupExpenseMapSection(
+                              key: ValueKey(('expense-map', groupId)),
+                              groupId: groupId,
+                              currency: currency,
+                            ),
                           const SizedBox(height: 18),
                           GroupTransactionActivitySection(
                             key: ValueKey(groupId),

@@ -9,6 +9,95 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get groupExpenseMapTitle => 'Spending map';
+
+  @override
+  String get groupExpenseMapSubtitle => 'See expenses by time and location';
+
+  @override
+  String get groupExpenseMapLoadError =>
+      'Could not load the group\'s expenses.';
+
+  @override
+  String get groupExpenseMapRetry => 'Try again';
+
+  @override
+  String get groupExpenseMapEmpty => 'This group has no expenses to replay.';
+
+  @override
+  String get groupExpenseMapNoCoordinates =>
+      'The group\'s expenses have no coordinates yet. You can still replay the amounts.';
+
+  @override
+  String get groupExpenseMapUnavailable =>
+      'The map is unavailable on this device. You can still view the expense timeline.';
+
+  @override
+  String get groupExpenseMapSpent => 'Total spent at this step';
+
+  @override
+  String get groupExpenseMapReady => 'Ready to replay';
+
+  @override
+  String get groupExpenseMapUnlocatedStep => 'Expense without coordinates';
+
+  @override
+  String get groupExpenseMapPinnedStep => 'Location pinned on the map';
+
+  @override
+  String get groupExpenseMapPlay => 'Play expenses';
+
+  @override
+  String get groupExpenseMapPause => 'Pause';
+
+  @override
+  String get groupExpenseMapReplay => 'Replay from the start';
+
+  @override
+  String get groupExpenseMapPrevious => 'Previous expense';
+
+  @override
+  String get groupExpenseMapNext => 'Next expense';
+
+  @override
+  String get groupExpenseMapChooseArea => 'Choose area';
+
+  @override
+  String get groupExpenseMapAllAreas => 'All areas';
+
+  @override
+  String get groupExpenseMapPeriod => 'Select period';
+
+  @override
+  String get groupExpenseMapAllTime => 'All time';
+
+  @override
+  String groupExpenseMapYear(int year) {
+    return 'Year $year';
+  }
+
+  @override
+  String groupExpenseMapAreaNumber(int number) {
+    return 'Area $number';
+  }
+
+  @override
+  String groupExpenseMapAreaSummary(int count, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count expenses',
+      one: '1 expense',
+    );
+    return '$_temp0 · $amount';
+  }
+
+  @override
+  String groupExpenseMapProgress(int step, int total) {
+    return 'Step $step of $total';
+  }
+
+  @override
   String get settings => 'Settings';
 
   @override

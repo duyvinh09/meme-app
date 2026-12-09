@@ -98,6 +98,150 @@ abstract class AppLocalizations {
     Locale('vi')
   ];
 
+  /// No description provided for @groupExpenseMapTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bản đồ chi tiêu'**
+  String get groupExpenseMapTitle;
+
+  /// No description provided for @groupExpenseMapSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem các khoản chi theo thời gian và địa điểm'**
+  String get groupExpenseMapSubtitle;
+
+  /// No description provided for @groupExpenseMapLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được chi tiêu của nhóm.'**
+  String get groupExpenseMapLoadError;
+
+  /// No description provided for @groupExpenseMapRetry.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử lại'**
+  String get groupExpenseMapRetry;
+
+  /// No description provided for @groupExpenseMapEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhóm chưa có khoản chi nào để phát lại.'**
+  String get groupExpenseMapEmpty;
+
+  /// No description provided for @groupExpenseMapNoCoordinates.
+  ///
+  /// In vi, this message translates to:
+  /// **'Các khoản chi của nhóm chưa có tọa độ. Bạn vẫn có thể phát lại để xem số tiền.'**
+  String get groupExpenseMapNoCoordinates;
+
+  /// No description provided for @groupExpenseMapUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bản đồ hiện không khả dụng trên thiết bị này. Bạn vẫn có thể xem timeline chi tiêu.'**
+  String get groupExpenseMapUnavailable;
+
+  /// No description provided for @groupExpenseMapSpent.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng đã chi theo timeline'**
+  String get groupExpenseMapSpent;
+
+  /// No description provided for @groupExpenseMapReady.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sẵn sàng phát lại'**
+  String get groupExpenseMapReady;
+
+  /// No description provided for @groupExpenseMapUnlocatedStep.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khoản chi chưa có tọa độ'**
+  String get groupExpenseMapUnlocatedStep;
+
+  /// No description provided for @groupExpenseMapPinnedStep.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vị trí đã ghim trên bản đồ'**
+  String get groupExpenseMapPinnedStep;
+
+  /// No description provided for @groupExpenseMapPlay.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phát lại chi tiêu'**
+  String get groupExpenseMapPlay;
+
+  /// No description provided for @groupExpenseMapPause.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạm dừng'**
+  String get groupExpenseMapPause;
+
+  /// No description provided for @groupExpenseMapReplay.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phát lại từ đầu'**
+  String get groupExpenseMapReplay;
+
+  /// No description provided for @groupExpenseMapPrevious.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khoản chi trước'**
+  String get groupExpenseMapPrevious;
+
+  /// No description provided for @groupExpenseMapNext.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khoản chi tiếp theo'**
+  String get groupExpenseMapNext;
+
+  /// No description provided for @groupExpenseMapChooseArea.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn khu vực'**
+  String get groupExpenseMapChooseArea;
+
+  /// No description provided for @groupExpenseMapAllAreas.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tất cả khu vực'**
+  String get groupExpenseMapAllAreas;
+
+  /// No description provided for @groupExpenseMapPeriod.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn thời gian'**
+  String get groupExpenseMapPeriod;
+
+  /// No description provided for @groupExpenseMapAllTime.
+  ///
+  /// In vi, this message translates to:
+  /// **'Toàn bộ'**
+  String get groupExpenseMapAllTime;
+
+  /// No description provided for @groupExpenseMapYear.
+  ///
+  /// In vi, this message translates to:
+  /// **'Năm {year}'**
+  String groupExpenseMapYear(int year);
+
+  /// No description provided for @groupExpenseMapAreaNumber.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khu vực {number}'**
+  String groupExpenseMapAreaNumber(int number);
+
+  /// No description provided for @groupExpenseMapAreaSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} khoản chi · {amount}'**
+  String groupExpenseMapAreaSummary(int count, String amount);
+
+  /// No description provided for @groupExpenseMapProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bước {step} trên {total}'**
+  String groupExpenseMapProgress(int step, int total);
+
   /// No description provided for @settings.
   ///
   /// In vi, this message translates to:

@@ -9,6 +9,89 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
+  String get groupExpenseMapTitle => 'Bản đồ chi tiêu';
+
+  @override
+  String get groupExpenseMapSubtitle =>
+      'Xem các khoản chi theo thời gian và địa điểm';
+
+  @override
+  String get groupExpenseMapLoadError => 'Không tải được chi tiêu của nhóm.';
+
+  @override
+  String get groupExpenseMapRetry => 'Thử lại';
+
+  @override
+  String get groupExpenseMapEmpty => 'Nhóm chưa có khoản chi nào để phát lại.';
+
+  @override
+  String get groupExpenseMapNoCoordinates =>
+      'Các khoản chi của nhóm chưa có tọa độ. Bạn vẫn có thể phát lại để xem số tiền.';
+
+  @override
+  String get groupExpenseMapUnavailable =>
+      'Bản đồ hiện không khả dụng trên thiết bị này. Bạn vẫn có thể xem timeline chi tiêu.';
+
+  @override
+  String get groupExpenseMapSpent => 'Tổng đã chi theo timeline';
+
+  @override
+  String get groupExpenseMapReady => 'Sẵn sàng phát lại';
+
+  @override
+  String get groupExpenseMapUnlocatedStep => 'Khoản chi chưa có tọa độ';
+
+  @override
+  String get groupExpenseMapPinnedStep => 'Vị trí đã ghim trên bản đồ';
+
+  @override
+  String get groupExpenseMapPlay => 'Phát lại chi tiêu';
+
+  @override
+  String get groupExpenseMapPause => 'Tạm dừng';
+
+  @override
+  String get groupExpenseMapReplay => 'Phát lại từ đầu';
+
+  @override
+  String get groupExpenseMapPrevious => 'Khoản chi trước';
+
+  @override
+  String get groupExpenseMapNext => 'Khoản chi tiếp theo';
+
+  @override
+  String get groupExpenseMapChooseArea => 'Chọn khu vực';
+
+  @override
+  String get groupExpenseMapAllAreas => 'Tất cả khu vực';
+
+  @override
+  String get groupExpenseMapPeriod => 'Chọn thời gian';
+
+  @override
+  String get groupExpenseMapAllTime => 'Toàn bộ';
+
+  @override
+  String groupExpenseMapYear(int year) {
+    return 'Năm $year';
+  }
+
+  @override
+  String groupExpenseMapAreaNumber(int number) {
+    return 'Khu vực $number';
+  }
+
+  @override
+  String groupExpenseMapAreaSummary(int count, String amount) {
+    return '$count khoản chi · $amount';
+  }
+
+  @override
+  String groupExpenseMapProgress(int step, int total) {
+    return 'Bước $step trên $total';
+  }
+
+  @override
   String get settings => 'Cài đặt';
 
   @override

@@ -15,6 +15,7 @@ import '../../../core/constants/app_text_styles.dart';
 import '../../../core/routes/route_names.dart';
 import '../../../core/utils/budget_name_localizer.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../../core/widgets/group_expense_badge.dart';
 import '../../../data/models/transaction_model.dart';
 import '../../capture/widgets/transaction_moment_image.dart';
 import '../../profile/controllers/profile_controller.dart';
@@ -1436,6 +1437,11 @@ class _TrayBackgroundTimelineState extends State<_TrayBackgroundTimeline> {
                                           : const Color(0xFF64748B),
                                     ),
                                   ),
+                                if (tx.isGroupExpense &&
+                                    !tx.isGroupContribution) ...[
+                                  const SizedBox(height: 4),
+                                  GroupExpenseBadge(groupName: tx.groupName),
+                                ],
                               ],
                             ),
                           ),
@@ -1667,6 +1673,21 @@ class _FlatPhotoCard extends StatelessWidget {
                   ),
                 ),
               ),
+              if (hasMedia &&
+                  transaction.isGroupExpense &&
+                  !transaction.isGroupContribution)
+                PositionedDirectional(
+                  top: 3,
+                  start: 3,
+                  end: 3,
+                  child: Align(
+                    alignment: AlignmentDirectional.topStart,
+                    child: GroupExpenseBadge(
+                      groupName: transaction.groupName,
+                      compact: true,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

@@ -1,4 +1,50 @@
 {
+  "groupExpenseMapTitle": "Bản đồ chi tiêu",
+  "groupExpenseMapSubtitle": "Xem các khoản chi theo thời gian và địa điểm",
+  "groupExpenseMapLoadError": "Không tải được chi tiêu của nhóm.",
+  "groupExpenseMapRetry": "Thử lại",
+  "groupExpenseMapEmpty": "Nhóm chưa có khoản chi nào để phát lại.",
+  "groupExpenseMapNoCoordinates": "Các khoản chi của nhóm chưa có tọa độ. Bạn vẫn có thể phát lại để xem số tiền.",
+  "groupExpenseMapUnavailable": "Bản đồ hiện không khả dụng trên thiết bị này. Bạn vẫn có thể xem timeline chi tiêu.",
+  "groupExpenseMapSpent": "Tổng đã chi theo timeline",
+  "groupExpenseMapReady": "Sẵn sàng phát lại",
+  "groupExpenseMapUnlocatedStep": "Khoản chi chưa có tọa độ",
+  "groupExpenseMapPinnedStep": "Vị trí đã ghim trên bản đồ",
+  "groupExpenseMapPlay": "Phát lại chi tiêu",
+  "groupExpenseMapPause": "Tạm dừng",
+  "groupExpenseMapReplay": "Phát lại từ đầu",
+  "groupExpenseMapPrevious": "Khoản chi trước",
+  "groupExpenseMapNext": "Khoản chi tiếp theo",
+  "groupExpenseMapChooseArea": "Chọn khu vực",
+  "groupExpenseMapAllAreas": "Tất cả khu vực",
+  "groupExpenseMapPeriod": "Chọn thời gian",
+  "groupExpenseMapAllTime": "Toàn bộ",
+  "groupExpenseMapYear": "Năm {year}",
+  "@groupExpenseMapYear": {
+    "placeholders": {
+      "year": { "type": "int" }
+    }
+  },
+  "groupExpenseMapAreaNumber": "Khu vực {number}",
+  "@groupExpenseMapAreaNumber": {
+    "placeholders": {
+      "number": { "type": "int" }
+    }
+  },
+  "groupExpenseMapAreaSummary": "{count} khoản chi · {amount}",
+  "@groupExpenseMapAreaSummary": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "amount": { "type": "String" }
+    }
+  },
+  "groupExpenseMapProgress": "Bước {step} trên {total}",
+  "@groupExpenseMapProgress": {
+    "placeholders": {
+      "step": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
   "settings": "Cài đặt",
   "language": "Ngôn ngữ",
   "vietnamese": "Tiếng Việt",
