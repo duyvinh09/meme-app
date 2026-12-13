@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/extensions/localization_extension.dart';
 import '../../../core/routes/app_routes.dart';
@@ -2718,14 +2719,10 @@ class _GroupChatConversationScreenState
       elevation: 0.5,
       surfaceTintColor: Colors.transparent,
       titleSpacing: 0,
-      leading: IconButton(
-        icon: Icon(
-          Icons.arrow_back_ios_new_rounded,
-          color: AppColors.textPrimary(context),
-          size: 20,
-        ),
-        onPressed: () => Navigator.pop(context),
-      ),
+      leading: Center(
+          child: AppBackButton(
+        onTap: () => Navigator.pop(context),
+      )),
       title: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance
             .collection('chats')

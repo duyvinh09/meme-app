@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_text_styles.dart';
@@ -20,10 +21,13 @@ class AboutAppScreen extends StatelessWidget {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         toolbarHeight: 64,
-        leadingWidth: 72,
-        leading: const Padding(
-          padding: EdgeInsetsDirectional.only(start: 16, end: 12),
-          child: Center(child: _AboutBackButton()),
+        leadingWidth: 76,
+        leading: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 16, end: 12),
+          child: Center(child: AppBackButton(onTap: () {
+            AppHaptics.lightImpact();
+            Navigator.pop(context);
+          })),
         ),
         titleSpacing: 0,
         title: Text(l10n.aboutMeme,
@@ -70,35 +74,6 @@ class AboutAppScreen extends StatelessWidget {
           )),
     );
   }
-}
-
-class _AboutBackButton extends StatelessWidget {
-  const _AboutBackButton();
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: MaterialLocalizations.of(context).backButtonTooltip,
-        child: SizedBox.square(
-          dimension: 44,
-          child: Material(
-            color: AppColors.card(context),
-            shape: CircleBorder(
-                side: BorderSide(color: AppColors.border(context))),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () {
-                AppHaptics.lightImpact();
-                Navigator.pop(context);
-              },
-              child: ExcludeSemantics(
-                  child: Icon(Icons.arrow_back_ios_new_rounded,
-                      size: 19, color: AppColors.textPrimary(context))),
-            ),
-          ),
-        ),
-      );
 }
 
 class _ThankYouCard extends StatelessWidget {

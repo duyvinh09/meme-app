@@ -74,6 +74,7 @@ class _PostPublishingBannerHostState extends State<PostPublishingBannerHost>
   @override
   Widget build(BuildContext context) {
     final service = PostPublishingService.instance;
+    if (service.showInFeed) return const SizedBox.shrink();
     if (!service.isVisible && _animController.isDismissed) {
       return const SizedBox.shrink();
     }

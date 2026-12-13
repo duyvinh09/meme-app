@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_sizes.dart';
@@ -234,8 +235,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  _TopCircleButton(
-                                    icon: Icons.arrow_back_ios_new_rounded,
+                                  AppBackButton(
                                     onTap: () {
                                       HapticFeedback.lightImpact();
                                       Navigator.pop(context);

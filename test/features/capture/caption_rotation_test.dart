@@ -13,6 +13,7 @@ void main() {
     expect(draftPrompt, contains('chi tiết nhìn thấy trong ảnh'));
     expect(draftPrompt, contains('hóm hỉnh khi săn đồ'));
     expect(draftPrompt, contains('tối đa 15 từ'));
+    expect(draftPrompt, contains('Tránh nhồi tiếng lóng'));
     expect(draftPrompt, contains('"Mua áo mới"'));
 
     final newPrompt = service.buildCaptionPrompt(
@@ -23,6 +24,7 @@ void main() {
     expect(newPrompt, contains('English Gen Z caption'));
     expect(newPrompt, contains('foodie and playful'));
     expect(newPrompt, contains('at most 15 words'));
+    expect(newPrompt, contains('at most one slang expression'));
     expect(newPrompt, isNot(contains('Rewrite the draft')));
   });
 

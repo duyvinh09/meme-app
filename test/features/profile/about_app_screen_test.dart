@@ -93,8 +93,8 @@ void main() {
     expect(find.byType(Tooltip), findsNothing);
     final button =
         find.ancestor(of: icon, matching: find.byType(InkWell)).first;
-    expect(tester.getSize(button), const Size(44, 44));
-    expect(tester.widget<Icon>(icon).size, 19);
+    expect(tester.getSize(button), const Size(48, 48));
+    expect(tester.widget<Icon>(icon).size, 20);
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.byType(AboutAppScreen), findsNothing);

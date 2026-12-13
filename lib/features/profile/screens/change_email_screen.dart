@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_sizes.dart';
@@ -174,7 +175,7 @@ class _ChangeEmailHeader extends StatelessWidget {
     final l10n = context.l10n;
     return Row(
       children: [
-        _RoundBackButton(onTap: onBack),
+        AppBackButton(onTap: onBack),
         const SizedBox(width: 14),
         Expanded(
           child: Text(
@@ -185,38 +186,6 @@ class _ChangeEmailHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _RoundBackButton extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _RoundBackButton({
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSizes.radiusXLarge),
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: AppColors.card(context),
-          border: Border.all(
-            color: AppColors.border(context),
-          ),
-        ),
-        child: Icon(
-          Icons.arrow_back_ios_new_rounded,
-          size: 20,
-          color: AppColors.textPrimary(context),
-        ),
-      ),
     );
   }
 }

@@ -14,6 +14,7 @@ import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_icon_registry.dart';
 import '../../../core/constants/app_sizes.dart';
@@ -1163,42 +1164,14 @@ class _TransactionMapPanelState extends State<TransactionMapPanel>
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                 child: Row(
                   children: [
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () {
-                          if (widget.onBack != null) {
-                            widget.onBack!();
-                          } else {
-                            Navigator.maybePop(context, _selectedMonth);
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(999),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: fsControlBg,
-                            border: Border.all(
-                              color: fsControlBorder,
-                              width: 0.8,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: fsControlShadow,
-                                blurRadius: 6,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
-                          ),
-                          child: Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            color: fsControlTextColor,
-                            size: 19,
-                          ),
-                        ),
-                      ),
+                    AppBackButton(
+                      onTap: () {
+                        if (widget.onBack != null) {
+                          widget.onBack!();
+                        } else {
+                          Navigator.maybePop(context, _selectedMonth);
+                        }
+                      },
                     ),
                     const SizedBox(width: 10),
                     Expanded(

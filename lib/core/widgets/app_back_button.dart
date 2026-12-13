@@ -1,36 +1,36 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
-import '../constants/app_sizes.dart';
 
 class AppBackButton extends StatelessWidget {
   final VoidCallback? onTap;
-  final IconData icon;
+  static const double size = 48;
 
   const AppBackButton({
     super.key,
     this.onTap,
-    this.icon = Icons.arrow_back_ios_new_rounded,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap ?? () => Navigator.pop(context),
-      borderRadius: BorderRadius.circular(AppSizes.radiusXLarge),
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
+    return Semantics(
+      button: true,
+      label: MaterialLocalizations.of(context).backButtonTooltip,
+      child: SizedBox.square(
+        dimension: size,
+        child: Material(
           color: AppColors.card(context),
-          border: Border.all(
-            color: AppColors.border(context),
+          shape:
+              CircleBorder(side: BorderSide(color: AppColors.border(context))),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap ?? () => Navigator.pop(context),
+            child: Icon(
+              Icons.arrow_back_ios_new_rounded,
+              size: 20,
+              color: AppColors.textPrimary(context),
+            ),
           ),
-        ),
-        child: Icon(
-          icon,
-          size: 19,
-          color: AppColors.textPrimary(context),
         ),
       ),
     );

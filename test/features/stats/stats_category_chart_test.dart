@@ -309,7 +309,7 @@ void main() {
       (tester) async {
     final chart = await _ChartRobot.mount(tester, width: 360, textScale: 1);
     expect(chart.sliceColors, hasLength(_expenses.length));
-    expect(chart.leaderColors(), chart.sliceColors.take(4).toList());
+    expect(chart.leaderColors(), chart.sliceColors.take(5).toList());
     expect(find.byType(BarChart), findsOneWidget);
     final toggle = find.text('Category breakdown');
     expect(find.byType(LinearProgressIndicator), findsNothing);
@@ -329,6 +329,16 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
+  testWidgets('Overview shows at most six eligible leaders', (tester) async {
+    final chart = await _ChartRobot.mount(
+      tester,
+      width: 360,
+      textScale: 1,
+      expenses: {..._expenses, 'Category F': 85, 'Category G': 70},
+    );
+    expect(chart.leaderColors(), chart.sliceColors.take(6).toList());
+  });
+
   testWidgets('Selecting a donut slice shows its branch', (tester) async {
     final chart = await _ChartRobot.mount(tester, width: 760, textScale: 1);
     final pie = find.byType(PieChart);
@@ -340,7 +350,7 @@ void main() {
     expect(chart.leaderColors(), [chart.sliceColors.first]);
     await tester.tapAt(center);
     await tester.pumpAndSettle();
-    expect(chart.leaderColors(), chart.sliceColors.take(4).toList());
+    expect(chart.leaderColors(), chart.sliceColors.take(5).toList());
   });
 }
 

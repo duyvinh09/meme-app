@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/extensions/localization_extension.dart';
 import '../../../core/routes/app_routes.dart';
@@ -1077,14 +1078,10 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                 elevation: 0,
                 scrolledUnderElevation: 0,
                 centerTitle: false,
-                leading: IconButton(
-                  icon: Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    color: isDark ? Colors.white : Colors.black87,
-                    size: 20,
-                  ),
-                  onPressed: () => Navigator.pop(context),
-                ),
+                leading: Center(
+                    child: AppBackButton(
+                  onTap: () => Navigator.pop(context),
+                )),
                 titleSpacing: 0,
                 title: Row(
                   children: [

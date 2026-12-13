@@ -1676,132 +1676,156 @@ class _InteractiveStatsPieChartCardState
               ),
             )
           else ...[
-            SizedBox(
-              height: 280,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final center = Offset(constraints.maxWidth / 2, 140.0);
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapUp: (details) => _processDirectTap(
-                      details.localPosition,
-                      center,
-                      entries,
-                    ),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      alignment: Alignment.center,
-                      children: [
-                        PieChart(
-                          PieChartData(
-                            centerSpaceRadius: 52,
-                            sectionsSpace: 3,
-                            startDegreeOffset: -90,
-                            borderData: FlBorderData(show: false),
-                            pieTouchData: PieTouchData(enabled: false),
-                            sections: entries.asMap().entries.map((entry) {
-                              final index = entry.key;
-                              final item = entry.value;
-                              final color = colorMap[item.key] ??
-                                  fallbackColor(item.key, index);
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final labelWidth = _CategoryLeaderLinePainter.labelWidth(
+                    constraints.maxWidth, 82);
+                final visible = entries
+                    .where((entry) =>
+                        widget.getRawPercent(entry.value) >=
+                        _CategoryLeaderLinePainter.minimumOverviewPercent)
+                    .take(_CategoryLeaderLinePainter.maxOverviewCallouts);
+                double overviewHeight = 16;
+                double selectedHeight = 0;
+                for (final entry in visible) {
+                  overviewHeight += _CategoryLeaderLinePainter.labelHeight(
+                          localized(entry.key), labelWidth) +
+                      8;
+                }
+                if (_touchedPieIndex >= 0 &&
+                    _touchedPieIndex < entries.length) {
+                  selectedHeight = _CategoryLeaderLinePainter.labelHeight(
+                          localized(entries[_touchedPieIndex].key),
+                          labelWidth) +
+                      16;
+                }
+                final height =
+                    math.max(280.0, math.max(overviewHeight, selectedHeight));
+                final center = Offset(constraints.maxWidth / 2, height / 2);
+                return SizedBox(
+                    height: height,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: (details) => _processDirectTap(
+                        details.localPosition,
+                        center,
+                        entries,
+                      ),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
+                        children: [
+                          PieChart(
+                            PieChartData(
+                              centerSpaceRadius: 52,
+                              sectionsSpace: 3,
+                              startDegreeOffset: -90,
+                              borderData: FlBorderData(show: false),
+                              pieTouchData: PieTouchData(enabled: false),
+                              sections: entries.asMap().entries.map((entry) {
+                                final index = entry.key;
+                                final item = entry.value;
+                                final color = colorMap[item.key] ??
+                                    fallbackColor(item.key, index);
 
-                              final isSelected = _touchedPieIndex == index;
-                              final isAnySelected = _touchedPieIndex != -1;
+                                final isSelected = _touchedPieIndex == index;
+                                final isAnySelected = _touchedPieIndex != -1;
 
-                              final double radius;
-                              final Color sectionColor;
-                              final BorderSide borderSide;
+                                final double radius;
+                                final Color sectionColor;
+                                final BorderSide borderSide;
 
-                              if (isSelected) {
-                                radius = 40;
-                                sectionColor = color;
-                                borderSide = const BorderSide(
-                                  color: Colors.white,
-                                  width: 2.5,
+                                if (isSelected) {
+                                  radius = 40;
+                                  sectionColor = color;
+                                  borderSide = const BorderSide(
+                                    color: Colors.white,
+                                    width: 2.5,
+                                  );
+                                } else if (isAnySelected) {
+                                  radius = 26;
+                                  sectionColor = color.withValues(alpha: 0.22);
+                                  borderSide = BorderSide.none;
+                                } else {
+                                  radius = 30;
+                                  sectionColor = color;
+                                  borderSide = BorderSide.none;
+                                }
+
+                                return PieChartSectionData(
+                                  value: item.value,
+                                  color: sectionColor,
+                                  radius: radius,
+                                  borderSide: borderSide,
+                                  showTitle: false,
                                 );
-                              } else if (isAnySelected) {
-                                radius = 26;
-                                sectionColor = color.withValues(alpha: 0.22);
-                                borderSide = BorderSide.none;
-                              } else {
-                                radius = 30;
-                                sectionColor = color;
-                                borderSide = BorderSide.none;
-                              }
-
-                              return PieChartSectionData(
-                                value: item.value,
-                                color: sectionColor,
-                                radius: radius,
-                                borderSide: borderSide,
-                                showTitle: false,
-                              );
-                            }).toList(),
+                              }).toList(),
+                            ),
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutCubic,
                           ),
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutCubic,
-                        ),
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: AnimatedBuilder(
-                              animation: _lineAnimation,
-                              builder: (context, child) {
-                                return CustomPaint(
-                                  painter: _CategoryLeaderLinePainter(
-                                    entries: entries,
-                                    categoryColorMap: colorMap,
-                                    fallbackColor: fallbackColor,
-                                    localizedCategory: localized,
-                                    getRawPercent: widget.getRawPercent,
-                                    formatPercent: widget.formatPercent,
-                                    textPrimary: palette.textPrimary,
-                                    outerRadius: 82,
-                                    animationProgress: _lineAnimation.value,
-                                    selectedCategoryKey: (_touchedPieIndex >=
-                                                0 &&
-                                            _touchedPieIndex < entries.length)
-                                        ? entries[_touchedPieIndex].key
-                                        : null,
-                                  ),
-                                );
-                              },
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: AnimatedBuilder(
+                                animation: _lineAnimation,
+                                builder: (context, child) {
+                                  return CustomPaint(
+                                    painter: _CategoryLeaderLinePainter(
+                                      entries: entries,
+                                      categoryColorMap: colorMap,
+                                      fallbackColor: fallbackColor,
+                                      localizedCategory: localized,
+                                      getRawPercent: widget.getRawPercent,
+                                      formatPercent: widget.formatPercent,
+                                      textPrimary: palette.textPrimary,
+                                      outerRadius: 82,
+                                      animationProgress: _lineAnimation.value,
+                                      selectedCategoryKey: (_touchedPieIndex >=
+                                                  0 &&
+                                              _touchedPieIndex < entries.length)
+                                          ? entries[_touchedPieIndex].key
+                                          : null,
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
                           ),
-                        ),
-                        IgnorePointer(
-                          child: _ChartCenterInfo(
-                            title: (_touchedPieIndex >= 0 &&
-                                    _touchedPieIndex < entries.length)
-                                ? localized(entries[_touchedPieIndex].key)
-                                : (isExpense
-                                    ? context.l10n.totalExpenseLabel
-                                    : context.l10n.totalIncomeLabel),
-                            amount: (_touchedPieIndex >= 0 &&
-                                    _touchedPieIndex < entries.length)
-                                ? widget.money(entries[_touchedPieIndex].value)
-                                : widget.money(widget.currentTotal),
-                            percentText: (_touchedPieIndex >= 0 &&
-                                    _touchedPieIndex < entries.length)
-                                ? widget.formatPercent(widget.getRawPercent(
-                                    entries[_touchedPieIndex].value,
-                                  ))
-                                : null,
-                            accent: (_touchedPieIndex >= 0 &&
-                                    _touchedPieIndex < entries.length)
-                                ? (colorMap[entries[_touchedPieIndex].key] ??
-                                    fallbackColor(entries[_touchedPieIndex].key,
-                                        _touchedPieIndex))
-                                : mainColor,
-                            palette: palette,
-                            isSelected: _touchedPieIndex >= 0 &&
-                                _touchedPieIndex < entries.length,
+                          IgnorePointer(
+                            child: _ChartCenterInfo(
+                              title: (_touchedPieIndex >= 0 &&
+                                      _touchedPieIndex < entries.length)
+                                  ? localized(entries[_touchedPieIndex].key)
+                                  : (isExpense
+                                      ? context.l10n.totalExpenseLabel
+                                      : context.l10n.totalIncomeLabel),
+                              amount: (_touchedPieIndex >= 0 &&
+                                      _touchedPieIndex < entries.length)
+                                  ? widget
+                                      .money(entries[_touchedPieIndex].value)
+                                  : widget.money(widget.currentTotal),
+                              percentText: (_touchedPieIndex >= 0 &&
+                                      _touchedPieIndex < entries.length)
+                                  ? widget.formatPercent(widget.getRawPercent(
+                                      entries[_touchedPieIndex].value,
+                                    ))
+                                  : null,
+                              accent: (_touchedPieIndex >= 0 &&
+                                      _touchedPieIndex < entries.length)
+                                  ? (colorMap[entries[_touchedPieIndex].key] ??
+                                      fallbackColor(
+                                          entries[_touchedPieIndex].key,
+                                          _touchedPieIndex))
+                                  : mainColor,
+                              palette: palette,
+                              isSelected: _touchedPieIndex >= 0 &&
+                                  _touchedPieIndex < entries.length,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+                        ],
+                      ),
+                    ));
+              },
             ),
             Semantics(
                 button: true,
@@ -1972,6 +1996,7 @@ class _CalloutPoint {
   final Offset startPoint;
   final bool isRightSide;
   final TextPainter textPainter;
+  final TextPainter percentPainter;
   final double preferredY;
   double targetY;
   Offset elbowPoint;
@@ -1985,6 +2010,7 @@ class _CalloutPoint {
     required this.startPoint,
     required this.isRightSide,
     required this.textPainter,
+    required this.percentPainter,
     required this.preferredY,
     required this.targetY,
     required this.elbowPoint,
@@ -1993,6 +2019,28 @@ class _CalloutPoint {
 }
 
 class _CategoryLeaderLinePainter extends CustomPainter {
+  static const minimumOverviewPercent = 1.5;
+  static const maxOverviewCallouts = 6;
+
+  static double _elbowDistance(double width, double radius) =>
+      math.min(radius + 18, math.max(radius + 6, width / 2 - 48));
+
+  static double labelWidth(double width, double radius) =>
+      math.max(1.0, width / 2 - _elbowDistance(width, radius) - 12);
+
+  static double labelHeight(String label, double width) {
+    final painter = TextPainter(
+      text: TextSpan(
+          text: label,
+          style: const TextStyle(
+              fontSize: 11, fontWeight: FontWeight.w800, height: 1.15)),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: width);
+    final height = painter.height + 16;
+    painter.dispose();
+    return height;
+  }
+
   final List<MapEntry<String, double>> entries;
   final Map<String, Color> categoryColorMap;
   final Color Function(String, int) fallbackColor;
@@ -2028,20 +2076,9 @@ class _CategoryLeaderLinePainter extends CustomPainter {
     double currentAngle = -math.pi / 2;
     const double totalAngle = 2 * math.pi;
 
-    // Nếu có lát đang được chọn: CHỈ hiển thị và chạy hiệu ứng cho riêng lát đó
-    // Nếu ở chế độ mặc định: hiển thị tối đa 4 lát bánh lớn nhất
-    final List<MapEntry<String, double>> displayedEntries;
-    if (selectedCategoryKey != null) {
-      displayedEntries =
-          entries.where((e) => e.key == selectedCategoryKey).toList();
-    } else {
-      final majorEntries =
-          entries.where((e) => getRawPercent(e.value) >= 1.5).take(4).toList();
-      displayedEntries =
-          List.from(majorEntries.isNotEmpty ? majorEntries : entries.take(3));
-    }
-
     final double clearRadius = outerRadius + 6.0;
+    final elbowDistance = _elbowDistance(size.width, outerRadius);
+    final maxLabelWidth = labelWidth(size.width, outerRadius);
     final List<_CalloutPoint> rawPoints = [];
 
     for (int i = 0; i < entries.length; i++) {
@@ -2050,7 +2087,11 @@ class _CategoryLeaderLinePainter extends CustomPainter {
       final rawMidAngle = currentAngle + sweep / 2;
       final rawPercent = getRawPercent(entry.value);
 
-      if (displayedEntries.contains(entry) && rawPercent > 0) {
+      final showCallout = selectedCategoryKey == null
+          ? rawPercent >= minimumOverviewPercent &&
+              rawPoints.length < maxOverviewCallouts
+          : entry.key == selectedCategoryKey && rawPercent > 0;
+      if (showCallout) {
         // Chuẩn hoá góc về [-pi, pi]
         double midAngle = rawMidAngle;
         while (midAngle > math.pi) {
@@ -2078,36 +2119,36 @@ class _CategoryLeaderLinePainter extends CustomPainter {
 
         final preferredY = center.dy + (clearRadius + 4) * sinVal;
 
-        final textSpan = TextSpan(
-          children: [
-            TextSpan(
-              text: '${localizedCategory(entry.key)}\n',
-              style: TextStyle(
-                color: isSelected ? color : textPrimary.withValues(alpha: 0.90),
-                fontSize: 11.0,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
-                height: 1.15,
-              ),
-            ),
-            TextSpan(
-              text: formatPercent(rawPercent),
-              style: TextStyle(
-                color: color,
-                fontSize: isSelected ? 12.0 : 11.0,
-                fontWeight: FontWeight.w900,
-                height: 1.2,
-              ),
-            ),
-          ],
-        );
-
         final textPainter = TextPainter(
-          text: textSpan,
-          textAlign: isRight ? TextAlign.left : TextAlign.right,
+          text: TextSpan(
+            text: localizedCategory(entry.key),
+            style: TextStyle(
+              color: isSelected ? color : textPrimary.withValues(alpha: 0.90),
+              fontSize: 11.0,
+              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
+              height: 1.15,
+            ),
+          ),
           textDirection: TextDirection.ltr,
-        );
-
-        textPainter.layout(maxWidth: 80.0);
+        )..layout(maxWidth: maxLabelWidth);
+        final percentPainter = TextPainter(
+          text: TextSpan(
+            text: formatPercent(rawPercent),
+            style: TextStyle(
+              color: color,
+              fontSize: isSelected ? 12.0 : 11.0,
+              fontWeight: FontWeight.w900,
+              height: 1.2,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+        )..layout();
+        if (percentPainter.width > maxLabelWidth) {
+          percentPainter.textScaler =
+              TextScaler.linear(maxLabelWidth / percentPainter.width);
+          percentPainter.layout();
+        }
 
         rawPoints.add(_CalloutPoint(
           label: localizedCategory(entry.key),
@@ -2117,6 +2158,7 @@ class _CategoryLeaderLinePainter extends CustomPainter {
           startPoint: startPoint,
           isRightSide: isRight,
           textPainter: textPainter,
+          percentPainter: percentPainter,
           preferredY: preferredY,
           targetY: preferredY,
           elbowPoint: Offset.zero,
@@ -2140,9 +2182,7 @@ class _CategoryLeaderLinePainter extends CustomPainter {
 
     for (final item in rawPoints) {
       final isRight = item.isRightSide;
-      final double elbowX = isRight
-          ? math.min(center.dx + 96.0, size.width - 64.0)
-          : math.max(center.dx - 96.0, 64.0);
+      final elbowX = center.dx + (isRight ? elbowDistance : -elbowDistance);
 
       item.elbowPoint = Offset(elbowX, item.targetY);
       item.textAnchor = Offset(elbowX + (isRight ? 6.0 : -6.0), item.targetY);
@@ -2160,20 +2200,24 @@ class _CategoryLeaderLinePainter extends CustomPainter {
         isSelected: isSelected,
         isDimmed: isDimmed,
       );
+      item.textPainter.dispose();
+      item.percentPainter.dispose();
     }
   }
 
   void _resolveVerticalCollisions(
       List<_CalloutPoint> items, double canvasHeight) {
-    if (items.length <= 1) return;
-
-    const double minGap = 34.0; // Khoảng cách an toàn giữa 2 nhãn chữ
-    const double minY = 18.0;
-    final double maxY = canvasHeight - 18.0;
+    if (items.isEmpty) return;
+    double halfHeight(_CalloutPoint item) =>
+        (item.textPainter.height + item.percentPainter.height) / 2;
+    double gap(int index) =>
+        halfHeight(items[index - 1]) + halfHeight(items[index]) + 8;
+    final minY = 8 + halfHeight(items.first);
+    final maxY = canvasHeight - 8 - halfHeight(items.last);
 
     // Lượt 1: Đẩy xuống từ trên xuống dưới
     for (int i = 1; i < items.length; i++) {
-      final requiredY = items[i - 1].targetY + minGap;
+      final requiredY = items[i - 1].targetY + gap(i);
       if (items[i].targetY < requiredY) {
         items[i].targetY = requiredY;
       }
@@ -2183,7 +2227,7 @@ class _CategoryLeaderLinePainter extends CustomPainter {
     if (items.last.targetY > maxY) {
       items.last.targetY = maxY;
       for (int i = items.length - 2; i >= 0; i--) {
-        final requiredY = items[i + 1].targetY - minGap;
+        final requiredY = items[i + 1].targetY - gap(i + 1);
         if (items[i].targetY > requiredY) {
           items[i].targetY = requiredY;
         }
@@ -2194,7 +2238,7 @@ class _CategoryLeaderLinePainter extends CustomPainter {
     if (items.first.targetY < minY) {
       items.first.targetY = minY;
       for (int i = 1; i < items.length; i++) {
-        final requiredY = items[i - 1].targetY + minGap;
+        final requiredY = items[i - 1].targetY + gap(i);
         if (items[i].targetY < requiredY) {
           items[i].targetY = requiredY;
         }
@@ -2231,6 +2275,10 @@ class _CategoryLeaderLinePainter extends CustomPainter {
     final stemX = center.dx + clearRadius * math.cos(item.midAngle);
     final stemY = center.dy + clearRadius * math.sin(item.midAngle);
     path.lineTo(stemX, stemY);
+    final railX = center.dx +
+        (item.isRightSide ? 1 : -1) *
+            math.min(clearRadius, (item.elbowPoint.dx - center.dx).abs());
+    path.lineTo(railX, stemY);
 
     // 3. Đoạn gấp khúc ngang hướng về nhãn
     path
@@ -2275,17 +2323,17 @@ class _CategoryLeaderLinePainter extends CustomPainter {
     if (animationProgress > 0.45) {
       final textProgress = ((animationProgress - 0.45) / 0.55).clamp(0.0, 1.0);
       final textPainter = item.textPainter;
-
-      final double slideOffset =
-          (1.0 - textProgress) * (item.isRightSide ? -6.0 : 6.0);
+      final percentPainter = item.percentPainter;
+      final labelWidth = math.max(textPainter.width, percentPainter.width);
+      final labelHeight = textPainter.height + percentPainter.height;
 
       double textX = item.isRightSide
-          ? item.textAnchor.dx + 4 + slideOffset
-          : item.textAnchor.dx - 4 - textPainter.width + slideOffset;
+          ? item.textAnchor.dx + 4
+          : item.textAnchor.dx - 4 - labelWidth;
 
       if (item.isRightSide) {
-        if (textX + textPainter.width > size.width - 2.0) {
-          textX = size.width - 2.0 - textPainter.width;
+        if (textX + labelWidth > size.width - 2.0) {
+          textX = size.width - 2.0 - labelWidth;
         }
       } else {
         if (textX < 2.0) {
@@ -2293,7 +2341,7 @@ class _CategoryLeaderLinePainter extends CustomPainter {
         }
       }
 
-      final double textY = item.targetY - (textPainter.height / 2);
+      final double textY = item.targetY - labelHeight / 2;
       final effectiveTextAlpha = (isDimmed ? 0.22 : 1.0) * textProgress;
 
       if (effectiveTextAlpha < 0.99) {
@@ -2301,16 +2349,24 @@ class _CategoryLeaderLinePainter extends CustomPainter {
           Rect.fromLTWH(
             textX - 2,
             textY - 2,
-            textPainter.width + 4,
-            textPainter.height + 4,
+            labelWidth + 4,
+            labelHeight + 4,
           ),
           Paint()..color = Color.fromRGBO(255, 255, 255, effectiveTextAlpha),
         );
-        textPainter.paint(canvas, Offset(textX, textY));
-        canvas.restore();
-      } else {
-        textPainter.paint(canvas, Offset(textX, textY));
       }
+      textPainter.paint(
+          canvas,
+          Offset(
+              textX + (item.isRightSide ? 0 : labelWidth - textPainter.width),
+              textY));
+      percentPainter.paint(
+          canvas,
+          Offset(
+              textX +
+                  (item.isRightSide ? 0 : labelWidth - percentPainter.width),
+              textY + textPainter.height));
+      if (effectiveTextAlpha < 0.99) canvas.restore();
     }
   }
 

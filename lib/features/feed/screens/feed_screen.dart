@@ -14,6 +14,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:gal/gal.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_sizes.dart';
@@ -41,6 +42,7 @@ import '../widgets/new_post_floating_banner.dart';
 import '../controllers/feed_controller.dart';
 import '../../../core/services/video_cache_service.dart';
 import '../../../core/services/failed_post_service.dart';
+import '../../../core/services/post_publishing_service.dart';
 
 class FeedScreen extends StatefulWidget {
   final bool isActive;
@@ -76,12 +78,14 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
 
   StreamSubscription<List<PostReactionModel>>? _currentPostReactionsSub;
   String? _subscribedPostId;
+  String? _presentedUploadId;
   Size _screenSize = Size.zero;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    PostPublishingService.instance.addListener(_onPublishingChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<FeedController>().setFeedActive(widget.isActive);
@@ -91,6 +95,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    PostPublishingService.instance.removeListener(_onPublishingChanged);
     WidgetsBinding.instance.removeObserver(this);
     _currentPostReactionsSub?.cancel();
     _pageController.dispose();
@@ -98,6 +103,10 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
       context.read<FeedController>().setFeedActive(false);
     } catch (_) {}
     super.dispose();
+  }
+
+  void _onPublishingChanged() {
+    if (mounted && widget.isActive) setState(() {});
   }
 
   @override
@@ -438,21 +447,60 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                                 }
                               }
 
+                              final upload = PostPublishingService
+                                  .instance.uploadingTransaction;
+                              final draft =
+                                  upload?.userId == myUid ? upload : null;
+                              final published = PostPublishingService
+                                  .instance.createdTransaction;
+                              final latest = draft ??
+                                  (published?.userId == myUid
+                                      ? published
+                                      : null);
+                              if (widget.isActive &&
+                                  latest != null &&
+                                  _presentedUploadId != latest.id) {
+                                _presentedUploadId = latest.id;
+                                selectedUserId = 'all';
+                                final uploadIndex = draft != null
+                                    ? 0
+                                    : math.max(
+                                        0,
+                                        feed.feedTransactions.indexWhere(
+                                            (tx) => tx.id == latest.id));
+                                _currentPageIndex = uploadIndex;
+                                _newPostsCount = 0;
+                                _topPostId = draft?.id ??
+                                    feed.feedTransactions.firstOrNull?.id;
+                                WidgetsBinding.instance
+                                    .addPostFrameCallback((_) {
+                                  if (mounted &&
+                                      widget.isActive &&
+                                      _pageController.hasClients) {
+                                    _pageController.jumpToPage(uploadIndex);
+                                  }
+                                });
+                              }
                               final filteredTransactions = _filterTransactions(
-                                allTransactions: feed.feedTransactions,
+                                allTransactions: [
+                                  if (draft != null) draft,
+                                  ...feed.feedTransactions
+                                      .where((tx) => tx.id != draft?.id),
+                                ],
                                 myUid: myUid,
                                 selectedUserId: selectedUserId,
                                 closeFriendIds: closeFriendIds,
                               );
 
-                              if (feed.isLoading &&
+                              if (draft == null &&
+                                  feed.isLoading &&
                                   feed.feedTransactions.isEmpty) {
                                 return const Center(
                                   child: CircularProgressIndicator(),
                                 );
                               }
 
-                              if (feed.errorMessage != null) {
+                              if (draft == null && feed.errorMessage != null) {
                                 return Center(
                                   child: Padding(
                                     padding: const EdgeInsets.all(24),
@@ -469,7 +517,8 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                                 );
                               }
 
-                              if (feed.feedTransactions.isEmpty) {
+                              if (draft == null &&
+                                  feed.feedTransactions.isEmpty) {
                                 return _FeedEmptyState(
                                   palette: palette,
                                 );
@@ -495,6 +544,9 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                                     ? 0
                                     : filteredTransactions.length - 1,
                               );
+                              final galleryTransactions = filteredTransactions
+                                  .where((tx) => tx.id != draft?.id)
+                                  .toList();
                               final currentTransaction =
                                   filteredTransactions.isNotEmpty
                                       ? filteredTransactions[safeIndex]
@@ -502,6 +554,8 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                               final isCurrentPostOwner =
                                   currentTransaction != null &&
                                       currentTransaction.userId == myUid;
+                              final isCurrentPostPending = draft != null &&
+                                  currentTransaction?.id == draft.id;
 
                               // Handle jump to tagged/target post if opened via mention notification, chat, etc.
                               final targetPostId = feed.targetPostId;
@@ -618,13 +672,19 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
 
                               if (widget.isActive &&
                                   currentTransaction != null &&
-                                  _subscribedPostId != currentTransaction.id) {
+                                  _subscribedPostId !=
+                                      (isCurrentPostPending
+                                          ? null
+                                          : currentTransaction.id)) {
                                 WidgetsBinding.instance
                                     .addPostFrameCallback((_) {
                                   if (mounted && widget.isActive) {
                                     _recordViewIfNeeded(currentTransaction);
                                     _updateActivePostReactionSubscription(
-                                        currentTransaction, myUid);
+                                        isCurrentPostPending
+                                            ? null
+                                            : currentTransaction,
+                                        myUid);
                                   }
                                 });
                               }
@@ -685,7 +745,10 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                                                 filteredTransactions[index];
                                             _recordViewIfNeeded(activeTx);
                                             _updateActivePostReactionSubscription(
-                                                activeTx, myUid);
+                                                activeTx.id == draft?.id
+                                                    ? null
+                                                    : activeTx,
+                                                myUid);
                                           }
                                         },
                                         itemBuilder: (context, index) {
@@ -694,6 +757,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
 
                                           return _FeedPostPage(
                                             transaction: tx,
+                                            isPending: tx.id == draft?.id,
                                             palette: palette,
                                             isActive: widget.isActive &&
                                                 (index == _currentPageIndex),
@@ -777,14 +841,18 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                                           child: Center(
                                             child: _FeedActions(
                                               palette: palette,
-                                              onShare: isCurrentPostOwner
+                                              showCamera: isCurrentPostOwner ||
+                                                  !_isReplyingOnFeed,
+                                              onShare: isCurrentPostOwner &&
+                                                      !isCurrentPostPending
                                                   ? () => _sharePost(context,
                                                       currentTransaction)
                                                   : null,
                                               child: isCurrentPostOwner
-                                                  ? (currentTransaction
-                                                              .privacy !=
-                                                          'private'
+                                                  ? (!isCurrentPostPending &&
+                                                          currentTransaction
+                                                                  .privacy !=
+                                                              'private'
                                                       ? PostActivityBar(
                                                           key: ValueKey(
                                                               'activity_bar_${currentTransaction.id}'),
@@ -1317,8 +1385,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                                           closeFriendIds: closeFriendIds,
                                           userGroups: userGroups,
                                           selectedUserId: selectedUserId,
-                                          feedTransactions:
-                                              filteredTransactions,
+                                          feedTransactions: galleryTransactions,
                                           isMenuOpen: _isFilterMenuOpen,
                                           onMenuOpenChanged: (open) {
                                             setState(() {
@@ -1328,8 +1395,7 @@ class _FeedScreenState extends State<FeedScreen> with WidgetsBindingObserver {
                                           onOpenGallery: () {
                                             _openGallery(
                                               context: context,
-                                              transactions:
-                                                  filteredTransactions,
+                                              transactions: galleryTransactions,
                                               palette: palette,
                                             );
                                           },
@@ -1644,12 +1710,14 @@ class _FeedPostPage extends StatelessWidget {
   final _FeedPalette palette;
   final bool isActive;
   final bool isReplying;
+  final bool isPending;
 
   const _FeedPostPage({
     required this.transaction,
     required this.palette,
     this.isActive = true,
     this.isReplying = false,
+    this.isPending = false,
   });
 
   String _localizedCategoryLabel(BuildContext context, String category) {
@@ -1844,11 +1912,27 @@ class _FeedPostPage extends StatelessWidget {
                         transaction: transaction,
                         palette: palette,
                         isOwner: isOwner,
-                        isActive: isActive,
+                        isActive: isActive && !isPending,
                       ),
                     ),
                     SizedBox(height: itemGap),
-                    if (transaction.isFailed)
+                    if (isPending)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: palette.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(context.l10n.sending,
+                              style: TextStyle(color: palette.textPrimary)),
+                        ],
+                      )
+                    else if (transaction.isFailed)
                       Padding(
                         padding: const EdgeInsets.only(top: 4.0),
                         child: _FailedPostActionBar(
@@ -2527,13 +2611,19 @@ class _FeedHeaderState extends State<_FeedHeader> {
 }
 
 class _FeedActions extends StatelessWidget {
-  const _FeedActions({required this.palette, this.child, this.onShare});
+  const _FeedActions({
+    required this.palette,
+    this.child,
+    this.onShare,
+    this.showCamera = true,
+  });
 
   static const cameraSize = 52.0;
   static const gap = 6.0;
   final VoidCallback? onShare;
   final _FeedPalette palette;
   final Widget? child;
+  final bool showCamera;
 
   @override
   Widget build(BuildContext context) {
@@ -2541,29 +2631,30 @@ class _FeedActions extends StatelessWidget {
       crossAxisAlignment:
           onShare != null ? CrossAxisAlignment.center : CrossAxisAlignment.end,
       children: [
-        IconButton(
-          constraints: const BoxConstraints.tightFor(
-              width: cameraSize, height: cameraSize),
-          style: IconButton.styleFrom(
-            backgroundColor: palette.glassButton,
-            foregroundColor: palette.textPrimary,
-            side: BorderSide(color: palette.glassBorder),
-            shape: const CircleBorder(),
+        if (showCamera)
+          IconButton(
+            constraints: const BoxConstraints.tightFor(
+                width: cameraSize, height: cameraSize),
+            style: IconButton.styleFrom(
+              backgroundColor: palette.glassButton,
+              foregroundColor: palette.textPrimary,
+              side: BorderSide(color: palette.glassBorder),
+              shape: const CircleBorder(),
+            ),
+            icon: Icon(Icons.add_a_photo_rounded,
+                size: 24,
+                semanticLabel:
+                    Localizations.localeOf(context).languageCode == 'vi'
+                        ? 'Chụp ảnh'
+                        : 'Take photo'),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              Navigator.pushNamed(context, RouteNames.addTransaction);
+            },
           ),
-          icon: Icon(Icons.add_a_photo_rounded,
-              size: 24,
-              semanticLabel:
-                  Localizations.localeOf(context).languageCode == 'vi'
-                      ? 'Chụp ảnh'
-                      : 'Take photo'),
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            Navigator.pushNamed(context, RouteNames.addTransaction);
-          },
-        ),
         if (child != null) ...[
-          const SizedBox(width: gap),
-          Expanded(child: child!),
+          if (showCamera) const SizedBox(width: gap),
+          Expanded(key: const ValueKey('feed-action-content'), child: child!),
         ],
         if (onShare != null) ...[
           const SizedBox(width: gap),
@@ -2674,6 +2765,7 @@ class _MainSquarePost extends StatelessWidget {
           )
         : TransactionMomentImage(
             imageUrl: imageUrl,
+            isVideo: transaction.isVideo,
             category: transaction.category,
             categoryIconCodePoint: transaction.categoryIconCodePoint,
             categoryColorHex: transaction.categoryColorHex,
@@ -4144,9 +4236,7 @@ class _FeedGalleryScreen extends StatelessWidget {
               right: 18,
               child: Row(
                 children: [
-                  _HeaderCircleButton(
-                    icon: Icons.arrow_back_ios_new_rounded,
-                    palette: palette,
+                  AppBackButton(
                     onTap: () {
                       HapticFeedback.lightImpact();
                       Navigator.pop(context);

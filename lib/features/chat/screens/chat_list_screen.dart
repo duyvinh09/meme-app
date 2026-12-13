@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/extensions/localization_extension.dart';
@@ -697,29 +698,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 ),
                 child: Row(
                   children: [
-                    InkWell(
+                    AppBackButton(
                       onTap: () {
                         HapticFeedback.selectionClick();
                         Navigator.pop(context);
                       },
-                      borderRadius:
-                          BorderRadius.circular(AppSizes.radiusXLarge),
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.card(context),
-                          border: Border.all(
-                            color: AppColors.border(context),
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: textPrimary,
-                          size: 20,
-                        ),
-                      ),
                     ),
 
                     // Center Title WITH ACTIVE STATUS BUTTON

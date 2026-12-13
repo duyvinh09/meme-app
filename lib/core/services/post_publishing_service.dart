@@ -53,6 +53,21 @@ class PostPublishingService extends ChangeNotifier {
 
   TransactionModel? _createdTransaction;
   TransactionModel? get createdTransaction => _createdTransaction;
+  TransactionModel? _uploadingTransaction;
+  TransactionModel? get uploadingTransaction {
+    final draft = isUploading ? _uploadingTransaction : null;
+    final thumbnail = _thumbnailFile;
+    return draft != null && draft.isVideo && thumbnail != null
+        ? draft.copyWith(thumbnailUrl: thumbnail.path)
+        : draft;
+  }
+
+  Object? _activeUpload;
+
+  bool get showInFeed =>
+      _currentTabIndex == 2 &&
+      _uploadingTransaction != null &&
+      (isUploading || isSuccess);
 
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
@@ -99,6 +114,7 @@ class PostPublishingService extends ChangeNotifier {
 
   void publishPost({
     required Future<TransactionModel?> Function() uploadTask,
+    required TransactionModel draft,
     File? mediaFile,
     File? thumbnailFile,
     bool isVideo = false,
@@ -106,7 +122,10 @@ class PostPublishingService extends ChangeNotifier {
     int? categoryIconCodePoint,
     String? categoryColorHex,
   }) {
+    final upload = Object();
+    _activeUpload = upload;
     _dismissTimer?.cancel();
+    _uploadingTransaction = draft;
     _mediaFile = mediaFile;
     _thumbnailFile = thumbnailFile;
     _isVideo = isVideo;
@@ -122,37 +141,31 @@ class PostPublishingService extends ChangeNotifier {
 
     // After 2.8s of uploading, transition to finalizing state ("Đang đăng..." single line)
     Timer(const Duration(milliseconds: 2800), () {
-      if (_status == PostPublishStatus.uploading && !_isFinalizing) {
+      if (identical(_activeUpload, upload) && isUploading && !_isFinalizing) {
         _isFinalizing = true;
         notifyListeners();
       }
     });
 
     if (_isVideo && _thumbnailFile == null && _mediaFile != null) {
-      _generateVideoThumbnail(_mediaFile!);
+      unawaited(_generateVideoThumbnail(_mediaFile!, upload));
     }
 
     unawaited(() async {
       try {
         final tx = await uploadTask();
         if (tx != null) {
-          _createdTransaction = tx;
-          _postId = tx.id;
-          _category ??= tx.category;
-          _categoryIconCodePoint ??= tx.categoryIconCodePoint;
-          _categoryColorHex ??= tx.categoryColorHex;
-          _status = PostPublishStatus.success;
-          notifyListeners();
-
           // Silently refresh feed and user profile in background without reloading Home
           final navContext = AppRoutes.navigatorKey.currentContext;
-          if (navContext != null) {
+          if (navContext != null && navContext.mounted) {
             final uid = navContext.read<AuthController>().user?.uid;
-            if (uid != null) {
-              navContext.read<FeedController>().addNewTransaction(tx);
+            if (uid == tx.userId) {
+              final feed = navContext.read<FeedController>();
+              feed.removeDeletedTransaction(draft.id);
+              feed.addNewTransaction(tx);
               unawaited(navContext.read<FeedController>().refresh());
-              navContext.read<BudgetController>().load(uid);
-              navContext.read<ProfileController>().refreshUser(uid);
+              navContext.read<BudgetController>().load(tx.userId);
+              navContext.read<ProfileController>().refreshUser(tx.userId);
             }
           }
 
@@ -165,15 +178,22 @@ class PostPublishingService extends ChangeNotifier {
             ],
           ));
 
-          _startAutoDismissTimer(const Duration(seconds: 5));
+          if (identical(_activeUpload, upload)) {
+            _createdTransaction = tx;
+            _postId = tx.id;
+            _status = PostPublishStatus.success;
+            notifyListeners();
+            _startAutoDismissTimer(const Duration(seconds: 5));
+          }
         } else {
+          if (!identical(_activeUpload, upload)) return;
           _status = PostPublishStatus.error;
           _errorMessage = 'Đăng bài thất bại';
           notifyListeners();
           final navContext = AppRoutes.navigatorKey.currentContext;
-          if (navContext != null) {
+          if (navContext != null && navContext.mounted) {
             final uid = navContext.read<AuthController>().user?.uid;
-            if (uid != null) {
+            if (uid == draft.userId) {
               unawaited(navContext.read<FeedController>().refresh());
             }
           }
@@ -181,13 +201,14 @@ class PostPublishingService extends ChangeNotifier {
         }
       } catch (e) {
         debugPrint('PostPublishingService publishPost error: $e');
+        if (!identical(_activeUpload, upload)) return;
         _status = PostPublishStatus.error;
         _errorMessage = 'Đăng bài thất bại';
         notifyListeners();
         final navContext = AppRoutes.navigatorKey.currentContext;
-        if (navContext != null) {
+        if (navContext != null && navContext.mounted) {
           final uid = navContext.read<AuthController>().user?.uid;
-          if (uid != null) {
+          if (uid == draft.userId) {
             unawaited(navContext.read<FeedController>().refresh());
           }
         }
@@ -238,7 +259,7 @@ class PostPublishingService extends ChangeNotifier {
     }
   }
 
-  Future<void> _generateVideoThumbnail(File videoFile) async {
+  Future<void> _generateVideoThumbnail(File videoFile, Object upload) async {
     try {
       final tempDir = await getTemporaryDirectory();
       final thumbPath = await VideoThumbnail.thumbnailFile(
@@ -250,7 +271,9 @@ class PostPublishingService extends ChangeNotifier {
         maxHeight: 240,
         quality: 80,
       );
-      if (thumbPath != null && thumbPath.isNotEmpty) {
+      if (identical(_activeUpload, upload) &&
+          thumbPath != null &&
+          thumbPath.isNotEmpty) {
         _thumbnailFile = File(thumbPath);
         notifyListeners();
       }
@@ -261,6 +284,8 @@ class PostPublishingService extends ChangeNotifier {
 
   void dismiss() {
     _dismissTimer?.cancel();
+    _activeUpload = null;
+    _uploadingTransaction = null;
     _status = PostPublishStatus.idle;
     _mediaFile = null;
     _thumbnailFile = null;

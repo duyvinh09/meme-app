@@ -18,6 +18,7 @@ import '../../../core/constants/app_sizes.dart';
 import '../../../core/routes/app_routes.dart';
 import '../../../core/routes/route_names.dart';
 import '../../../core/services/post_publishing_service.dart';
+import '../../../data/models/transaction_model.dart';
 import '../../../core/services/tflite_service.dart';
 import '../../../core/utils/app_toast.dart';
 import '../../../core/utils/budget_name_localizer.dart';
@@ -109,7 +110,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
   int _receiptCategoryRevision = 0;
   bool _isAiClassifying = false;
   int _imageCategoryRequest = 0;
-  bool _photoboothCategoryStarted = false;
+  final _categoriesByType = <String, String>{};
+  final _manualCategoryTypes = <String>{};
   final amountController = TextEditingController();
   final captionController = TextEditingController();
   String _lastCaptionText = '';
@@ -129,7 +131,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
   String type = 'expense';
   String category = 'Ăn uống';
-  String privacy = 'friends';
+  String privacy = 'private';
   final Set<String> _selectedFriendUids = {};
   String? _selectedGroupId;
   String? _selectedGroupName;
@@ -406,8 +408,11 @@ class _PreviewScreenState extends State<PreviewScreen> {
     }
     if (widget.isGroupContribution) {
       category = 'Quỹ nhóm';
+    } else if (type == 'income') {
+      category = 'Lương';
     }
     _currentImageFile = widget.imageFile;
+    _isAiClassifying = _canClassifyCategory;
     final prepare = widget.prepareMedia;
     final source = widget.imageFile ?? widget.videoFile;
     if (prepare != null && source != null) {
@@ -534,6 +539,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
     if (cropped != null && mounted) {
       setState(() {
         _currentImageFile = cropped;
+        _categoriesByType
+            .removeWhere((type, _) => !_manualCategoryTypes.contains(type));
         if (updatedCropState != null) {
           _lastCropState = updatedCropState;
         }
@@ -542,23 +549,17 @@ class _PreviewScreenState extends State<PreviewScreen> {
     }
   }
 
+  bool get _canClassifyCategory =>
+      !isVideo &&
+      (_currentImageFile != null || widget.photobooth != null) &&
+      !widget.scanReceipt &&
+      widget.receiptSnapshot == null &&
+      !widget.isGroupContribution &&
+      !(privacy == 'group' && type == 'income') &&
+      !_categoriesByType.containsKey(type);
+
   Future<void> _autoClassifyCategory() async {
-    if (isVideo) return;
-    if (_captureResolution != null && !await _ensureMediaReady()) return;
-    final file = _currentImageFile;
-    final photobooth = widget.photobooth;
-    if ((file == null && photobooth == null) ||
-        isVideo ||
-        widget.scanReceipt ||
-        widget.receiptSnapshot != null ||
-        isContribution ||
-        _receiptCategoryRevision != 0) {
-      return;
-    }
-    if (photobooth != null) {
-      if (_photoboothCategoryStarted) return;
-      _photoboothCategoryStarted = true;
-    }
+    if (!_canClassifyCategory) return;
     final request = ++_imageCategoryRequest;
     final originalType = type;
     setState(() {
@@ -566,12 +567,16 @@ class _PreviewScreenState extends State<PreviewScreen> {
       _isAiClassifying = true;
     });
     try {
+      if (_captureResolution != null && !await _ensureMediaReady()) return;
+      if (!mounted || request != _imageCategoryRequest) return;
+      final file = _currentImageFile;
+      final photobooth = widget.photobooth;
+      if (file == null && photobooth == null) return;
       final AiCategoryResult result;
       if (photobooth != null) {
         final bytes = await photobooth.categoryImage;
         if (!mounted ||
             request != _imageCategoryRequest ||
-            _receiptCategoryRevision != 0 ||
             type != originalType) {
           return;
         }
@@ -587,10 +592,13 @@ class _PreviewScreenState extends State<PreviewScreen> {
       }
       final suggested = ImageCategoryPolicy.categoryFor(result,
           type: type,
-          manualEdit: _receiptCategoryRevision != 0,
+          manualEdit: _manualCategoryTypes.contains(type),
           isBill: widget.scanReceipt || widget.receiptSnapshot != null,
           isContribution: isContribution);
-      if (suggested != null) setState(() => _setCategory(suggested));
+      setState(() {
+        if (suggested != null) _setCategory(suggested);
+        _categoriesByType[originalType] = category;
+      });
     } catch (error) {
       // Optional suggestion: manual category selection remains available.
       debugPrint('Image category unavailable (${error.runtimeType})');
@@ -1067,6 +1075,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
           policy.canFillCategory(
               currentRevision: _receiptCategoryRevision, isExpense: expense)) {
         _setCategory(suggested.category);
+        _categoriesByType[type] = category;
       }
     });
   }
@@ -1313,7 +1322,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
         '#${selectedColor.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
 
     final location = capture.selectedLocation;
-    final effectiveType = isContribution ? 'expense' : type;
+    final groupContribution = isContribution;
+    final effectiveType = groupContribution ? 'expense' : type;
 
     // Resolve effective privacy, close friends, and group
     String effectivePrivacy = 'friends';
@@ -1374,9 +1384,9 @@ class _PreviewScreenState extends State<PreviewScreen> {
           locationName: location?.locationName ?? '',
           latitude: location?.latitude,
           longitude: location?.longitude,
-          isGroupContribution: isContribution,
+          isGroupContribution: groupContribution,
           isGroupExpense: effectivePrivacy == 'group' &&
-              !isContribution &&
+              !groupContribution &&
               effectiveGroupId != null,
           isFrontCamera: widget.isFrontCamera,
         );
@@ -1387,6 +1397,27 @@ class _PreviewScreenState extends State<PreviewScreen> {
 
     // Launch background post publish
     PostPublishingService.instance.publishPost(
+      draft: TransactionModel(
+        id: draftFailedPost?.id ??
+            'upload:$uid:${DateTime.now().microsecondsSinceEpoch}',
+        userId: uid,
+        amount: amountValue,
+        type: effectiveType,
+        category: canonicalCategory,
+        caption: currentCaption,
+        note: '',
+        imageUrl: isVideo ? '' : mediaFile?.path ?? '',
+        mediaType: isVideo ? 'video' : 'image',
+        createdAt: DateTime.now(),
+        locationName: location?.locationName ?? '',
+        sharedToFeed: effectiveSharedToFeed,
+        privacy: effectivePrivacy,
+        groupId: effectiveGroupId,
+        groupName: effectiveGroupName,
+        categoryIconCodePoint: selectedIcon.codePoint,
+        categoryColorHex: selectedColorHex,
+        isGroupContribution: groupContribution,
+      ),
       mediaFile: mediaFile,
       isVideo: isVideo,
       category: canonicalCategory,
@@ -1411,7 +1442,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
           locationName: location?.locationName ?? '',
           latitude: location?.latitude,
           longitude: location?.longitude,
-          isGroupContribution: isContribution,
+          isGroupContribution: groupContribution,
           isFrontCamera: widget.isFrontCamera,
           explicitImageFile: isVideo ? null : mediaFile,
           explicitVideoFile: isVideo ? mediaFile : null,
@@ -1519,6 +1550,8 @@ class _PreviewScreenState extends State<PreviewScreen> {
                           final isBudget = item['isCustomBudget'] == true;
                           _setCategory(
                               isBudget ? label : _toCanonicalCategory(label));
+                          _manualCategoryTypes.add(type);
+                          _categoriesByType[type] = category;
                           categoryOpen = false;
                         });
                       },
@@ -1715,47 +1748,30 @@ class _PreviewScreenState extends State<PreviewScreen> {
       );
     }
 
-    void switchToExpense() {
-      if (type == 'expense') return;
+    void switchType(String nextType) {
+      if (type == nextType) return;
       HapticFeedback.selectionClick();
 
-      final categories = expenseCategoriesForAction();
+      final categories = nextType == 'expense'
+          ? expenseCategoriesForAction()
+          : incomeCategoriesForAction();
 
       setState(() {
         _receiptCategoryRevision++;
-        type = 'expense';
-        final currentCanonical = _toCanonicalCategory(category);
-        _setCategory(categories.any(
-          (item) => _toCanonicalCategory(item) == currentCanonical,
-        )
-            ? currentCanonical
-            : _toCanonicalCategory(categories.first));
+        _imageCategoryRequest++;
+        type = nextType;
+        _setCategory(
+            _categoriesByType[type] ?? _toCanonicalCategory(categories.first));
+        _isAiClassifying = _canClassifyCategory;
         categoryOpen = false;
       });
 
       _onAmountChanged(amountController.text);
+      unawaited(_autoClassifyCategory());
     }
 
-    void switchToIncome() {
-      if (type == 'income') return;
-      HapticFeedback.selectionClick();
-
-      final categories = incomeCategoriesForAction();
-
-      setState(() {
-        _receiptCategoryRevision++;
-        type = 'income';
-        final currentCanonical = _toCanonicalCategory(category);
-        _setCategory(categories.any(
-          (item) => _toCanonicalCategory(item) == currentCanonical,
-        )
-            ? currentCanonical
-            : _toCanonicalCategory(categories.first));
-        categoryOpen = false;
-      });
-
-      _onAmountChanged(amountController.text);
-    }
+    void switchToExpense() => switchType('expense');
+    void switchToIncome() => switchType('income');
 
     const switchWidth = 104.0;
     const switchHeight = 46.0;
@@ -2096,12 +2112,17 @@ class _PreviewScreenState extends State<PreviewScreen> {
                                 request: _imageCategoryRequest,
                                 entries: [
                                   if (_isAiClassifying)
-                                    for (final entry in categoryMeta.entries)
-                                      if (entry.key != 'Quỹ nhóm')
-                                        (
-                                          entry.value['icon'] as IconData,
-                                          _localizedCategoryLabel(entry.key)
-                                        ),
+                                    for (final label in [
+                                      ...categoryMeta.keys.where((label) =>
+                                          label != 'Ăn uống' &&
+                                          label != 'Quỹ nhóm'),
+                                      'Ăn uống',
+                                    ])
+                                      (
+                                        categoryMeta[label]!['icon']
+                                            as IconData,
+                                        _localizedCategoryLabel(label)
+                                      ),
                                 ],
                                 selection: Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -2215,7 +2236,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   }
 
   Future<void> _handleSubmitTap() async {
-    if (_submitTapBusy || !hasAmountInput) return;
+    if (_submitTapBusy || _isAiClassifying || !hasAmountInput) return;
     setState(() => _submitTapBusy = true);
     try {
       await _saveTransaction();
@@ -2227,7 +2248,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   Widget _buildSubmitButton({
     required bool controllerSaving,
   }) {
-    final busy = controllerSaving || _submitTapBusy;
+    final busy = controllerSaving || _submitTapBusy || _isAiClassifying;
     return ValueListenableBuilder<bool>(
       valueListenable: _hasAmountNotifier,
       builder: (context, hasAmount, _) {
@@ -3362,11 +3383,12 @@ class _CategoryScanIndicator extends StatefulWidget {
 
 class _CategoryScanIndicatorState extends State<_CategoryScanIndicator> {
   int _index = 0;
-  late final Timer _timer;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
+    if (widget.entries.length <= 1) return;
     _timer = Timer.periodic(const Duration(milliseconds: 430), (_) {
       setState(() => _index = (_index + 1) % widget.entries.length);
     });
@@ -3374,7 +3396,7 @@ class _CategoryScanIndicatorState extends State<_CategoryScanIndicator> {
 
   @override
   void dispose() {
-    _timer.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_sizes.dart';
@@ -520,8 +521,7 @@ class _EditGroupScreenState extends State<EditGroupScreen> {
               children: [
                 Row(
                   children: [
-                    _TopCircleButton(
-                      icon: Icons.arrow_back_ios_new_rounded,
+                    AppBackButton(
                       onTap: () {
                         HapticFeedback.lightImpact();
                         Navigator.pop(context);
@@ -612,8 +612,7 @@ class _EditGroupScreenState extends State<EditGroupScreen> {
                 ),
                 child: Row(
                   children: [
-                    _TopCircleButton(
-                      icon: Icons.arrow_back_ios_new_rounded,
+                    AppBackButton(
                       onTap: () {
                         HapticFeedback.lightImpact();
                         Navigator.pop(context);
@@ -1566,40 +1565,6 @@ class _EditInputFieldState extends State<_EditInputField> {
             horizontal: 14,
             vertical: 14,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TopCircleButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-
-  const _TopCircleButton({
-    required this.icon,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSizes.radiusXLarge),
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: AppColors.card(context),
-          border: Border.all(
-            color: AppColors.border(context),
-          ),
-        ),
-        child: Icon(
-          icon,
-          color: AppColors.textPrimary(context),
-          size: 18,
         ),
       ),
     );

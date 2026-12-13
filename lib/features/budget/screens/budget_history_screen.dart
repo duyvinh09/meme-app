@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_icon_registry.dart';
 import '../../../core/constants/app_sizes.dart';
@@ -413,28 +414,11 @@ class _HistoryHeader extends StatelessWidget {
       children: [
         Align(
           alignment: Alignment.centerLeft,
-          child: InkWell(
+          child: AppBackButton(
             onTap: () {
               HapticFeedback.lightImpact();
               onBack();
             },
-            borderRadius: BorderRadius.circular(AppSizes.radiusXLarge),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.card(context),
-                border: Border.all(
-                  color: AppColors.border(context),
-                ),
-              ),
-              child: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: AppColors.textPrimary(context),
-                size: 16,
-              ),
-            ),
           ),
         ),
         Text(

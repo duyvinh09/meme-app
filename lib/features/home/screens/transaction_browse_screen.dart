@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_icon_registry.dart';
 import '../../../core/constants/app_sizes.dart';
@@ -920,29 +921,11 @@ class _TransactionBrowseScreenState extends State<TransactionBrowseScreen> {
                 child: Row(
                   children: [
                     // Back / Close button
-                    InkWell(
+                    AppBackButton(
                       onTap: () {
                         AppHaptics.lightImpact();
                         Navigator.pop(context);
                       },
-                      borderRadius: BorderRadius.circular(24),
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.card(context),
-                          border: Border.all(
-                            color: AppColors.border(context),
-                            width: 0.8,
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          size: 18,
-                          color: AppColors.textPrimary(context),
-                        ),
-                      ),
                     ),
 
                     const SizedBox(width: 12),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_text_styles.dart';
@@ -429,28 +430,11 @@ class _CategoryDetailTopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          InkWell(
+          AppBackButton(
             onTap: () {
               HapticFeedback.lightImpact();
               onBack();
             },
-            borderRadius: BorderRadius.circular(AppSizes.radiusPill),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.card(context),
-                border: Border.all(
-                  color: AppColors.border(context),
-                ),
-              ),
-              child: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: AppColors.textPrimary(context),
-                size: 16,
-              ),
-            ),
           ),
           const SizedBox(width: 12),
           Expanded(

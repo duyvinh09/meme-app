@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_icon_registry.dart';
@@ -610,8 +611,7 @@ class _CategoriesHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        _TopCircleButton(
-          icon: Icons.arrow_back_ios_new_rounded,
+        AppBackButton(
           onTap: onBack,
         ),
         const SizedBox(width: 14),
@@ -628,40 +628,6 @@ class _CategoriesHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _TopCircleButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-
-  const _TopCircleButton({
-    required this.icon,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSizes.radiusXLarge),
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: AppColors.card(context),
-          border: Border.all(
-            color: AppColors.border(context),
-          ),
-        ),
-        child: Icon(
-          icon,
-          size: 18,
-          color: AppColors.textPrimary(context),
-        ),
-      ),
     );
   }
 }

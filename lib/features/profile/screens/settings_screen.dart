@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_sizes.dart';
@@ -39,8 +40,7 @@ class SettingsScreen extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 18),
               child: Row(
                 children: [
-                  _TopCircleButton(
-                    icon: Icons.arrow_back_ios_new_rounded,
+                  AppBackButton(
                     onTap: () => Navigator.pop(context),
                   ),
                   const Spacer(),
@@ -195,40 +195,6 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TopCircleButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-
-  const _TopCircleButton({
-    required this.icon,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSizes.radiusXLarge),
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: AppColors.card(context),
-          border: Border.all(
-            color: AppColors.border(context),
-          ),
-        ),
-        child: Icon(
-          icon,
-          color: AppColors.textPrimary(context),
-          size: 20,
         ),
       ),
     );

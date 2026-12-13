@@ -129,6 +129,9 @@ class GenZCaptionService {
           'and 70 characters. '
           'Use visible details from the photo and category $context. '
           'Tone: ${style.$1}. '
+          'Sound like a friend posting, using a short reaction, dry punchline, or playful setup. '
+          'Use at most one slang expression when it fits, such as lowkey, locked in, or lore. '
+          'Skip forced memes, marketing copy, and stacks of slang. Use at most one emoji. '
           '$rewrite'
           'Return only the caption. Omit private details.';
     }
@@ -142,6 +145,9 @@ class GenZCaptionService {
         'và 70 ký tự. '
         'Dựa vào chi tiết nhìn thấy trong ảnh và danh mục $context. '
         'Phong cách: ${style.$2}. '
+        'Viết như bạn bè đăng story: một câu bắt mood, chốt hạ hóm hỉnh hoặc tự trêu nhẹ. '
+        'Có thể dùng một cụm hợp ngữ cảnh như khá niche, plot twist hoặc vào guồng. '
+        'Tránh nhồi tiếng lóng, bắt trend gượng hoặc giọng quảng cáo. Dùng tối đa một emoji. '
         '$rewrite'
         'Chỉ trả caption. Bỏ thông tin riêng tư.';
   }
@@ -152,9 +158,9 @@ class GenZCaptionService {
 
   static const Map<String, List<String>> _categoryDefaultCaptionsVi = {
     'Ăn uống': [
-      'Nạp năng lượng tâm hồn 🍚',
+      'Plot twist: ăn xong thấy đời dễ chịu hẳn 🍚',
       'Ăn ngon giải xui 🍕',
-      'Gì khó có đồ ăn lo 🍔',
+      'Mood đang tụt, đồ ăn vào cứu kèo 🍔',
       'Chiều chuộng cái bụng 😋',
       'Nạp năng lượng cho chiếc bụng đói 🍜',
       'Hệ tư tưởng ăn uống không ngừng nghỉ 🤤',
@@ -162,7 +168,7 @@ class GenZCaptionService {
       'Ăn miếng bánh uống ngụm trà đời nở hoa 🍰',
     ],
     'Mua sắm': [
-      'Chốt đơn không suy nghĩ 🛒',
+      'Chốt đơn xong ví xin nghỉ phép 🛒',
       'Thích là nhích thôi 🛍️',
       'Tự thưởng bản thân ✨',
       'Chữa lành bằng shopping 💸',
@@ -176,13 +182,13 @@ class GenZCaptionService {
       'Lượn lờ hóng gió cho nhẹ đầu 🏍️',
       'Đường còn dài nhưng xăng thì không còn đầy 🚗',
       'Bác tài công nghệ cứu rỗi ngày mưa gió 🌧️',
-      'Vi vu trên từng cây số 🚌',
+      'Lên đường thôi, lịch trình tính sau 🚌',
       'Chuyến đi chữa lành tâm trạng 🛣️',
     ],
     'Giải trí': [
       'Cống hiến cho niềm vui 💸',
       'Hết mình vì đam mê ✨',
-      'Nạp 100% mood ⚡',
+      'Vui quá, mai kể tiếp cái lore này ⚡',
       'Sạc lại năng lượng 🔋',
       'Chill một chút cho đời bớt căng thẳng 🍿',
       'Cuối tuần xả hơi hết mình cùng bạn bè 🎬',
@@ -194,14 +200,14 @@ class GenZCaptionService {
       'Học hành chăm chỉ vì tương lai rạng ngời ✍️',
       'Sách vở là chân ái, học hỏi là đam mê 🎓',
       'Mỗi ngày nạp thêm chút kiến thức mới 📖',
-      'Nâng cấp não bộ level up 🧠',
+      'Vào guồng rồi, não tự load tiếp 🧠',
       'Học thêm điều hay đời thêm thú vị ✨',
     ],
     'Lương': [
       'Ví vừa được cấp cứu ⚡',
       'Ting ting biến hình 💅',
       'Lương về sống sót qua ngày 🌾',
-      'Sức mạnh tài chính trở lại 🔋',
+      'Lương vừa về, ví hồi sinh 🔋',
       'Ting ting! Lúa về bản làng rồi bà con ơi 💸',
       'Lương về sưởi ấm con tim người lao động 🤑',
       'Động lực cày cuốc cả tháng đã cập bến 🏦',
@@ -211,7 +217,7 @@ class GenZCaptionService {
       'Món quà nhỏ thay vạn lời muốn nói 🎀',
       'Trao đi yêu thương nhận lại nụ cười tươi 💐',
       'Tấm lòng là chính, quà tặng là mười 💖',
-      'Một chút bất ngờ làm nên ngày vui 🌟',
+      'Ai nhận quà thì tự hiểu nha 🎁',
       'Tặng quà cho người thương là hạnh phúc 🧸',
       'Yêu thương đong đầy trong từng món quà ✨',
     ],
@@ -222,12 +228,12 @@ class GenZCaptionService {
       'Chung tay vì những kèo ăn chơi bất tận 🥳',
       'Tình bạn là chính, quỹ nhóm là thật 💸',
       'Góp một tay cho kèo xịn mịn sắp tới 🍕',
-      'Hội bạn thân luôn đầy ắp niềm vui ✨',
+      'Quỹ có rồi, đừng để kèo nằm im 🤝',
     ],
     'Khác': [
       'Một khoản chi cần thiết cho cuộc sống ✨',
       'Thêm một khoảnh khắc đáng nhớ hôm nay 📸',
-      'Chi tiêu thông minh quản lý tài chính đỉnh 💼',
+      'Thêm một dòng vào lore của chiếc ví 💸',
       'Ghi lại để sau này khỏi hỏi tiền đi đâu 🧐',
       'Cuộc sống có những khoản phải chi như thế 🍃',
       'Chi tiêu hợp lý cho ngày thêm vui 🌟',
@@ -244,7 +250,7 @@ class GenZCaptionService {
       'Fueling the engine properly 🍜',
       'Good food good mood 🧋',
       'Life happens, snacks help 🍰',
-      'Eating good feeling great 🤤',
+      'Lowkey the best part of my day 🤤',
     ],
     'Mua sắm': [
       'Retail therapy hit hard 🛒',
@@ -252,7 +258,7 @@ class GenZCaptionService {
       'Treat yourself moment ✨',
       'Cart total = emotional damage 💸',
       'Add to cart cured my soul 💅',
-      'Unboxing happiness right now 💳',
+      'The cart won this round 💳',
       'Money well spent, zero regrets 📦',
     ],
     'Đi lại': [
@@ -260,7 +266,7 @@ class GenZCaptionService {
       'Gas tank full, vibe check passed ⛽',
       'Catching breezy vibes outside 🏍️',
       'Rideshare saving the day 🌧️',
-      'Wanderlust mode unlocked 🚗',
+      'A little side quest on the way 🚗',
       'Cruising through the city 🚌',
       'Moving fast staying chill 🛣️',
     ],
@@ -268,7 +274,7 @@ class GenZCaptionService {
       'Main character energy 💅',
       'Investing in my happiness 💸',
       '100% worth it ✨',
-      'Serotonin boosted ⚡',
+      'This one goes in the lore ⚡',
       'Recharging social battery 🔋',
       'Weekend chill vibes only 🍿',
       'Fun night out with the crew 🥳',
@@ -276,7 +282,7 @@ class GenZCaptionService {
     'Học tập': [
       'Investing in brainpower never fails 📚',
       'Leveling up my knowledge 💡',
-      'Study mode strictly activated ✍️',
+      'Locked in for the study arc ✍️',
       'Brain gains unlocked 🧠',
       'Upgrading my future self 🎓',
       'Smart moves for tomorrow 📖',
@@ -286,7 +292,7 @@ class GenZCaptionService {
       'Secured the bag ⚡',
       'Wallet revived 💸',
       'Payday energy 💅',
-      'Financial recovery complete ⚡',
+      'The wallet comeback is canon ⚡',
       'The wait is over, funds secured 🤑',
       'Payday brings pure joy 🏦',
       'Hard work finally paid off 💰',
@@ -297,7 +303,7 @@ class GenZCaptionService {
       'Small gift, big love 💖',
       'Making someone smile today 💐',
       'Gift giving is my love language ✨',
-      'Wrapped with pure love 🌟',
+      'Saw it and thought of you, instantly 🎁',
       'Best feeling is giving back 🧸',
     ],
     'Quỹ nhóm': [
@@ -307,12 +313,12 @@ class GenZCaptionService {
       'Squad goals fully funded 🥳',
       'Putting down for the gang 💸',
       'Group pool ready for good times 🍕',
-      'Real friends, real memories ✨',
+      'Squad side quest funded ✨',
     ],
     'Khác': [
       'Adulting one expense at a time ✨',
       'Logging this moment right here 📸',
-      'Staying on top of finances 💼',
+      'More lore for the wallet 💸',
       'Keeping the budget in check 🧐',
       'Just daily life things 🍃',
       'Smart spend for today 🌟',

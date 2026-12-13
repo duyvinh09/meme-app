@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/extensions/localization_extension.dart';
@@ -168,26 +169,11 @@ class CategoryPhotosScreen extends StatelessWidget {
                   AppSizes.pagePadding, 12, AppSizes.pagePadding, 12),
               child: Row(
                 children: [
-                  InkWell(
+                  AppBackButton(
                     onTap: () {
                       HapticFeedback.lightImpact();
                       Navigator.pop(context);
                     },
-                    borderRadius: BorderRadius.circular(AppSizes.radiusXLarge),
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: cardColor,
-                        border: Border.all(color: borderColor),
-                      ),
-                      child: Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        color: primaryText,
-                        size: 19,
-                      ),
-                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(

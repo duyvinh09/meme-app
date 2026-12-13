@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_text_styles.dart';
@@ -222,8 +223,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
                       child: Row(
                         children: [
-                          _TopCircleButton(
-                            icon: Icons.arrow_back_ios_new_rounded,
+                          AppBackButton(
                             onTap: () => Navigator.pop(context),
                           ),
                           const SizedBox(width: 12),
@@ -1647,39 +1647,3 @@ class _StickerFrame extends StatelessWidget {
 }
 
 /// Nút tròn trên thanh AppBar
-class _TopCircleButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-
-  const _TopCircleButton({
-    required this.icon,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        onTap();
-      },
-      borderRadius: BorderRadius.circular(AppSizes.radiusXLarge),
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: AppColors.card(context),
-          border: Border.all(
-            color: AppColors.border(context),
-          ),
-        ),
-        child: Icon(
-          icon,
-          color: AppColors.textPrimary(context),
-          size: 19,
-        ),
-      ),
-    );
-  }
-}

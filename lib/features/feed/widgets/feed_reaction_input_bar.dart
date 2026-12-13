@@ -353,7 +353,8 @@ class FeedReactionInputBarState extends State<FeedReactionInputBar>
                       size: 36,
                     ),
                     const SizedBox(width: 10),
-                    Column(
+                    Flexible(
+                        child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -370,6 +371,8 @@ class FeedReactionInputBarState extends State<FeedReactionInputBar>
                         ),
                         Text(
                           widget.authorName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
@@ -379,7 +382,7 @@ class FeedReactionInputBarState extends State<FeedReactionInputBar>
                           ),
                         ),
                       ],
-                    ),
+                    )),
                   ],
                 ),
               ),

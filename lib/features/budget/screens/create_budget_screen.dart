@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/widgets/app_back_button.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_icon_registry.dart';
@@ -373,7 +374,8 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
         _isCreating = false;
       });
       final l10n = context.l10n;
-      _showSnack(l10n.budgetSaveErrorMessage(e, fallback: l10n.cannotCreateBudget));
+      _showSnack(
+          l10n.budgetSaveErrorMessage(e, fallback: l10n.cannotCreateBudget));
     }
   }
 
@@ -663,24 +665,13 @@ class _CreateBudgetTopBar extends StatelessWidget {
           SizedBox(
             width: backButtonWidth,
             child: Center(
-                child: IconButton(
-              style: IconButton.styleFrom(
-                minimumSize: const Size.square(backButtonWidth),
-                backgroundColor: AppColors.card(context),
-                shape: CircleBorder(
-                    side: BorderSide(color: AppColors.border(context))),
+              child: AppBackButton(
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  onCancel();
+                },
               ),
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              icon: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                size: 20,
-                color: AppColors.textPrimary(context),
-              ),
-              onPressed: () {
-                HapticFeedback.lightImpact();
-                onCancel();
-              },
-            )),
+            ),
           ),
           Expanded(
               child: Text(
