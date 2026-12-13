@@ -11,15 +11,15 @@
         />
         <meta name="application-name" content="Meme" />
         <meta name="apple-mobile-web-app-title" content="Meme" />
-        <link rel="icon" type="image/png" sizes="512x512" href="./assets/icons/memeapp_favicon.png" />
-        <link rel="shortcut icon" type="image/png" href="./assets/icons/memeapp_favicon.png" />
-        <link rel="apple-touch-icon" href="./assets/icons/memeapp_favicon.png" />
+        <link rel="icon" type="image/png" sizes="1254x1254" href="./assets/icons/memeapp_icon.png" />
+        <link rel="shortcut icon" type="image/png" href="./assets/icons/memeapp_icon.png" />
+        <link rel="apple-touch-icon" href="./assets/icons/memeapp_icon.png" />
         <link rel="canonical" href="https://heymeme.app/" />
         <meta property="og:type" content="website" />
         <meta property="og:title" content="Meme — Quản lý chi tiêu theo cách của bạn" />
         <meta property="og:description" content="Ghi thu chi, lưu ảnh và video, chia sẻ khoảnh khắc cùng bạn bè." />
         <meta property="og:url" content="https://heymeme.app/" />
-        <meta property="og:image" content="https://heymeme.app/assets/icons/memeapp_icon2.png" />
+        <meta property="og:image" content="https://heymeme.app/assets/icons/memeapp_icon.png" />
         <meta property="og:image:type" content="image/png" />
         <meta property="og:image:width" content="1254" />
         <meta property="og:image:height" content="1254" />
@@ -27,7 +27,7 @@
         <meta name="twitter:card" content="summary" />
         <meta name="twitter:title" content="Meme — Quản lý chi tiêu theo cách của bạn" />
         <meta name="twitter:description" content="Ghi thu chi, lưu ảnh và video, chia sẻ khoảnh khắc cùng bạn bè." />
-        <meta name="twitter:image" content="https://heymeme.app/assets/icons/memeapp_icon2.png" />
+        <meta name="twitter:image" content="https://heymeme.app/assets/icons/memeapp_icon.png" />
         <meta name="twitter:image:alt" content="Biểu tượng ứng dụng Meme" />
         <title>Meme — Quản lý chi tiêu theo cách của bạn</title>
         <style>
@@ -117,15 +117,16 @@
             .brand-name { font-family: var(--display-font); font-size: 1.5rem; }
 
             .language-switcher {
-                gap: 4px;
+                gap: 3px;
                 padding: 4px;
                 border: 1px solid var(--line);
                 border-radius: 999px;
-                background: rgba(255, 255, 255, 0.8);
+                background: var(--surface-soft);
+                box-shadow: inset 0 1px 2px rgba(37, 40, 142, 0.08);
             }
 
             .language-option {
-                min-width: 52px;
+                min-width: 78px;
                 min-height: 44px;
                 justify-content: center;
                 padding: 8px 12px;
@@ -139,9 +140,14 @@
                 cursor: pointer;
             }
 
+            .language-option:hover {
+                background: rgba(255, 255, 255, 0.55);
+            }
+
             .language-option[aria-pressed="true"] {
-                color: #fff;
-                background: var(--primary);
+                color: var(--primary-dark);
+                background: var(--surface);
+                box-shadow: 0 2px 5px rgba(37, 40, 142, 0.16);
             }
 
             .hero {
@@ -383,6 +389,26 @@
             .step h3 { margin: 0 0 8px; }
             .step p { margin: 0; color: var(--muted); line-height: 1.6; }
 
+            .team-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 16px;
+            }
+
+            .team-member img {
+                display: block;
+                margin-bottom: 12px;
+                border-radius: 50%;
+                background: var(--surface-soft);
+            }
+
+            .team-member a {
+                display: inline-block;
+                margin-top: 12px;
+                color: var(--primary-dark);
+                font-weight: 700;
+            }
+
             .footer {
                 display: flex;
                 flex-wrap: wrap;
@@ -406,7 +432,7 @@
                 .page { width: min(100% - 24px, var(--content-width)); }
                 .topbar { align-items: flex-start; }
                 .hero { padding-top: 36px; }
-                .feature-grid, .guide { grid-template-columns: 1fr; }
+                .feature-grid, .guide, .team-grid { grid-template-columns: 1fr; }
                 .hero-actions .button { width: 100%; }
                 .hero-art { border-radius: 25px; }
                 .ai-roadmap { padding: 24px; }
@@ -424,13 +450,13 @@
             <header class="topbar">
                 <a class="brand" href="#" aria-label="Meme">
                     <span class="brand-mark">
-                        <img src="./assets/icons/memeapp_icon2.png" alt="" />
+                        <img src="./assets/icons/memeapp_icon.png" alt="" />
                     </span>
                     <span class="brand-name">Meme</span>
                 </a>
-                <div class="language-switcher" role="group" aria-label="Language">
-                    <button class="language-option" type="button" data-language="vi" aria-pressed="true">VI</button>
-                    <button class="language-option" type="button" data-language="en" aria-pressed="false">EN</button>
+                <div class="language-switcher" role="group" aria-label="Ngôn ngữ">
+                    <button class="language-option" type="button" data-language="vi" lang="vi" aria-pressed="true">Tiếng Việt</button>
+                    <button class="language-option" type="button" data-language="en" lang="en" aria-pressed="false">English</button>
                 </div>
             </header>
 
@@ -507,6 +533,38 @@
                         </div>
                     </div>
                 </section>
+
+                <section class="section" aria-labelledby="team-title">
+                    <div class="section-heading">
+                        <h2 id="team-title" data-i18n="teamTitle">Đội ngũ phát triển</h2>
+                    </div>
+                    <div class="team-grid">
+                        <article class="feature team-member">
+                            <img src="https://github.com/duyvinh09.png?size=128" alt="" width="56" height="56" loading="lazy" />
+                            <h3>Đinh Duy Vinh</h3>
+                            <p data-i18n="teamRole0">Người tạo ra Meme và phụ trách phát triển chính.</p>
+                            <a href="https://github.com/duyvinh09">@duyvinh09</a>
+                        </article>
+                        <article class="feature team-member">
+                            <img src="https://github.com/QHuy1202.png?size=128" alt="" width="56" height="56" loading="lazy" />
+                            <h3>Trần Nguyễn Quốc Huy</h3>
+                            <p data-i18n="teamRole1">Phát triển AI quét hóa đơn để tự động điền tổng tiền và chọn danh mục.</p>
+                            <a href="https://github.com/QHuy1202">@QHuy1202</a>
+                        </article>
+                        <article class="feature team-member">
+                            <img src="https://github.com/NamLe1808.png?size=128" alt="" width="56" height="56" loading="lazy" />
+                            <h3>Lê Anh Nam</h3>
+                            <p data-i18n="teamRole2">Phát triển AI tạo caption.</p>
+                            <a href="https://github.com/NamLe1808">@NamLe1808</a>
+                        </article>
+                        <article class="feature team-member">
+                            <img src="https://github.com/Ngocvu2604.png?size=128" alt="" width="56" height="56" loading="lazy" />
+                            <h3>Phạm Ngọc Vũ</h3>
+                            <p data-i18n="teamRole3">Phát triển AI tự động chọn danh mục từ ảnh.</p>
+                            <a href="https://github.com/Ngocvu2604">@Ngocvu2604</a>
+                        </article>
+                    </div>
+                </section>
             </main>
 
             <footer class="footer">
@@ -558,6 +616,11 @@
                     aiThreeText: "Gợi ý caption vui đúng mood và câu chuyện của bạn.",
                     aiFourTitle: "Trợ lý tài chính",
                     aiFourText: "Hỏi đáp về chi tiêu, ngân sách và nhận lời khuyên cá nhân.",
+                    teamTitle: "Đội ngũ phát triển",
+                    teamRole0: "Người tạo ra Meme và phụ trách phát triển chính.",
+                    teamRole1: "Phát triển AI quét hóa đơn để tự động điền tổng tiền và chọn danh mục.",
+                    teamRole2: "Phát triển AI tạo caption.",
+                    teamRole3: "Phát triển AI tự động chọn danh mục từ ảnh.",
                     footer: "Meme — Every expense tells a story.",
                     source: "Mã nguồn trên GitHub"
                 },
@@ -602,21 +665,27 @@
                     aiThreeText: "Suggest a fun caption that matches your mood and story.",
                     aiFourTitle: "Financial assistant",
                     aiFourText: "Ask about spending, budgets, and get personal guidance.",
+                    teamTitle: "Development team",
+                    teamRole0: "Created Meme and leads its development.",
+                    teamRole1: "Developed AI receipt scanning to prefill the total and select a category.",
+                    teamRole2: "Developed AI caption generation.",
+                    teamRole3: "Developed AI category selection from photos.",
                     footer: "Meme — Every expense tells a story.",
                     source: "View source on GitHub"
                 }
             };
 
             const languageKey = "meme-language";
-            const browserLanguage = (navigator.languages || [navigator.language || "en"])
-                .some((language) => language.toLowerCase().startsWith("vi")) ? "vi" : "en";
-            const savedLanguage = window.localStorage.getItem(languageKey);
+            const primaryLanguage = navigator.languages?.[0] || navigator.language || "en";
+            const browserLanguage = primaryLanguage.toLowerCase().split("-")[0] === "vi" ? "vi" : "en";
+            const languageSwitcher = document.querySelector(".language-switcher");
             const languageButtons = document.querySelectorAll("[data-language]");
             const textNodes = document.querySelectorAll("[data-i18n]");
 
             function renderLanguage(language) {
                 const dictionary = translations[language] || translations.en;
                 document.documentElement.lang = language;
+                languageSwitcher.setAttribute("aria-label", language === "vi" ? "Ngôn ngữ" : "Language");
                 textNodes.forEach((node) => {
                     const key = node.dataset.i18n;
                     if (dictionary[key]) node.textContent = dictionary[key];
@@ -632,12 +701,25 @@
             languageButtons.forEach((button) => {
                 button.addEventListener("click", () => {
                     const language = button.dataset.language;
-                    window.localStorage.setItem(languageKey, language);
                     renderLanguage(language);
+                    try {
+                        window.localStorage.setItem(languageKey, language);
+                    } catch {
+                        // The page can still switch languages when browser storage is unavailable.
+                    }
                 });
             });
 
-            renderLanguage(savedLanguage || browserLanguage);
+            let initialLanguage = browserLanguage;
+            try {
+                const savedLanguage = window.localStorage.getItem(languageKey);
+                if (savedLanguage === "vi" || savedLanguage === "en") {
+                    initialLanguage = savedLanguage;
+                }
+            } catch {
+                // Fall back to the browser language when storage is unavailable.
+            }
+            renderLanguage(initialLanguage);
         </script>
     </body>
 </html>

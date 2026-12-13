@@ -74,7 +74,7 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
 
   // Audience & Privacy State
   String _selectedAudience =
-      'friends'; // 'private', 'friends', 'close_friends', 'group', 'friends_custom'
+      'private'; // 'private', 'friends', 'close_friends', 'group', 'friends_custom'
   final Set<String> _selectedFriendUids = {};
   String? _selectedGroupId;
   String? _selectedGroupName;
@@ -420,17 +420,14 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
 
       capture.clearMedia();
 
-      String effectivePrivacy = 'friends';
+      String effectivePrivacy = 'private';
       List<String> effectiveCloseFriends = const [];
-      bool sharedToFeed = true;
+      bool sharedToFeed = false;
       String? effectiveGroupId;
       String? effectiveGroupName;
       List<String> effectiveGroupMemberIds = const [];
 
-      if (_selectedAudience == 'private') {
-        effectivePrivacy = 'private';
-        sharedToFeed = false;
-      } else if (_selectedAudience == 'friends') {
+      if (_selectedAudience == 'friends') {
         effectivePrivacy = 'friends';
         sharedToFeed = true;
       } else if (_selectedAudience == 'close_friends') {
@@ -1429,7 +1426,7 @@ class _VoiceExpenseEditorSheet extends StatefulWidget {
     required this.initial,
     this.speechLanguage = 'vi',
     this.autoFocusAmount = false,
-    this.initialAudience = 'friends',
+    this.initialAudience = 'private',
     this.initialSelectedFriendUids = const {},
     this.initialGroupId,
     this.initialGroupName,
