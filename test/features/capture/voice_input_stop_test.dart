@@ -27,6 +27,38 @@ void main() {
             .amount,
         70000);
   });
+  test('Combines only recognized amounts and keeps a shared category', () {
+    final meals =
+        ExpenseParser.parse('ăn sáng cùng bạn 45k ăn trưa cùng bạn 35k');
+    expect(meals.amount, 80000);
+    expect(meals.categoryKey, 'food');
+    expect(meals.caption, isNot(contains('45k')));
+    expect(meals.caption, isNot(contains('35k')));
+    expect(ExpenseParser.parse('ăn sáng cùng bạn 45k ăn trưa cùng bạn').amount,
+        45000);
+  });
+
+  test('Finds a second price without punctuation or a repeated action', () {
+    for (final text in [
+      'ăn sáng cùng bạn 45k buổi trưa cùng bạn 35k',
+      'bữa sáng 45 nghìn bữa trưa 35 ngàn',
+      'bữa sáng 45.000 bữa trưa 35000',
+      'bữa sáng bốn mươi lăm nghìn bữa trưa ba mươi lăm nghìn',
+    ]) {
+      expect(ExpenseParser.parse(text).amount, 80000, reason: text);
+    }
+    expect(ExpenseParser.parse('mua áo 1 triệu 50k').amount, 1050000);
+    expect(ExpenseParser.parse('bữa sáng 45k bữa trưa 35k tổng 80k').amount,
+        80000);
+  });
+
+  test('Uses Other for a voice entry with different spending categories', () {
+    final result = ExpenseParser.parse('ăn sáng 45k đổ xăng 35k');
+    expect(result.amount, 80000);
+    expect(result.categoryKey, 'other');
+    expect(result.hasCategory, isTrue);
+  });
+
   testWidgets('Voice actions have equal touch targets on a narrow screen',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 640));
@@ -90,7 +122,9 @@ void main() {
     result('ăn sáng');
     await tester.pump(const Duration(milliseconds: 800));
     expect(stops, 0);
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(stops, 0);
+    await tester.pump(const Duration(milliseconds: 650));
     expect(stops, 1);
     result('ăn sáng', finalResult: true);
     expect(words, ['ăn', 'ăn sáng']);

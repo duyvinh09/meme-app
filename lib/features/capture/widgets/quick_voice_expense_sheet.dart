@@ -195,13 +195,10 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
     });
   }
 
-  Future<void> _startVoiceListening({bool clearExisting = false}) async {
-    final previous = clearExisting ? '' : _transcript.trim();
+  Future<void> _startVoiceListening() async {
     setState(() {
-      if (clearExisting) {
-        _transcript = '';
-        _parsedResult = null;
-      }
+      _transcript = '';
+      _parsedResult = null;
       _errorMessage = null;
     });
 
@@ -213,7 +210,7 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
       onResult: (words, isFinal) {
         if (!mounted) return;
         setState(() {
-          _transcript = previous.isEmpty ? words : '$previous; $words';
+          _transcript = words;
           if (words.trim().isNotEmpty) {
             _parsedResult = ExpenseParser.parse(
               _transcript,
@@ -287,7 +284,7 @@ class _QuickVoiceExpenseSheetState extends State<QuickVoiceExpenseSheet>
     await _voiceService.cancelListening();
     await Future.delayed(const Duration(milliseconds: 150));
     if (mounted) {
-      _startVoiceListening(clearExisting: true);
+      _startVoiceListening();
     }
   }
 

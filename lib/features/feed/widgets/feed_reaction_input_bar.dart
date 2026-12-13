@@ -360,12 +360,10 @@ class FeedReactionInputBarState extends State<FeedReactionInputBar>
                       children: [
                         Text(
                           isVi ? 'Đang trả lời' : 'Replying to',
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.85)
-                                : Colors.black.withValues(alpha: 0.75),
+                            color: Colors.white,
                             letterSpacing: -0.2,
                           ),
                         ),
@@ -373,10 +371,10 @@ class FeedReactionInputBarState extends State<FeedReactionInputBar>
                           widget.authorName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
-                            color: isDark ? Colors.white : Colors.black87,
+                            color: Colors.white,
                             letterSpacing: -0.2,
                             height: 1.15,
                           ),

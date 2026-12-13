@@ -3,11 +3,13 @@ import '../constants/app_colors.dart';
 
 class AppBackButton extends StatelessWidget {
   final VoidCallback? onTap;
+  final bool showBorder;
   static const double size = 48;
 
   const AppBackButton({
     super.key,
     this.onTap,
+    this.showBorder = true,
   });
 
   @override
@@ -19,8 +21,11 @@ class AppBackButton extends StatelessWidget {
         dimension: size,
         child: Material(
           color: AppColors.card(context),
-          shape:
-              CircleBorder(side: BorderSide(color: AppColors.border(context))),
+          shape: CircleBorder(
+            side: showBorder
+                ? BorderSide(color: AppColors.border(context))
+                : BorderSide.none,
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             customBorder: const CircleBorder(),

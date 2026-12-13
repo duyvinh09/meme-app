@@ -1078,10 +1078,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                 elevation: 0,
                 scrolledUnderElevation: 0,
                 centerTitle: false,
-                leading: Center(
-                    child: AppBackButton(
-                  onTap: () => Navigator.pop(context),
-                )),
+                leading: const Center(
+                  child: AppBackButton(showBorder: false),
+                ),
                 titleSpacing: 0,
                 title: Row(
                   children: [

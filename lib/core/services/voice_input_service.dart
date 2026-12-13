@@ -41,7 +41,7 @@ class VoiceInputService {
 
   static const Duration initialSilenceDuration = Duration(seconds: 5);
   static const Duration postSpeechSilenceDuration =
-      Duration(milliseconds: 1100);
+      Duration(milliseconds: 1800);
 
   void Function(String words, bool isFinal)? onTranscriptUpdate;
   void Function(double soundLevel)? onSoundLevelUpdate;

@@ -86,8 +86,11 @@ class ExpenseParser {
 
     final lower = raw.toLowerCase();
 
+    final combined = _combineExpenses(raw, defaultCurrency);
+    if (combined != null) return combined;
+
     // 1. Parse Amount, Currency, and Matched money span
-    final amountResult = _parseExpenseAmounts(lower, defaultCurrency);
+    final amountResult = _parseAmount(lower, defaultCurrency);
     final double amount = amountResult.amount;
     final String currency = amountResult.currency;
     final bool hasAmount = amountResult.hasAmount;
@@ -133,27 +136,94 @@ class ExpenseParser {
   }
 
   static final _itemSeparator = RegExp(
-    r'\s+(?:và|rồi|and)\s+|[;!?]\s*|[.,]\s+(?!\d)|\s+(?=(?:mua|trả|chi|ăn|đổ|uống)\s)',
+    r'\s+(?:và|rồi|and|then)\s+|[;!?]\s*|[.,]\s+(?!\d)'
+    r'|\s+(?=(?:mua|trả|chi|ăn|đổ|uống|bought|paid|spent)\s)',
+    caseSensitive: false,
   );
 
-  static _AmountParseResult _parseExpenseAmounts(
-      String text, String defaultCurrency) {
-    final clauses = text.split(_itemSeparator);
-    if (clauses.length > 1) {
-      final amounts = clauses
-          .where((clause) => clause.isNotEmpty)
-          .map((clause) => _parseAmount(clause, defaultCurrency))
-          .where((item) => item.hasAmount)
-          .toList();
-      if (amounts.length > 1 &&
-          amounts.every((item) => item.currency == amounts.first.currency)) {
-        return _AmountParseResult(
-            amount: amounts.fold<double>(0, (sum, item) => sum + item.amount),
-            currency: amounts.first.currency,
-            hasAmount: true);
+  static final _moneyEnd = RegExp(
+    r'(?:\d+(?:[.,]\d+)*\s*(?:k|cành|lít|nghìn|ngàn|nghin|ngan|thousand|đồng|vnd|vnđ|đ|₫|dollars?|bucks?|usd)'
+    r'|(?<![\d.,])\d{1,3}(?:[.,]\d{3})+|(?<![\d.,])\d{4,14}'
+    r'|\$\s*\d+(?:[.,]\d+)?'
+    r'|(?:mốt|một|hai|ba|bốn|tư|năm|lăm|nhăm|sáu|bảy|tám|chín|mươi|chục|trăm)\s+(?:nghìn|ngàn)(?:\s+đồng)?)'
+    r'(?![\p{L}\p{N}])',
+    caseSensitive: false,
+    unicode: true,
+  );
+  static final _itemWords = RegExp(r'\p{L}{2,}', unicode: true);
+  static final _summary = RegExp(
+    r'^(?:tổng(?:\s+(?:cộng|tiền|là))?|total)(?:\s|[:=]|$)',
+    caseSensitive: false,
+  );
+
+  // A transcript can omit punctuation and repeat no action verb between items.
+  static Iterable<String> _splitPricedClause(String clause) sync* {
+    var start = 0;
+    RegExpMatch? previousAmount;
+    for (final amount in _moneyEnd.allMatches(clause)) {
+      if (previousAmount != null) {
+        final between = clause.substring(previousAmount.end, amount.start).trim();
+        if (_summary.hasMatch(between)) {
+          yield clause.substring(start, previousAmount.end);
+          return;
+        }
+        if (_itemWords.hasMatch(between)) {
+          yield clause.substring(start, previousAmount.end);
+          start = previousAmount.end;
+        }
       }
+      previousAmount = amount;
     }
-    return _parseAmount(text, defaultCurrency);
+    yield clause.substring(start);
+  }
+
+  static ParsedExpenseResult? _combineExpenses(
+    String transcript,
+    String defaultCurrency,
+  ) {
+    final clauses = transcript
+        .split(_itemSeparator)
+        .takeWhile((clause) => !_summary.hasMatch(clause.trim()))
+        .expand(_splitPricedClause);
+
+    final items = clauses.map((clause) {
+      final text = clause.toLowerCase();
+      return (clause: clause, amount: _parseAmount(text, defaultCurrency));
+    }).where((item) => item.amount.hasAmount && item.amount.amount > 0).toList();
+    if (items.length < 2) return null;
+
+    final currency = items.first.amount.currency;
+    final categories = items
+        .map((item) => _classifyCategory(item.clause.toLowerCase()))
+        .toList();
+    final type = categories.first.type;
+    if (items.any((item) => item.amount.currency != currency) ||
+        categories.any((category) => category.type != type)) {
+      return null;
+    }
+
+    final firstCategory = categories.first.category;
+    final sameCategory =
+        categories.every((category) => category.category == firstCategory);
+    final category = sameCategory ? firstCategory : 'Khác';
+    final caption = items
+        .map((item) => _cleanCaption(item.clause, item.amount.matchedString))
+        .where((part) => part.isNotEmpty)
+        .join(', ');
+    final hasCategory = categories.any((category) => category.hasCategory);
+
+    return ParsedExpenseResult(
+      caption: caption.isNotEmpty ? caption : transcript,
+      amount: items.fold<double>(0, (sum, item) => sum + item.amount.amount),
+      currency: currency,
+      category: category,
+      categoryKey: categoryKeys[category] ?? 'other',
+      type: type,
+      confidence: hasCategory ? 0.95 : 0.65,
+      hasAmount: true,
+      hasCategory: hasCategory,
+      originalTranscript: transcript,
+    );
   }
 
   static _AmountParseResult _parseAmount(String text, String defaultCurrency) {

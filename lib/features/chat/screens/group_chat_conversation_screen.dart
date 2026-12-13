@@ -2719,10 +2719,9 @@ class _GroupChatConversationScreenState
       elevation: 0.5,
       surfaceTintColor: Colors.transparent,
       titleSpacing: 0,
-      leading: Center(
-          child: AppBackButton(
-        onTap: () => Navigator.pop(context),
-      )),
+      leading: const Center(
+        child: AppBackButton(showBorder: false),
+      ),
       title: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance
             .collection('chats')
